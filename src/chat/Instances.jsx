@@ -14,13 +14,16 @@ import { discover, nookaraSession, localSession, addInstance, loginInstance, ins
 import { communityOf, parseAddress, anyInvite } from './addresses.js';
 import { K } from './ids.js';
 import { startSignIn, hasNookara } from './session.js';
-import { UnsavedBar } from './unsaved.jsx';
+import { UnsavedBar } from './unsaved.jsx';
+
 import { useUnsaved } from './useUnsaved.js';
 import { hsCall } from './homeApi.js';
-import { PlanGate } from './PlanGate.jsx';
+import { PlanGate } from './PlanGate.jsx';
+
 import { planOf } from './plans.js';
 import { joinLabel, joinHint } from './community.js';
-import { EMBER_API, INST_REGISTER_NOOKARA, NOOKARA_WIRE, isNookara, accountsMode, nookaraInfo, nookaraUrl, nookaraRegistration, NOOKARA_URL_FIELD, SERVER_ENV } from '../compat.js';
+import { EMBER_API, INST_REGISTER_NOOKARA, NOOKARA_WIRE, isNookara, accountsMode, nookaraInfo, nookaraUrl, nookaraRegistration, NOOKARA_URL_FIELD, SERVER_ENV } from '../compat.js';
+
 import { restartInstance } from './restartInstance.js';
 
 // why another homeserver wouldn't take my account (PROTOCOL 4b)
@@ -351,7 +354,7 @@ const AddressesCard = ({ f, set }) => (
     <label className="vc-field"><span>Nookara address</span><input className="form-input" value={nookaraUrl(f) || ''} onChange={e => set(NOOKARA_URL_FIELD, e.target.value)} /><small className="vc-hint">Which Nookara signs people in, and gives this server its services (both accounts modes).</small></label>
   </div></div>
 );
-// ── Nookara & directory: the relays (registration, voice minutes), the public directory listing, payouts for paid roles ──
+// ── Nookara & directory: the relays (registration, voice minutes), the public directory listing, payouts for tiers ──
 const ago = t => (t ? new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 function NookaraTab({ origin, cfg, setCfg, save, busy }) {
   const inst = useChat(s => s.instances.find(i => i.origin === origin));
@@ -377,7 +380,7 @@ function NookaraTab({ origin, cfg, setCfg, save, busy }) {
     try {
       const a = await apiFetch('/api/v1/instance/owner-attestation', { inst: origin });
       await apiFetch(`${EMBER_API}/instances/payout`, { method: 'POST', body: JSON.stringify({ attestation: a.attestation }) });
-      toast('Payouts for paid roles now go to your Nookara account.', true);
+      toast('Payouts for tiers now go to your Nookara account.', true);
       loadPayee();
     } catch (e) { toast(errorText(e.message)); }
     setWork('');
@@ -403,13 +406,13 @@ function NookaraTab({ origin, cfg, setCfg, save, busy }) {
       {inst?.isOwner && signedIn && !off && (
         <>
           <h3 className="vc-game-sec-title">Payouts</h3>
-          <p className="vc-dialog-sub">Credits people pay for roles go to the owner's Nookara account. Link yours to receive them.</p>
+          <p className="vc-dialog-sub">Credits servers pay for tiers on this homeserver go to its owner's Nookara account. Paid roles pay each server's own owner instead (they link theirs in the server's roles shop).</p>
           {payee === undefined ? <div className="vc-loading"><i /><i /><i /></div> : payee?.linked && payee.payee ? (
             <div className="vc-list-row bf-payee">
               <Avatar user={{ username: payee.payee.username, pfp: payee.payee.pfp }} size={32} />
-              <span className="vc-list-txt"><b>Payouts go to {payee.payee.username}{payee.you ? ' (you)' : ''}</b><small>Linked{payee.linked_at ? ` ${ago(payee.linked_at)}` : ''} - their Nookara account gets the credits from paid roles.</small></span>
+              <span className="vc-list-txt"><b>Payouts go to {payee.payee.username}{payee.you ? ' (you)' : ''}</b><small>Linked{payee.linked_at ? ` ${ago(payee.linked_at)}` : ''} - their Nookara account gets the credits from tiers.</small></span>
             </div>
-          ) : <p className="vc-note"><TriangleAlert size={14} /> {payee === null ? "Couldn't check where payouts go right now." : "Not linked yet - people can't buy paid roles until an account is linked to receive the credits."}</p>}
+          ) : <p className="vc-note"><TriangleAlert size={14} /> {payee === null ? "Couldn't check where payouts go right now." : "Not linked yet - servers can't buy tiers until an account is linked to receive the credits."}</p>}
           <div className="vc-dialog-btns"><span className="grow" /><button type="button" className="btn btn-primary" disabled={!!work || !v.registered} data-tip={v.registered ? undefined : 'Register with Nookara first'} onClick={payouts}>{work === 'payout' ? 'Linking...' : payee?.linked && payee.you ? 'Link again' : payee?.linked ? 'Send payouts to me instead' : 'Link payouts to my Nookara account'}</button></div>
 
         </>

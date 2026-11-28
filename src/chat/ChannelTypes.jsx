@@ -10,7 +10,7 @@ import { renderBody } from './text.jsx';
 import { viewPicture } from './mediaViewer.js';
 import { has, P } from './perms.js';
 import { Dialog } from './Dialogs.jsx';
-import { instOpt, isInst } from './ids.js';
+import { instOpt, isInst, instOf, bare } from './ids.js';
 import { imgHint, warnImage } from './imgHints.js';
 import { pictureAccept } from './accept.js';
 import { EMBER_API, NOOKARA_CAP_JS, isNookara, needsNookaraPayments, nookaraCap, nookaraCaptchaPass } from '../compat.js';
@@ -241,6 +241,7 @@ function ShopSettings({ config, setConfig, sid }) {
   return (
     <div className="vc-field"><span>Roles for sale</span>
       <p className="vc-dialog-sub">Free roles anyone can take or drop. Paid roles cost Nookara credits, which go to the server owner - once bought, people can take them off and back on for free. Roles with Administrator can't be sold.{grouping ? ' Drag roles and categories to put them in order.' : ''}</p>
+      {isInst(sid) && <ShopPayouts sid={sid} />}
       <div className="vc-shop-edit">
         <div className={`vc-shop-group loose${overKey === 'k:' ? ' over' : ''}`} {...(grouping ? overProps('k:', d => d.item && moveItem(d.item, { cat: '' })) : {})}>
           {loose.map(row)}
@@ -272,6 +273,43 @@ function ShopSettings({ config, setConfig, sid }) {
           {free.slice(0, 30).map(r => <button type="button" key={r.rid} className="vc-chip-btn" onClick={() => put({ items: [...items, { rid: r.rid, price: 0, desc: '' }] })}><Plus size={12} /> <span style={{ color: r.color || undefined }}>{r.name}</span></button>)}
         </div>
       )}
+    </div>
+  );
+}
+
+// where this server's paid roles pay out (ember-server PROTOCOL §12.5a): its owner links the Nookara account that gets the
+// credits, per server. The homeserver signs a short proof for the owner, which goes to Nookara with the owner's own login.
+function ShopPayouts({ sid }) {
+  const signedIn = useChat(s => s.signedIn);
+  const [v, setV] = useState(undefined); // undefined loading, null couldn't tell
+  const [busy, setBusy] = useState(false);
+  const inst = instOf(sid), id = bare(sid);
+  const load = () => apiFetch(`/api/v2/servers/${encodeURIComponent(id)}/payout`, { inst }).then(setV, () => setV(null));
+  useEffect(() => { setV(undefined); load(); }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function link() {
+    setBusy(true);
+    try {
+      const a = await apiFetch(`/api/v2/servers/${encodeURIComponent(id)}/payout-attestation`, { inst });
+      await apiFetch(`${EMBER_API}/servers/payout`, { method: 'POST', body: JSON.stringify({ attestation: a.attestation }) });
+      toast('Credits from paid roles now go to your Nookara account.', true);
+      load();
+    } catch (e) { toast(errorText(e.message)); }
+    setBusy(false);
+  }
+  if (v === undefined) return <div className="vc-loading"><i /><i /><i /></div>;
+  if (v === null) return <p className="vc-note">Couldn't check where credits for paid roles go right now.</p>;
+  if (!v.available) return <p className="vc-warn-note">This homeserver isn't registered with Nookara, so paid roles can't be sold.</p>;
+  const who = v.payee ? `${v.payee.username}${v.you ? ' (you)' : ''}` : null;
+  return (
+    <div className="vc-br-note">
+      <p>{who
+        ? <><Check size={13} className="vc-inline-ico" /> Credits from paid roles go to <b>{who}</b> on Nookara{v.source === 'owner' ? ", the owner's own account" : ''}.</>
+        : "No Nookara account is linked to receive credits, so paid roles can't be bought yet. Free roles still work."}</p>
+      {v.you_are_owner && signedIn && (
+        <div className="vc-row"><span className="grow" />
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={link}><Coins size={13} /> {busy ? 'Linking...' : v.linked && v.you && v.source === 'linked' ? 'Link again' : 'Send credits to my Nookara account'}</button></div>
+      )}
+      {!v.you_are_owner && !who && <p>Only the server owner can link one.</p>}
     </div>
   );
 }
