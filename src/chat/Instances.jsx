@@ -38,13 +38,16 @@ const homeConnectText = (code, host) => ({
   account_not_hosted_here: "Your account can't sign in to other homeservers.", signed_out: 'Your sign-in ended - sign in again.',
 }[code] || `Couldn't sign in to ${host} with your account - you can log in there directly instead.`);
 
+// a server still on the old protocol (before homeservers): no federation, so accounts from other homeservers can't get in
+const outdated = info => !!info && !(Number(info.protocol_version) >= 2) && !info.federation;
 function InstanceCard({ origin, info }) {
   const c = info.community;
   return (
     <div className="vc-invite-srv vc-inst-card">
       <span className="vc-srv-ico lg">{(c?.icon_url || info.icon_url) ? <img src={c?.icon_url || info.icon_url} alt="" /> : initials(c?.name || info.name)}</span>
       <div><b>{c?.name || info.name}</b><small>{hostOf(origin)}{c && c.member_count != null ? <> - <Users size={13} /> {c.member_count} member{c.member_count === 1 ? '' : 's'}</> : ''}</small>
-        <small>{!hasNookara() && canHomeConnect(origin, info) ? <><ShieldCheck size={13} /> Signs you in with your homeserver account</> : nookaraSignsIn(info) ? <><ShieldCheck size={13} /> Signs you in with your Nookara account</> : <><KeyRound size={13} /> Has its own accounts</>}</small></div>
+        <small>{!hasNookara() && canHomeConnect(origin, info) ? <><ShieldCheck size={13} /> Signs you in with your homeserver account</> : nookaraSignsIn(info) ? <><ShieldCheck size={13} /> Signs you in with your Nookara account</> : <><KeyRound size={13} /> Has its own accounts</>}</small>
+        {outdated(info) && !nookaraSignsIn(info) && <p className="vc-note"><TriangleAlert size={14} /> This server runs an older version, so only its own accounts work here. Your account from your homeserver will work once its owner updates it.</p>}</div>
     </div>
   );
 }
