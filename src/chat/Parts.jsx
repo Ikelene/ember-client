@@ -10,7 +10,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from 'react-dom';
 import {
   Share2, Hash, Lock, Plus, Compass, ChevronDown, Settings, UserPlus, LogOut, House, MessageCircle, Home,
-  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield } from 'lucide-react';
+  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound } from 'lucide-react';
 
 import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -353,6 +353,8 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const canChannels = has(perms, P.MANAGE_CHANNELS);
   const instAdmin = isInst(sid) && !!instances.find(i => i.origin === instOf(sid))?.isAdmin; // the instance's admins get its settings tabs
   const canSettings = has(perms, P.MANAGE_SERVER) || has(perms, P.MANAGE_ROLES) || instAdmin;
+  // its homeserver has no owner who can sign in (it switched how people log in): whoever has the setup code claims it here
+  const unclaimed = isInst(sid) && instances.find(i => i.origin === instOf(sid))?.claimed === false;
   const cats = d.categories || [];
   // uncategorised channels first, then each category in its order (empty ones too)
   const groups = [{ name: '', list: [] }, ...cats.map(name => ({ name, list: [] }))];
@@ -451,6 +453,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
             {canSettings && <button type="button" onClick={() => { setMenu(false); onSettings(); }}><Settings size={15} /> Server settings</button>}
             {canChannels && <button type="button" onClick={() => { setMenu(false); onChannel(null); }}><Plus size={15} /> Create channel</button>}
             {canChannels && <button type="button" onClick={() => { setMenu(false); newCategory(); }}><FolderPlus size={15} /> Create category</button>}
+            {unclaimed && <button type="button" onClick={() => { setMenu(false); dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'setup', origin: instOf(sid) } })); }}><KeyRound size={15} /> Claim this homeserver</button>}
             {d.server.role !== 'owner' && <><div className="vc-menu-sep" /><button type="button" className="danger" onClick={() => { setMenu(false); onLeave(); }}><LogOut size={15} /> Leave server</button></>}
           </div>
         )}

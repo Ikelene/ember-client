@@ -24,7 +24,7 @@ const env = {
 };
 export function configure(o) { Object.assign(env, o); probing = probed = null; docs.clear(); }
 
-// code: invalid | not_found | legacy | not_homeserver | unreachable | bad_url | domain_mismatch (finding a homeserver),
+// code: invalid | not_found | legacy | not_homeserver | nookara_server | unreachable | bad_url | domain_mismatch (finding a homeserver),
 // state | declined | cancelled | failed | signed_out (signing in), or the homeserver's own OAuth error (invalid_grant...)
 export class HomeserverError extends Error {
   constructor(code, description, status) { super(description || code); this.name = 'HomeserverError'; this.code = code; if (status != null) this.status = status; }
@@ -122,7 +122,8 @@ export async function resolve(input) {
     }
   }
   const login = doc.login;
-  if (!login || typeof login !== 'object') throw fail('not_homeserver');
+  // a server that signs people in with Nookara accounts has no accounts of its own: it's joined as a server, not signed in to
+  if (!login || typeof login !== 'object') throw fail(doc.accounts_mode === 'nookara' || doc.accounts_mode === 'velora' ? 'nookara_server' : 'not_homeserver');
   const a = safeUrl(login.authorize_url, origin), t = safeUrl(login.token_url, origin);
   const own = [origin, p.origin];
   if (!a || !t || !own.includes(a.origin) || !own.includes(t.origin)) throw fail('bad_url');

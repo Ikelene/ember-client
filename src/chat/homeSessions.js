@@ -29,5 +29,6 @@ export const RESOLVE_TEXT = (code, domain) => ({
   not_found: `No homeserver found at ${domain}.`,
   legacy: `${domain} isn't an Ember homeserver you can sign in to.`,
   not_homeserver: `${domain} isn't an Ember homeserver you can sign in to.`,
+  nookara_server: `${domain} uses Nookara accounts, so there's no account to add there. Sign in with nookara.cc, then add ${domain} from the + in your server list.`,
   unreachable: `Couldn't reach ${domain}. Check the address and your connection.`,
 }[code] || `${domain} has a homeserver setup Ember can't use.`);
