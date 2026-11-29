@@ -120,7 +120,14 @@ function xhrFetch(url, { method = 'POST', headers = {}, body, onProgress, signal
 export async function uploadFetch(path, form, options = {}) {
   const { inst: want, method = 'POST', headers: extra, onProgress, signal } = options;
   const r = routePath(path, want);
-  if (r.inst !== NOOKARA) return instanceJson(r.inst, r.path, { method, body: form, headers: extra, onProgress, signal }, 'upload_failed');
+  if (r.inst !== NOOKARA) {
+    const file = typeof form?.get === 'function' ? form.get('file') : null;
+    if (file && file.size > PIECES_OVER && /^\/chat\/media\/upload(\?|$)/.test(r.path)) {
+      const d = await instanceInPieces(r.inst, r.path, file, { expires: form.get('expires_in_days'), onProgress, signal });
+      if (d) return d;
+    }
+    return instanceJson(r.inst, r.path, { method, body: form, headers: extra, onProgress, signal }, 'upload_failed');
+  }
   const init = { method, headers: { Authorization: `Bearer ${getToken()}`, 'X-Device-Fingerprint': getFingerprint(), ...(extra || {}) }, body: form, signal };
   const res = onProgress ? await xhrFetch(r.path, { ...init, onProgress }).catch(e => { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('upload_failed'), { status: 0 }); }) : await fetch(r.path, init);
   const data = await res.json().catch(() => ({}));
@@ -169,6 +176,44 @@ export async function uploadInPieces(dest, file, { expires, onProgress, signal }
     return await res.json();
   } catch (e) {
     fetch(routePath(`/chat/media/uploads/${id}`).path, { method: 'DELETE', headers: auth() }).catch(() => {});
+    throw e;
+  }
+}
+
+// a big file to a homeserver in pieces (PROTOCOL §11.1), same reason as above. rel: /chat/media/upload?sid=&cid=[&sealed=1].
+// -> the upload's answer, or null when the homeserver doesn't take pieces (an older one: the caller sends it whole)
+async function instanceInPieces(origin, rel, file, { expires, onProgress, signal } = {}) {
+  const [p, q = ''] = rel.split('?');
+  const fail = (res, data) => { const e = Object.assign(new Error(data.error || (res.status === 413 ? 'file_too_large' : 'upload_failed')), { status: res.status }, data); keepPlanCode(e); return e; };
+  const begin = await instanceRequest(origin, `${p}/chunked${q ? `?${q}` : ''}`, { method: 'POST', signal, body: JSON.stringify({ size: file.size, filename: file.name || 'attachment', ...(expires != null && expires !== '' ? { expires_in_days: String(expires) } : {}) }) });
+  if (begin.status === 404 || begin.status === 405) return null;
+  const start = await begin.json().catch(() => ({}));
+  if (!begin.ok) throw fail(begin, start);
+  const { upload_id: id, chunk_size: size } = start;
+  try {
+    let done = 0;
+    while (done < file.size) {
+      const piece = file.slice(done, Math.min(file.size, done + size));
+      let res;
+      for (let attempt = 0; ; attempt++) { // a piece that didn't make it goes again (a few times) before the whole upload fails
+        try {
+          res = await instanceRequest(origin, `${p}/chunked/${id}?offset=${done}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: piece, signal, onProgress: sent => onProgress?.(done + sent, file.size) });
+          if (res.ok || res.status < 500 || attempt >= 3) break;
+        } catch (e) { if (e.name === 'AbortError' || attempt >= 3) throw e; }
+        await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && Number.isSafeInteger(data.received) && data.received !== done) { done = data.received; continue; } // (it has more or less than we thought: carry on from there)
+      if (!res.ok) throw fail(res, data);
+      done = data.received;
+      onProgress?.(done, file.size);
+    }
+    const end = await instanceRequest(origin, `${p}/chunked/${id}/complete`, { method: 'POST', signal });
+    const data = await end.json().catch(() => ({}));
+    if (!end.ok) throw fail(end, data);
+    return fromInstance(origin, data, '/media/upload');
+  } catch (e) {
+    instanceRequest(origin, `${p}/chunked/${id}`, { method: 'DELETE' }).catch(() => {});
     throw e;
   }
 }
