@@ -856,7 +856,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'notifications_updated': notificationsUpdated(m); break; // read / deleted somewhere else (another tab, the site, a phone)
     // read on another device (desktop app, phone, another tab): the red counts here go too
     case 'im_read_sync': if (m.with) { const u = String(m.with).toLowerCase(); set(s => ({ dms: s.dms.map(c => (c.username.toLowerCase() === u ? { ...c, unread: 0 } : c)), unread: { ...s.unread, [`d:${u}`]: false } })); } break;
-    case 'chat_read_sync': if (m.cid && m.sid) { clearMentions(m.sid, [m.cid]); channelSeen(m.sid, m.cid, m.id); } break;
+    case 'chat_read_sync': { const cid = m.cid && m.cid.includes('|') ? m.cid : m.channel || m.cid; if (cid && m.sid) { clearMentions(m.sid, [cid]); channelSeen(m.sid, cid, m.id); } break; } // (from an instance: `channel` carries the namespaced id)
     // friends and DMs on other homeservers (Nookara's /api/v2/social tells its own socket): a request, a new DM, a message in one
     case 'social_friends_update': case 'social_presence': case 'social_dm_update': case 'social_dm_remove': case 'social_dm_activity':
       if (inst === NOOKARA && state.nkHome) socialEvent(state.nkHome.origin, m);
