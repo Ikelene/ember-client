@@ -133,10 +133,11 @@ export function SetupWizard({ origin, onClose, name: givenName = '' }) {
             <>
               <p className="vc-dialog-sub">How do people sign in? You can't mix the two.</p>
               <div className="vc-seg-pick">
-                {[[NOOKARA_WIRE, 'Nookara accounts', 'People log in with the Nookara account they already have. Messages can be signed.'], ['local', "This server's own accounts", 'People register here with a username and password.']].map(([id, label, hint]) => (
+                {[['local', "This server's own accounts", 'Recommended. People get an account on this homeserver, and accounts from other homeservers can be let in too.'], [NOOKARA_WIRE, 'Nookara accounts only', "People log in with their Nookara account. This is being phased out and won't be supported in a later version."]].map(([id, label, hint]) => (
                   <button key={id} type="button" className={`vc-check-card${mode === id ? ' on' : ''}`} onClick={() => setMode(id)}><KeyRound size={16} /><span><b>{label}</b><small>{hint}</small></span></button>
                 ))}
               </div>
+              {mode === NOOKARA_WIRE && <p className="vc-note"><TriangleAlert size={14} /> Nookara-only sign-in will stop being supported later. Own accounts are the way forward for a homeserver.</p>}
               <p className="vc-hint">Running now: <b>{cfg?.running_accounts_mode === 'local' ? 'own accounts' : 'Nookara accounts'}</b>.</p>
               {(restartNote || cfg?.restart_required) && <p className="vc-note"><RefreshCw size={14} /> Saved - the server has to restart to switch.</p>}
               <div className="vc-dialog-btns">

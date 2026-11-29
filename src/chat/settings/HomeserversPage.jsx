@@ -404,6 +404,9 @@ function AccountsTab({ hs, onDirty }) {
         <SRow title="This homeserver hosts accounts" sub={managed ? "Nookara hosts this homeserver, so this can't be switched on." : 'People sign in here with an account kept on this homeserver. Changing it needs a restart.'}>
           <Switch on={f.hosts_accounts} label="Hosts accounts" onChange={v => { if (!managed || !v) set({ hosts_accounts: v }); }} />
         </SRow>
+        {!managed && !cfg.hosts_accounts && !f.hosts_accounts && (
+          <p className="vc-note"><Info size={14} /> {hs.domain} only signs people in with Nookara accounts. That's being phased out and won't be supported in a later version, so plan to host accounts here.</p>
+        )}
         {cfg.restart_required && f.hosts_accounts === !!cfg.hosts_accounts && (
           <p className="vc-note"><TriangleAlert size={14} /> Saved - restart the homeserver to switch.
             {viaInstance(origin) && <button type="button" className="btn btn-surface btn-sm" onClick={() => restartInstance(origin, hs.name)}><RefreshCw size={13} /> Restart now</button>}</p>
