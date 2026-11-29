@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DoorOpen, MessageSquare, Flag, ShieldAlert, ScrollText, Upload, Users, Ban, HardDrive, Hash, Lock, X, Plus,
-  KeyRound, Link2, Trash2, UserMinus, ArrowUpRight, Check, RotateCcw, Timer, Image, Bot, Globe,
+  KeyRound, Link2, Trash2, UserMinus, ArrowUpRight, Check, RotateCcw, Timer, Image, Film, Bot, Globe,
 } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, toast, errorText, refreshServer, jumpToMessage, loadMembers } from './store.js';
@@ -517,6 +517,8 @@ export function AuditLogPage({ sid, onDirty }) {
 // ───────────────────────────── Uploads ─────────────────────────────
 const TYPE_LABEL = { any: 'Any file', images: 'Images', videos: 'Videos', audio: 'Audio', pdf: 'PDFs', text: 'Text', archives: 'Archives' };
 const PLANS = [['free', 'Free'], ['pro', 'Pro']];
+const VIDEO_QUALITY = [['low', 'Smallest'], ['medium', 'Balanced'], ['high', 'Best quality']];
+const VIDEO_SIZE = [[480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K'], [null, 'As sent']];
 export function UploadRulesPage({ sid, onDirty }) {
   const canServer = useChat(s => has(s.detail[sid]?.server?.perms, P.MANAGE_SERVER));
   const r = useRules(sid, canServer ? onDirty : undefined, ['uploads']);
@@ -562,6 +564,16 @@ export function UploadRulesPage({ sid, onDirty }) {
         </div>
         <small className="vc-hint">A picture with more pixels than the limit is refused (it would take too much memory to open).</small>
       </Card>
+      {'video_compress' in u && ( // (an older homeserver has no such setting)
+        <Card title="Video compression" icon={Film}>
+          <Toggle label="Compress videos" hint={s.video_compression_available ? 'Smaller files, a little lower quality. Takes longer to send big videos.' : "This server can't process videos (ffmpeg isn't installed), so this does nothing yet."} disabled={off} on={u.video_compress} onChange={v => up('video_compress', v)} />
+          <div className="vc-field"><span>Quality</span>
+            <div className="bf-sr-chips">{VIDEO_QUALITY.map(([id, label]) => <button key={id} type="button" disabled={off || !u.video_compress} className={`vc-chip${u.video_quality === id ? ' on' : ''}`} onClick={() => up('video_quality', id)}>{label}</button>)}</div></div>
+          <div className="vc-field"><span>Largest size</span>
+            <div className="bf-sr-chips">{VIDEO_SIZE.map(([id, label]) => <button key={label} type="button" disabled={off || !u.video_compress} className={`vc-chip${u.video_max_resolution === id ? ' on' : ''}`} onClick={() => up('video_max_resolution', id)}>{label}</button>)}</div>
+            <small className="vc-hint">Bigger videos are scaled down to this. A video that wouldn't come out smaller is kept as it was sent.</small></div>
+        </Card>
+      )}
       {r.ui}
     </div>
   );
