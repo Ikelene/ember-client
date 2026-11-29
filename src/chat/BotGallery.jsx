@@ -108,7 +108,7 @@ function BotDetail({ id, signedIn, onBack }) {
                 {b.links?.filter(l => httpsOnly(l.url)).map(l => <a key={l.url} className="vc-chip vc-conn" href={l.url} target="_blank" rel="noopener noreferrer"><Link2 size={13} /> {l.label}</a>)}
               </div></div>
           )}
-          <p className="vc-hint">After adding it, connect the bot to that server's address with its token. Its developer's page or the support link explains how.</p>
+          <p className="vc-hint">After adding it, run the bot with its token: it reaches every server it's in. Its developer's page or the support link explains how.</p>
           {/* spam, scams or rule-breaking: Nookara staff see it in Admin > Apps */}
           <p className="vc-hint"><a href={`https://nookara.cc/report?bot=${encodeURIComponent(b.id)}`} target="_blank" rel="noopener noreferrer"><Flag size={12} style={{ verticalAlign: '-2px' }} /> Report this bot to Nookara</a></p>
         </>

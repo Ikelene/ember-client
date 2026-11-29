@@ -128,7 +128,6 @@ export function instanceMenu(e, inst, srv, opts) {
     here && inst.user && canNick(srv.sid, true) && { label: 'Change nickname', icon: Pencil, onClick: () => changeNick(srv.sid, getState().members[srv.sid]?.find(x => x.id === inst.user.id) || { ...inst.user, nick: null }, true) },
     admin && { label: 'Server settings', icon: Settings, onClick: onSettings },
     here && srv.invite && { label: 'Copy invite link', icon: Link2, onClick: () => copy(inviteLinkFor(srv.sid, srv.invite), 'Invite link copied') },
-    { label: 'Copy URL', icon: Link2, onClick: () => copy(inst.origin, 'Server URL copied') },
     inst.sleep ? { label: 'Connect', icon: Plug, hint: inst.sleep === 'manual' ? 'You disconnected it' : 'Asleep (sleep mode)', onClick: onReconnect }
       : inst.status !== 'connecting' && { label: 'Reconnect', icon: RefreshCw, onClick: onReconnect },
     !inst.sleep && onDisconnect && { label: 'Disconnect', icon: Unplug, hint: 'Stays off until you open it', onClick: onDisconnect },

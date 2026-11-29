@@ -415,8 +415,8 @@ function HomeCard({ sid }) {
 // homeserver. Classic keeps just the editing cards below (CSS hides this card there).
 function ServerCard({ sid, srv, origin, goTo }) {
   const [qr, setQr] = useState('');
-  // the invite link, or (no invite, e.g. an Ember server reached by its address) a link straight to the server
-  const link = srv?.invite ? inviteLinkFor(sid, srv.invite) : isInst(sid) ? linkFor({ kind: 'instance', inst: instOf(sid) }) : sid ? linkFor({ kind: 'server', sid }) : '';
+  // the invite link (a server on a homeserver is only reached by an invite, so without one there is no link to show)
+  const link = srv?.invite ? inviteLinkFor(sid, srv.invite) : isInst(sid) ? '' : sid ? linkFor({ kind: 'server', sid }) : '';
   useEffect(() => { if (!link) return; QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } }).then(setQr).catch(() => setQr('')); }, [link]);
   if (!srv) return null;
   const copy = (t, what) => navigator.clipboard?.writeText(t).then(() => toast(`${what} copied.`, true), () => toast("Couldn't copy that."));
