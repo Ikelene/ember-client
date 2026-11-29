@@ -1,7 +1,7 @@
 // Settings > Homeservers: every homeserver this device is signed in to or connected to (your account there, whether it's
 // connected, Reconnect / Sign out / Forget, and signing in to another one). The ones you are an admin or the owner of also
 // open their settings in tabs: Accounts & sign-in (PROTOCOL §4a), Servers (who may create them, §5a), Admins, Uploads (the
-// biggest file), Bridges (its Discord / Fluxer / Matrix bots), Federation (§4b), Reports (§4d: reported DM messages,
+// biggest file, storage, how long files are kept, image / video compression, the link-preview proxy), Bridges (its Discord / Fluxer / Matrix bots), Federation (§4b), Reports (§4d: reported DM messages,
 // HomeserverReports.jsx), and while it is connected as an instance also Voice, Backups, Nookara and Server info (with
 // restart / update). Everything here is the whole homeserver's; one server's own settings are in its Server settings.
 import { useEffect, useRef, useState } from 'react';
@@ -110,40 +110,152 @@ export default function HomeserversPage({ onDirty, start }) {
   );
 }
 
-// ── Uploads: the biggest file anyone can upload on any server here (each server sets its own, up to this) ──
+// ── Uploads: what uploads and link previews cost the homeserver, for every server on it (PROTOCOL §5 `uploads` /
+// `link_previews`, §19). The biggest file; how much a server stores, how long files are kept and how many each member keeps
+// (the default limits: a tier or an override changes them for one server); image and video compression; the preview proxy.
+// A server only sets its own size limit (up to this), file types and upload rate ──
+const VIDEO_QUALITY = [['low', 'Smallest'], ['medium', 'Balanced'], ['high', 'Best quality']];
+const VIDEO_SIZE = [[480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K'], [null, 'As sent']];
+const LIMIT_FIELDS = [['storage', 'storage_mb', 0, 100000000], ['days', 'upload_expiry_days', 1, 3650], ['files', 'files_per_member', 0, 1000000]];
+const digits = v => v.replace(/[^\d]/g, '');
+const wholeIn = (v, min, max) => /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max;
+const planList = text => [...new Set(text.toLowerCase().split(/[\s,]+/).filter(Boolean))];
+const proxyOk = v => { if (!v.trim()) return true; try { const u = new URL(v.trim()); return /^https?:$/.test(u.protocol) && !u.username && !u.password; } catch { return false; } };
+// cfg: the instance settings; lim: GET /api/v2/homeserver/limits, or null (an older homeserver has no limits)
+function uploadsForm(cfg, lim) {
+  const d = lim ? (lim.managed ? lim.defaults : lim.saved_defaults) || {} : {}, u = cfg.uploads, text = v => (v == null ? '' : String(v));
+  return {
+    mb: String(cfg.max_upload_mb ?? 25),
+    storage: text(d.storage_mb), days: text(d.upload_expiry_days || null), files: text(d.files_per_member), // (0 days = kept)
+    plans: (u?.never_expire_plans || []).join(', '),
+    img: u ? { compress: !!u.image.compress, max_width: String(u.image.max_width), max_height: String(u.image.max_height), jpeg_quality: String(u.image.jpeg_quality) } : null,
+    vid: u ? { compress: !!u.video.compress, quality: u.video.quality, max_resolution: u.video.max_resolution } : null,
+    proxy: cfg.link_previews?.proxy || '',
+  };
+}
 function UploadsTab({ hs, onDirty }) {
   const { origin } = hs;
   const [cfg, setCfg] = useState(null);
-  const [mb, setMb] = useState('');
+  const [lim, setLim] = useState(null);
+  const [f, setF] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = () => { setError(''); hsCall(origin, '/api/v1/instance/settings').then(d => { setCfg(d); setMb(String(d.max_upload_mb ?? 25)); }, e => setError(loadError(e))); };
+  const load = () => {
+    setError('');
+    Promise.all([hsCall(origin, '/api/v1/instance/settings'), hsCall(origin, '/api/v2/homeserver/limits').catch(() => null)])
+      .then(([d, l]) => { setCfg(d); setLim(l); setF(uploadsForm(d, l)); }, e => setError(loadError(e)));
+  };
   useEffect(load, [origin]); // eslint-disable-line react-hooks/exhaustive-deps
-  const top = Math.min(500, cfg?.managed?.limits?.max_upload_mb || 500);
-  const n = Number(mb);
-  const bad = !!cfg && !(Number.isInteger(n) && n >= 1 && n <= top);
-  const changed = !!cfg && mb !== String(cfg.max_upload_mb ?? 25);
+  const base = cfg ? uploadsForm(cfg, lim) : null;
+  const changed = !!f && !!base && JSON.stringify(f) !== JSON.stringify(base);
   const [bar, flashSaved] = useUnsaved(changed, onDirty);
   if (error) return <Failed error={error} what="upload settings" onRetry={load} />;
-  if (!cfg) return <Loading />;
+  if (!cfg || !f) return <Loading />;
+  const set = patch => setF(x => ({ ...x, ...patch }));
+  const top = Math.min(500, cfg.managed?.limits?.max_upload_mb || 500);
+  const locked = !lim || !!lim.managed; // the limits can't be changed here (an older homeserver, or Nookara's plan sets them)
+  const plans = planList(f.plans);
+  const issue = {
+    mb: !wholeIn(f.mb, 1, top),
+    ...Object.fromEntries(LIMIT_FIELDS.map(([k, , min, max]) => [k, !locked && f[k] !== '' && !wholeIn(f[k], min, max)])),
+    plans: plans.length > 10 || plans.some(p => !/^[a-z0-9_-]{1,24}$/.test(p)),
+    size: !!f.img && (!wholeIn(f.img.max_width, 16, 16384) || !wholeIn(f.img.max_height, 16, 16384)),
+    quality: !!f.img && !wholeIn(f.img.jpeg_quality, 1, 100),
+    proxy: !proxyOk(f.proxy),
+  };
+  const bad = Object.values(issue).some(Boolean);
   async function save() {
     setBusy(true);
     try {
-      const d = await hsCall(origin, '/api/v1/instance/settings', { method: 'PATCH', body: { max_upload_mb: n } });
-      setCfg(d); setMb(String(d.max_upload_mb ?? n)); flashSaved();
+      const body = {}, up = {};
+      if (f.mb !== base.mb) body.max_upload_mb = Number(f.mb);
+      if (cfg.uploads) {
+        if (plans.join() !== cfg.uploads.never_expire_plans.join()) up.never_expire_plans = plans;
+        if (JSON.stringify(f.img) !== JSON.stringify(base.img)) up.image = { compress: f.img.compress, max_width: Number(f.img.max_width), max_height: Number(f.img.max_height), jpeg_quality: Number(f.img.jpeg_quality) };
+        if (JSON.stringify(f.vid) !== JSON.stringify(base.vid)) up.video = f.vid;
+        if (Object.keys(up).length) body.uploads = up;
+      }
+      if (cfg.link_previews && f.proxy.trim() !== base.proxy) body.link_previews = { proxy: f.proxy.trim() };
+      let nextCfg = cfg, nextLim = lim;
+      if (Object.keys(body).length) nextCfg = await hsCall(origin, '/api/v1/instance/settings', { method: 'PATCH', body });
+      setCfg(nextCfg);
+      if (!locked && LIMIT_FIELDS.some(([k]) => f[k] !== base[k])) { // (the PATCH replaces the saved defaults whole: the others are sent back as they are)
+        const defaults = { ...(lim.saved_defaults || {}) };
+        for (const [k, key] of LIMIT_FIELDS) { if (f[k] === '') delete defaults[key]; else defaults[key] = Number(f[k]); }
+        nextLim = await hsCall(origin, '/api/v2/homeserver/limits', { method: 'PATCH', body: { defaults } });
+        setLim(nextLim);
+      }
+      setF(uploadsForm(nextCfg, nextLim)); flashSaved();
       if (viaInstance(origin)) refreshInstance(origin).catch(() => {});
     } catch (e) { toast(adminErrorText(e)); }
     setBusy(false);
   }
+  const limitField = (k, label, hint, wrong) => (
+    <label className={`vc-field hsx-field${issue[k] ? ' bad' : ''}`}><span>{label}</span>
+      <input className="form-input" inputMode="numeric" maxLength={9} placeholder={locked && f[k] === '' ? '' : 'No limit'} disabled={locked} value={f[k]} onChange={e => set({ [k]: digits(e.target.value) })} />
+      <small className={issue[k] ? 'hsx-issue' : 'vc-hint'}>{issue[k] ? wrong : hint}</small></label>
+  );
+  const img = f.img, vid = f.vid, setImg = p => set({ img: { ...img, ...p } }), setVid = p => set({ vid: { ...vid, ...p } });
   return (
     <>
       <SCard title="Biggest upload" sub={`The largest file anyone can upload on ${hs.domain}, on any of its servers.`}>
         <label className="vc-field hsx-block"><span>Size limit (MB)</span>
-          <input className="form-input hsx-num" inputMode="numeric" maxLength={3} value={mb} onChange={e => setMb(e.target.value.replace(/[^\d]/g, ''))} />
-          <small className={bad ? 'hsx-issue' : 'vc-hint'}>{bad ? `A number from 1 to ${top}.` : `1-${top} MB.${cfg.managed ? ' Your plan sets the most it can be.' : ''}`}</small></label>
-        <small className="vc-hint hsx-foot">Each server picks its own limit, file types, upload rate and how long files are kept in its Server settings &gt; Uploads - never more than this.</small>
+          <input className="form-input hsx-num" inputMode="numeric" maxLength={3} value={f.mb} onChange={e => set({ mb: digits(e.target.value) })} />
+          <small className={issue.mb ? 'hsx-issue' : 'vc-hint'}>{issue.mb ? `A number from 1 to ${top}.` : `1-${top} MB.${cfg.managed ? ' Your plan sets the most it can be.' : ''}`}</small></label>
+        <small className="vc-hint hsx-foot">Each server picks its own size limit (never more than this), file types and upload rate in its Server settings &gt; Uploads.</small>
       </SCard>
-      <UnsavedBar changed={changed} bar={bar} busy={busy} disabled={bad} onReset={() => setMb(String(cfg.max_upload_mb ?? 25))} onSave={save} />
+      {cfg.uploads ? (
+        <SCard title="Uploads & storage" sub={`${hs.domain} stores the files and does the work, so these are set here for all of its servers, not by each server.`}>
+          <div className="hsx-two hsx-block">
+            {limitField('storage', 'Storage per server (MB)', 'All of one server\'s files together. Blank = no limit.', 'A number up to 100000000, or blank.')}
+            {limitField('files', 'Files each member can keep', 'Someone who has that many deletes one first. Blank = no limit.', 'A number up to 1000000, or blank.')}
+            {limitField('days', 'Delete files after (days)', 'Blank = files are kept until someone deletes them.', '1 to 3650 days, or blank.')}
+            <label className={`vc-field hsx-field${issue.plans ? ' bad' : ''}`}><span>Plans whose files never expire</span>
+              <input className="form-input" maxLength={260} placeholder="pro" autoCapitalize="none" spellCheck={false} value={f.plans} onChange={e => set({ plans: e.target.value })} />
+              <small className={issue.plans ? 'hsx-issue' : 'vc-hint'}>{issue.plans ? 'Up to 10 plan names: letters, numbers, _ or -, with commas between.' : 'The Nookara plan of the person who uploaded it (free, pro), with commas between.'}</small></label>
+          </div>
+          <small className="vc-hint hsx-foot">{lim?.managed ? 'Your hosting plan sets the storage, expiry and file limits.' : !lim ? "This homeserver's software is too old to set the storage, expiry and file limits here." : `These three are the default for every server. ${lim.tiers?.length ? 'A tier a server buys' : 'A tier'} or a limit you set for one server can raise them for that server.`}</small>
+
+          <SRow title="Shrink big pictures" sub={cfg.image_compression_available ? 'Pictures are resized to fit and saved again. Animated ones are left as they are.' : "This homeserver can't process pictures (sharp isn't installed), so this does nothing yet."}>
+            <Switch on={img.compress} label="Shrink big pictures" onChange={v => setImg({ compress: v })} />
+          </SRow>
+          {img.compress && (
+            <div className="hsx-two">
+              <label className={`vc-field hsx-field${issue.size ? ' bad' : ''}`}><span>Largest picture (px)</span>
+                <div className="hsx-ctl">
+                  <input className="form-input hsx-num" inputMode="numeric" maxLength={5} aria-label="Largest width" value={img.max_width} onChange={e => setImg({ max_width: digits(e.target.value) })} />
+                  <span>x</span>
+                  <input className="form-input hsx-num" inputMode="numeric" maxLength={5} aria-label="Largest height" value={img.max_height} onChange={e => setImg({ max_height: digits(e.target.value) })} />
+                </div>
+                <small className={issue.size ? 'hsx-issue' : 'vc-hint'}>{issue.size ? 'Width and height from 16 to 16384.' : 'Width x height. Bigger pictures are scaled down to fit.'}</small></label>
+              <label className={`vc-field hsx-field${issue.quality ? ' bad' : ''}`}><span>JPEG quality</span>
+                <input className="form-input hsx-num" inputMode="numeric" maxLength={3} value={img.jpeg_quality} onChange={e => setImg({ jpeg_quality: digits(e.target.value) })} />
+                <small className={issue.quality ? 'hsx-issue' : 'vc-hint'}>{issue.quality ? 'A number from 1 to 100.' : '1-100. Lower is smaller and rougher.'}</small></label>
+            </div>
+          )}
+
+          <SRow title="Compress videos" sub={cfg.video_compression_available ? 'Smaller files, a little lower quality. Big videos take longer to send, and it uses this machine\'s processor.' : "This homeserver can't process videos (ffmpeg isn't installed), so this does nothing yet."}>
+            <Switch on={vid.compress} label="Compress videos" onChange={v => setVid({ compress: v })} />
+          </SRow>
+          {vid.compress && (
+            <>
+              <div className="vc-field"><span>Quality</span>
+                <div className="bf-sr-chips">{VIDEO_QUALITY.map(([id, label]) => <button key={id} type="button" className={`vc-chip${vid.quality === id ? ' on' : ''}`} onClick={() => setVid({ quality: id })}>{label}</button>)}</div></div>
+              <div className="vc-field"><span>Largest size</span>
+                <div className="bf-sr-chips">{VIDEO_SIZE.map(([id, label]) => <button key={label} type="button" className={`vc-chip${vid.max_resolution === id ? ' on' : ''}`} onClick={() => setVid({ max_resolution: id })}>{label}</button>)}</div>
+                <small className="vc-hint">Bigger videos are scaled down to this. A video that wouldn't come out smaller is kept as it was sent.</small></div>
+            </>
+          )}
+        </SCard>
+      ) : <SCard><small className="vc-hint">This homeserver's software is older than this page: storage, how long files are kept and compression are still in each server's own Server settings &gt; Uploads there. Update it to set them here.</small></SCard>}
+      {cfg.link_previews && (
+        <SCard title="Link previews" sub={`${hs.domain} fetches the page behind a link to show its title and picture. Each server only switches previews on or off.`}>
+          <label className={`vc-field hsx-field hsx-block${issue.proxy ? ' bad' : ''}`}><span>Preview proxy</span>
+            <input className="form-input" maxLength={500} placeholder="https://proxy.example/fetch?url={url}" autoCapitalize="none" spellCheck={false} value={f.proxy} onChange={e => set({ proxy: e.target.value })} />
+            <small className={issue.proxy ? 'hsx-issue' : 'vc-hint'}>{issue.proxy ? 'An http:// or https:// address, without a username or password.' : <>Optional. Previews are fetched through this address instead of straight from this homeserver: {'{url}'} is replaced with the link (or it's added as ?url=).</>}</small></label>
+        </SCard>
+      )}
+      <UnsavedBar changed={changed} bar={bar} busy={busy} disabled={bad} onReset={() => setF(base)} onSave={save} />
     </>
   );
 }

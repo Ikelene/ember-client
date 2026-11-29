@@ -1,10 +1,12 @@
 // Server settings pages backed by an instance's /servers/:sid/settings (PROTOCOL §6.4): Dashboard, Joining, Message rules,
 // Reports, AutoMod, Audit log and the upload rules. Each page edits a draft of its sections and saves with the unsaved bar;
-// numbers a Nookara hosting plan caps show the plan's number and a lock.
+// numbers a Nookara hosting plan caps show the plan's number and a lock. What costs the homeserver (storage, how long files
+// are kept, image / video compression, the link-preview proxy) is its admins' to set (Settings > Homeservers > Uploads): the
+// Uploads page only says what applies here.
 import { useEffect, useMemo, useState } from 'react';
 import {
   DoorOpen, MessageSquare, Flag, ShieldAlert, ScrollText, Upload, Users, Ban, HardDrive, Hash, Lock, X, Plus,
-  KeyRound, Link2, Trash2, UserMinus, ArrowUpRight, Check, RotateCcw, Timer, Image, Film, Bot, Globe,
+  KeyRound, Link2, Trash2, UserMinus, ArrowUpRight, Check, RotateCcw, Timer, Bot, Globe, Settings2,
 } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, toast, errorText, refreshServer, jumpToMessage, loadMembers } from './store.js';
@@ -279,7 +281,7 @@ export function MessageRulesPage({ sid, onDirty, goTo }) {
   const r = useRules(sid, onDirty, ['messages']);
   if (r.failed) return <div className="bf-ss-page"><Card title="Message rules" icon={MessageSquare}><p className="vc-hint">This server can't change its message rules yet - it needs an update.</p></Card></div>;
   if (r.loading) return <div className="bf-ss-page"><Loading /></div>;
-  const { s, draft, set } = r, m = draft.messages;
+  const { draft, set } = r, m = draft.messages;
   return (
     <div className="bf-ss-page">
       <Card title="Messages" icon={MessageSquare}>
@@ -290,9 +292,6 @@ export function MessageRulesPage({ sid, onDirty, goTo }) {
       </Card>
       <Card title="Link previews" icon={Link2}>
         <Toggle label="Show link previews" hint="A card with the page's title and picture under messages with links." on={m.link_previews} onChange={v => set('messages', 'link_previews', v)} />
-        <label className="vc-field vc-gap-top"><span>Preview proxy {!s.instance_admin && <Lock size={12} className="vc-inline-ico" />}</span>
-          <input className="form-input" maxLength={500} placeholder="https://proxy.example/fetch?url={url}" disabled={!s.instance_admin || !m.link_previews} value={m.preview_proxy} onChange={e => set('messages', 'preview_proxy', e.target.value)} />
-          <small className="vc-hint">Optional. Previews are fetched through this address instead of from the server itself: {'{url}'} is replaced with the link (or it's added as ?url=).{s.instance_admin ? '' : ' Only the homeserver admins can change it.'}</small></label>
       </Card>
       {r.ui}
     </div>
@@ -516,16 +515,38 @@ export function AuditLogPage({ sid, onDirty }) {
 
 // ───────────────────────────── Uploads ─────────────────────────────
 const TYPE_LABEL = { any: 'Any file', images: 'Images', videos: 'Videos', audio: 'Audio', pdf: 'PDFs', text: 'Text', archives: 'Archives' };
-const PLANS = [['free', 'Free'], ['pro', 'Pro']];
-const VIDEO_QUALITY = [['low', 'Smallest'], ['medium', 'Balanced'], ['high', 'Best quality']];
-const VIDEO_SIZE = [[480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K'], [null, 'As sent']];
+const VIDEO_QUALITY = { low: 'Smallest', medium: 'Balanced', high: 'Best quality' };
+const mbText = mb => fmtBytes(mb * 1024 * 1024);
+const planName = id => id.charAt(0).toUpperCase() + id.slice(1);
+// what the homeserver applies to this server's uploads (settings.homeserver, PROTOCOL §6.4). It stores the files, so its admins
+// set these, not the server; an older homeserver sends no such block and the card is left out
+function HomeserverUploads({ sid, s }) {
+  const h = s.homeserver?.uploads;
+  if (!h) return null;
+  const domain = s.homeserver.domain || 'the homeserver', used = s.limits?.usage?.storage_mb;
+  const plans = (h.never_expire_plans || []).map(planName);
+  const rows = [
+    ['Storage', h.storage_mb == null ? 'No limit.' : `${mbText(h.storage_mb)} for all of this server's files together${used != null ? ` - ${mbText(used)} used` : ''}.`],
+    ['Files are kept', h.expire_days == null ? 'Until someone deletes them.' : `${h.expire_days} ${h.expire_days === 1 ? 'day' : 'days'}, then they are deleted${plans.length ? ` (never for people on Nookara ${plans.join(' or ')})` : ''}. Members can pick a shorter time when they upload.`],
+    ['Files each member can keep', h.files_per_member == null ? 'No limit.' : `${h.files_per_member.toLocaleString()}. Someone who has that many deletes one before uploading another.`],
+    ['Pictures', !h.compress ? 'Stored as sent.' : s.image_compression_available === false ? "Stored as sent (the homeserver can't shrink pictures yet)." : `Big ones are shrunk to fit ${h.max_width} x ${h.max_height} px.`],
+    ['Videos', !h.video_compress ? 'Stored as sent.' : s.video_compression_available === false ? "Stored as sent (ffmpeg isn't installed on the homeserver)." : `Compressed (${VIDEO_QUALITY[h.video_quality] || h.video_quality}, ${h.video_max_resolution ? `up to ${h.video_max_resolution === 2160 ? '4K' : `${h.video_max_resolution}p`}` : 'at the size sent'}).`],
+  ];
+  return (
+    <Card title={`Set by ${domain}`} icon={HardDrive}>
+      <p className="vc-hint">{domain} stores this server's files, so its admins decide how much it keeps and for how long.</p>
+      {rows.map(([k, v]) => <div key={k} className="cs-row"><div className="cs-text"><b>{k}</b><span>{v}</span></div></div>)}
+      {s.instance_admin && <div className="cs-row"><div className="cs-text"><b>Change these</b><span>You're an admin of {domain}: they are in its settings, for all of its servers.</span></div><button type="button" className="btn btn-surface" onClick={() => openHomeserverSettings(instOf(sid), 'uploads')}><Settings2 size={14} /> Homeserver settings</button></div>}
+    </Card>
+  );
+}
 export function UploadRulesPage({ sid, onDirty }) {
   const canServer = useChat(s => has(s.detail[sid]?.server?.perms, P.MANAGE_SERVER));
   const r = useRules(sid, canServer ? onDirty : undefined, ['uploads']);
   const allow = useChat(s => s.detail[sid]?.server?.allow_uploads);
   if (!canServer || r.failed) return <div className="bf-ss-page"><Card title="Uploads" icon={Upload}><UploadsTab sid={sid} /></Card></div>;
   if (r.loading) return <div className="bf-ss-page"><Card title="Uploads" icon={Upload}><UploadsTab sid={sid} /></Card><Loading /></div>;
-  const { s, draft, set } = r, u = draft.uploads, plan = s.plan || {};
+  const { s, draft, set } = r, u = draft.uploads;
   const up = (k, v) => set('uploads', k, v);
   const anyType = u.types.includes('any');
   const toggleType = t => {
@@ -540,40 +561,11 @@ export function UploadRulesPage({ sid, onDirty }) {
       <Card title="Uploads" icon={Upload}>
         <UploadsTab sid={sid} />
         <NumField label="Uploads per minute" min={1} max={600} disabled={off} value={u.per_minute} onChange={v => up('per_minute', v)} hint="For each member. The owner isn't limited." />
-        <NumField label="Files each member can keep" nullable fallback={500} cap={plan.files_per_member ?? null} max={1000000} disabled={off} value={u.files_per_member} onChange={v => up('files_per_member', v)} hint="When someone has this many, they delete one before uploading another." />
         <div className="vc-field"><span>Allowed file types</span>
           <div className="bf-sr-chips">{(s.file_types || Object.keys(TYPE_LABEL)).map(t => <button key={t} type="button" disabled={off} className={`vc-chip${(t === 'any' ? anyType : !anyType && u.types.includes(t)) ? ' on' : ''}`} onClick={() => toggleType(t)}>{TYPE_LABEL[t] || t}</button>)}</div>
           <small className="vc-hint">Checked by what's inside the file, not just its name.</small></div>
       </Card>
-      <Card title="Keeping files" icon={HardDrive}>
-        <NumField label="Delete files after" unit="days" nullable fallback={30} cap={plan.upload_expiry_days ?? null} max={3650} disabled={off} value={u.expire_days} onChange={v => up('expire_days', v)}
-          hint="Unlimited keeps files until someone deletes them. Members can pick a shorter time when they upload. Expired files show as deleted in their messages." />
-        <div className="vc-field"><span>Plans whose files never expire</span>
-          <div className="bf-sr-chips">{PLANS.map(([id, label]) => { const on = u.never_expire_plans.includes(id); return <button key={id} type="button" disabled={off || u.expire_days == null} className={`vc-chip${on ? ' on' : ''}`} onClick={() => up('never_expire_plans', on ? u.never_expire_plans.filter(x => x !== id) : [...u.never_expire_plans, id])}>{label}</button>; })}</div>
-          <small className="vc-hint">The Nookara plan of the person who uploaded it.</small></div>
-        <RolePicker sid={sid} label="Roles whose files never expire" value={u.never_expire_roles || []} onChange={v => up('never_expire_roles', v)} hint="Members with one of these roles keep their files until they delete them." />
-        <NumField label="Total storage" unit="MB" nullable fallback={1024} cap={plan.storage_mb ?? null} max={100000000} disabled={off} value={u.storage_mb} onChange={v => up('storage_mb', v)} hint="All uploads together. When it's full, uploads are refused until files are deleted." />
-      </Card>
-      <Card title="Image compression" icon={Image}>
-        <Toggle label="Shrink big pictures" hint={s.image_compression_available ? 'Pictures are resized to fit and re-saved. Animated GIFs are left as they are.' : "This server can't process pictures (sharp isn't installed), so this does nothing yet."} disabled={off} on={u.compress} onChange={v => up('compress', v)} />
-        <div className="bf-sr-grid">
-          <NumField label="Max width" unit="px" min={16} max={16384} disabled={off || !u.compress} value={u.max_width} onChange={v => up('max_width', v)} />
-          <NumField label="Max height" unit="px" min={16} max={16384} disabled={off || !u.compress} value={u.max_height} onChange={v => up('max_height', v)} />
-          <NumField label="Max decoded pixels" min={10000} max={1000000000} disabled={off || !u.compress} value={u.max_pixels} onChange={v => up('max_pixels', v)} />
-          <NumField label="JPEG quality" min={1} max={100} disabled={off || !u.compress} value={u.jpeg_quality} onChange={v => up('jpeg_quality', v)} />
-        </div>
-        <small className="vc-hint">A picture with more pixels than the limit is refused (it would take too much memory to open).</small>
-      </Card>
-      {'video_compress' in u && ( // (an older homeserver has no such setting)
-        <Card title="Video compression" icon={Film}>
-          <Toggle label="Compress videos" hint={s.video_compression_available ? 'Smaller files, a little lower quality. Takes longer to send big videos.' : "This server can't process videos (ffmpeg isn't installed), so this does nothing yet."} disabled={off} on={u.video_compress} onChange={v => up('video_compress', v)} />
-          <div className="vc-field"><span>Quality</span>
-            <div className="bf-sr-chips">{VIDEO_QUALITY.map(([id, label]) => <button key={id} type="button" disabled={off || !u.video_compress} className={`vc-chip${u.video_quality === id ? ' on' : ''}`} onClick={() => up('video_quality', id)}>{label}</button>)}</div></div>
-          <div className="vc-field"><span>Largest size</span>
-            <div className="bf-sr-chips">{VIDEO_SIZE.map(([id, label]) => <button key={label} type="button" disabled={off || !u.video_compress} className={`vc-chip${u.video_max_resolution === id ? ' on' : ''}`} onClick={() => up('video_max_resolution', id)}>{label}</button>)}</div>
-            <small className="vc-hint">Bigger videos are scaled down to this. A video that wouldn't come out smaller is kept as it was sent.</small></div>
-        </Card>
-      )}
+      <HomeserverUploads sid={sid} s={s} />
       {r.ui}
     </div>
   );
