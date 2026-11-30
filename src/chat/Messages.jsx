@@ -65,7 +65,7 @@ function GifIcon() {
   );
 }
 import { packActive } from './messageSounds.js';
-import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer } from './store.js';
+import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, dmHostOfDm } from './store.js';
 import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
@@ -913,8 +913,10 @@ export function Composer(props) {
   const dm = view.kind === 'dm' && view.username !== 'System';
   const bot = useBotPeer(dm ? view.username : null); // (a bot DM is never encrypted: no unlock needed)
   // a Nookara DM with encryption skipped (no keys at all): it goes unencrypted, like to someone who hasn't set up
-  const plain = dm && !view.dm && status === 'none' && skipped;
-  if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={dm && !view.dm} />; // (view.dm: a homeserver DM, sealed like Nookara's)
+  // ... or a homeserver DM on a homeserver that lets unencrypted messages in
+  const hsPlain = useChat(s => !!view.dm && plainDmsOk(dmHostOfDm(s.social.dms.find(x => x.id === view.dm))));
+  const plain = status === 'none' && skipped && ((dm && !view.dm) || hsPlain);
+  if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={(dm && !view.dm) || hsPlain} />; // (view.dm: a homeserver DM, sealed like Nookara's)
   return <><E2eeComposerNotes view={view} /><ComposerBox {...props} /></>;
 }
 // a sticker in a message (an Ember server's, or a personal one = a message that is just its link): bigger than an emoji,

@@ -79,7 +79,7 @@ let state = {
   srvMentions: {},         // sid -> the same, per server
   notify: {},              // target (cid / sid) -> { level, muted_until, push }
   toastOk: false,
-  settings: { show_typing: true, share_typing: true, share_activity: true, sounds: true, notify_sound: 'short', notifications: 'mentions', dm_privacy: 'everyone', compact: false, animations: true, link_images: true, link_previews: true, developer_mode: false, allow_vc_calls: true, yt_mode: 'ask', dm_upload_dest: 'ask', sleep_servers: true, radio_enabled: false, radio_url: 'https://www.clubfmserver.be/pink.mp3', strip_tracking: null, lock_emojis: false },
+  settings: { show_typing: true, share_typing: true, share_client: true, share_activity: true, sounds: true, notify_sound: 'short', notifications: 'mentions', dm_privacy: 'everyone', compact: false, animations: true, link_images: true, link_previews: true, developer_mode: false, allow_vc_calls: true, yt_mode: 'ask', dm_upload_dest: 'ask', sleep_servers: true, radio_enabled: false, radio_url: 'https://www.clubfmserver.be/pink.mp3', strip_tracking: null, lock_emojis: false },
   lastCid: {},             // sid -> cid
   error: null,
   voice: null,             // the voice channel / call I'm in: { room, info, status, users, muted, deafened, speaking, ringing }
@@ -352,6 +352,8 @@ function routeFrame(obj) {
   return { inst: inst || NOOKARA, obj: out };
 }
 export function send(obj) {
+  // Privacy > Share which app I use, off: what I send says nothing about the app
+  if (state.settings?.share_client === false && obj && (obj.type === 'chat_send' || obj.type === 'im_send')) obj = { ...obj, hide_client: true };
   const r = routeFrame(obj);
   if (!r) return false;
   if (r.inst !== NOOKARA) return sendTo(r.inst, r.obj);
@@ -1431,12 +1433,14 @@ export function checkBotPeer(username) {
 export const useBotPeer = username => useChat(s => !!username && !!s.botPeers[String(username).toLowerCase()]);
 // ── encrypted DMs going out ──
 const dmSends = new Map(); // nonce -> what it was, until the server took it
-// the people I've agreed to message unencrypted (sendDm asks the first time)
+// the people without encryption I've been told about once (sendDm / postPlain say so the first time I write to them)
 const PLAIN_OK = () => acctKey('ember_plain_ok');
+const plainSeen = new Set(); // (also this visit, where storage is blocked)
 function plainOk(who, add = false) {
   const k = String(who || '').toLowerCase();
   let list = []; try { list = JSON.parse(localStorage.getItem(PLAIN_OK()) || '[]'); } catch { /* none */ }
-  if (!add) return list.includes(k);
+  if (!add) return plainSeen.has(k) || list.includes(k);
+  plainSeen.add(k);
   try { localStorage.setItem(PLAIN_OK(), JSON.stringify([...new Set([...list, k])].slice(-500))); } catch { /* private mode */ }
   return true;
 }
@@ -1460,11 +1464,11 @@ async function sendDm(d) {
     if (e.message === 'no_keys' || (e.message === 'e2ee_locked' && E2EE.getStatus() === 'none')) { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
       // (a file that was encrypted for this message would put its key in plain text: those only go once they have keys)
       if (/#nke=/.test(d.wire)) { pendingAcks.delete(d.nonce); patch(x => ({ ...x, failed: 'plain_files' })); return; }
-      // the first unencrypted message to someone: say so before it goes (once per person, remembered on this device)
-      if (!plainOk(d.to)) {
-        const go = await ask({ title: 'Send without encryption?', text: `This chat with @${d.to} isn't end-to-end encrypted${E2EE.getStatus() === 'none' ? " because you haven't set up encrypted DMs" : " because they haven't set up encrypted DMs yet"}. Nookara can read it.`, confirm: 'Send anyway' });
-        if (!go) { pendingAcks.delete(d.nonce); set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.filter(x => x.nonce !== d.nonce) }) })); return; }
+      // the first message to someone who hasn't set up: said once, before it goes (not when I'm the one who skipped it)
+      if (e.message === 'no_keys' && !plainOk(d.to)) {
         plainOk(d.to, true);
+        const go = await ask({ title: 'Send without encryption?', text: `@${d.to} hasn't set up encrypted DMs, so your chat with them isn't end-to-end encrypted and Nookara can read it. You won't be asked again for them.`, confirm: 'Send anyway' });
+        if (!go) { pendingAcks.delete(d.nonce); set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.filter(x => x.nonce !== d.nonce) }) })); return; }
       }
       dmSends.set(d.nonce, d);
       if (!send({ type: 'im_send', to: d.to, message: d.wire, reply_to: d.reply_to, status_reply: d.status_reply, nonce: d.nonce })) { dmSends.delete(d.nonce); pendingAcks.delete(d.nonce); if (!queueOffline(d.nonce)) patch(x => ({ ...x, failed: 'offline' })); return; }
@@ -1544,7 +1548,27 @@ const hdDeps = () => ({
   },
   hold: item => E2EE.hold(item),
   release: nonce => E2EE.release(nonce),
+  plainOk: dm => plainDmsOk(dmHostOf(dm)),
+  noKeysOfMine: () => E2EE.getStatus() === 'none',
+  // unencrypted (sendOrHold: someone has no keys and the homeserver allows it). The first time in a DM it asks first
+  async postPlain(dm, item) {
+    if (/#nke=/.test(item.wire)) throw new Error('plain_files'); // (a file sealed for it would put its key in plain text)
+    if (E2EE.getStatus() !== 'none' && !plainOk(`dm:${dm.id}`)) { // (said once, and not to someone who skipped setting up themselves)
+      plainOk(`dm:${dm.id}`, true);
+      const go = await ask({ title: 'Send without encryption?', text: `${dm.name || 'This conversation'} isn't end-to-end encrypted because ${E2EE.getStatus() === 'none' ? "you haven't" : "someone in it hasn't"} set up encrypted DMs. Its homeserver can read it.`, confirm: 'Send anyway' });
+      if (!go) throw new Error('cancelled');
+    }
+    const host = dmHostOf(dm), cid = K(host, dm.channel);
+    if (!host || !dm.channel || !(await ensureHost(host))) throw new Error('offline');
+    hdSends.set(item.nonce, item);
+    if (!send({ type: 'chat_send', channel: cid, message: item.wire, reply_to: item.reply_to, nonce: item.nonce })) { hdSends.delete(item.nonce); throw new Error('offline'); }
+    pendingAcks.set(item.nonce, item.key || `c:${cid}`);
+    sdmPatch(item, x => (x.waiting ? { ...x, waiting: false, missing: undefined } : x));
+  },
 });
+// a homeserver that lets unencrypted DM messages in (discovery dms.require_encryption: false; older ones say nothing: sealed only)
+export const dmHostOfDm = dm => dmHostOf(dm);
+export function plainDmsOk(host) { const i = state.instances.find(x => x.origin === normOrigin(host)); return i?.dms?.require_encryption === false; }
 const sdmPatch = (d, f) => set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.map(x => (x.nonce === d.nonce ? f(x) : x)) }) }));
 async function sendSdm(d) {
   try {
@@ -1555,6 +1579,7 @@ async function sendSdm(d) {
     if (r.held) { pendingAcks.delete(d.nonce); sentOk(d.nonce); sdmPatch(d, x => ({ ...x, waiting: true, missing: r.missing, failed: undefined, queued: undefined, inflight: undefined })); }
   } catch (e) {
     pendingAcks.delete(d.nonce); hdSends.delete(d.nonce);
+    if (e.message === 'cancelled') { E2EE.release(d.nonce); set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.filter(x => x.nonce !== d.nonce) }) })); return; }
     if (isNetworkError(e) && queueOffline(d.nonce)) return;
     sdmPatch(d, x => ({ ...x, failed: e.message }));
   }

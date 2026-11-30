@@ -138,10 +138,16 @@ export async function sendOrHold(item, deps, { fresh = false } = {}) {
   const dm = deps.dmOf(item.dm);
   if (!dm) throw new Error('dm_not_found');
   const { bundles, missing } = await deps.bundlesFor(dm, { fresh });
-  if (missing.length) { await deps.hold({ ...item, missing }); return { held: true, missing }; }
+  // someone has no keys (me too, if I skipped setting up): unencrypted, where the DM's homeserver lets it in; held otherwise
+  const plain = async () => { await deps.postPlain(dm, item); await deps.release(item.nonce); return { sent: true, plain: true }; };
+  if (missing.length) { if (deps.plainOk?.(dm)) return plain(); await deps.hold({ ...item, missing }); return { held: true, missing }; }
   let enc;
   try { enc = await deps.seal({ dm, bundles, text: item.wire, quote: item.quote || null, preview: item.preview || null }); }
-  catch (e) { if (e.message === 'no_keys') { await deps.hold({ ...item, missing: e.missing || [] }); return { held: true, missing: e.missing || [] }; } throw e; }
+  catch (e) {
+    if ((e.message === 'no_keys' || e.message === 'e2ee_locked') && deps.plainOk?.(dm) && (e.message === 'no_keys' || deps.noKeysOfMine?.())) return plain();
+    if (e.message === 'no_keys') { await deps.hold({ ...item, missing: e.missing || [] }); return { held: true, missing: e.missing || [] }; }
+    throw e;
+  }
   if (!enc || Number(enc.v) !== 2 || !enc.ct || !enc.wraps) throw new Error('not_sealed');
   await deps.post(dm, enc, item);
   await deps.release(item.nonce);

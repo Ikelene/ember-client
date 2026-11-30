@@ -44,7 +44,7 @@ export const instView = c => ({
   // a homeserver with many servers (protocol_version 2): the ones it lists, and what it calls itself
   v2: isV2(c.info), communities: Array.isArray(c.info?.communities) ? c.info.communities : [], homeserver: c.info?.homeserver && typeof c.info.homeserver === 'object' ? c.info.homeserver : null,
   invites: c.info?.invites && typeof c.info.invites === 'object' ? c.info.invites : null, // where its invite links point (url_base) and the apps that open them
-  community: c.info?.community || null, mode: c.info?.accounts_mode || null, status: c.peeking && c.status !== 'open' ? 'asleep' : c.status, claimed: c.info?.claimed !== false, features: c.info?.features || {},
+  community: c.info?.community || null, mode: c.info?.accounts_mode || null, status: c.peeking && c.status !== 'open' ? 'asleep' : c.status, claimed: c.info?.claimed !== false, features: c.info?.features || {}, dms: c.info?.dms || null,
   registration: c.info?.registration || 'closed', isAdmin: !!c.isAdmin, isOwner: !!c.isOwner, user: c.user || null, error: c.error || null, restricted: c.restricted || null,
   needsNookara: isNookara(c.info?.accounts_mode) && !getToken() && srcOf(c) === 'legacy', pending: !!c.pending, failed: !!c.failed,
   viaNookara: srcOf(c) === 'nookara' || (nookaraSignsIn(c.info) && srcOf(c) === 'legacy'), // my Nookara account signs me in there (its instance token, or a token it signs for that homeserver)
@@ -271,7 +271,7 @@ function openSocket(c) {
   c.ws = ws;
   c.started = Date.now();
   setTimeout(() => { if (c.ws === ws && ws.readyState === 0) dropWs(c); }, CONNECT_TIMEOUT); // never opened: start over (phones, see resumeInstances)
-  ws.onopen = () => { c.heard = Date.now(); ws.send(JSON.stringify({ type: 'auth', session: c.session, client: { version: SHORT } })); }; // (`client`: shown to Manage users holders, PROTOCOL §7.1)
+  ws.onopen = () => { c.heard = Date.now(); ws.send(JSON.stringify({ type: 'auth', session: c.session, client: { version: SHORT }, ...(getState().settings?.share_client === false ? { hide_client: true } : {}) })); }; // (`client`: shown to Manage users holders, PROTOCOL §7.1)
   ws.onmessage = e => {
     if (c.ws !== ws || typeof e.data !== 'string') return;
     c.heard = Date.now();

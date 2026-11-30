@@ -131,6 +131,7 @@ function uploadsForm(cfg, lim) {
     img: u ? { compress: !!u.image.compress, max_width: String(u.image.max_width), max_height: String(u.image.max_height), jpeg_quality: String(u.image.jpeg_quality) } : null,
     vid: u ? { compress: !!u.video.compress, quality: u.video.quality, max_resolution: u.video.max_resolution } : null,
     proxy: cfg.link_previews?.proxy || '',
+    requireE2ee: !!cfg.dms?.require_encryption,
   };
 }
 function UploadsTab({ hs, onDirty }) {
@@ -176,6 +177,7 @@ function UploadsTab({ hs, onDirty }) {
         if (Object.keys(up).length) body.uploads = up;
       }
       if (cfg.link_previews && f.proxy.trim() !== base.proxy) body.link_previews = { proxy: f.proxy.trim() };
+      if (cfg.dms && f.requireE2ee !== base.requireE2ee) body.dms = { require_encryption: f.requireE2ee };
       let nextCfg = cfg, nextLim = lim;
       if (Object.keys(body).length) nextCfg = await hsCall(origin, '/api/v1/instance/settings', { method: 'PATCH', body });
       setCfg(nextCfg);
@@ -253,6 +255,13 @@ function UploadsTab({ hs, onDirty }) {
           <label className={`vc-field hsx-field hsx-block${issue.proxy ? ' bad' : ''}`}><span>Preview proxy</span>
             <input className="form-input" maxLength={500} placeholder="https://proxy.example/fetch?url={url}" autoCapitalize="none" spellCheck={false} value={f.proxy} onChange={e => set({ proxy: e.target.value })} />
             <small className={issue.proxy ? 'hsx-issue' : 'vc-hint'}>{issue.proxy ? 'An http:// or https:// address, without a username or password.' : <>Optional. Previews are fetched through this address instead of straight from this homeserver: {'{url}'} is replaced with the link (or it's added as ?url=).</>}</small></label>
+        </SCard>
+      )}
+      {cfg.dms && (
+        <SCard title="Direct messages" sub={`DMs hosted on ${hs.domain}. People who haven't set up encrypted DMs can still chat unencrypted, unless you require encryption.`}>
+          <SRow title="Require encryption" sub="Only end-to-end encrypted messages are accepted in DMs here. Everyone in a DM has to set up encrypted DMs before they can talk.">
+            <Switch on={f.requireE2ee} label="Require encryption" onChange={v => set({ requireE2ee: v })} />
+          </SRow>
         </SCard>
       )}
       <UnsavedBar changed={changed} bar={bar} busy={busy} disabled={bad} onReset={() => setF(base)} onSave={save} />

@@ -1,7 +1,7 @@
 // Encrypted DMs where they meet the message list and the composer. Separate from Messages.jsx so E2ee.jsx's dialogs stay out of its imports.
 import { useEffect, useRef, useState } from 'react';
 import { Lock, LockOpen, AlertTriangle, Clock, File as FileIcon, Download, Link2, Film, Music, Image as ImageIcon, Play, RefreshCw } from 'lucide-react';
-import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm, skipE2ee } from './store.js';
+import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm, skipE2ee, plainDmsOk, dmHostOfDm } from './store.js';
 import { nameList, memberName } from './e2ee/homedm.js';
 import { LinkEmbeds } from './LinkEmbeds.jsx';
 import { E2eeLockedPanel } from './E2ee.jsx';
@@ -141,6 +141,23 @@ export function E2eeHeadLock({ view }) {
 // A homeserver DM: the lock beside its name. One other person: click to compare keys with them.
 export function SdmHeadLock({ dm }) {
   const one = !dm.group && dm.others?.length === 1 ? dm.others[0] : null;
+  const mine = useChat(s => s.e2eeStatus);
+  const plainHere = useChat(() => plainDmsOk(dmHostOfDm(dm)));
+  const [missing, setMissing] = useState([]);
+  useEffect(() => {
+    let live = true;
+    if (plainHere) E2EE.bundlesForDm(dm).then(r => { if (live) setMissing(r?.missing || []); }).catch(() => {});
+    return () => { live = false; };
+  }, [dm.id, plainHere, mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // unencrypted here (its homeserver lets that in): I skipped setting up (the lock is the way back to it), or someone hasn't
+  if (plainHere && mine === 'none') {
+    const text = "You chose to chat without encryption, so this conversation's homeserver can read it. Click to set up encrypted DMs.";
+    return <button type="button" className="e2-head-lock off" onClick={() => { skipE2ee(false); openE2eeGate(); }} aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></button>;
+  }
+  if (plainHere && missing.length) {
+    const text = `${nameList(missing.map(id => memberName(dm, id))) || 'Someone here'} hasn't set up encrypted DMs, so messages here aren't encrypted and its homeserver can read them.`;
+    return <span className="e2-head-lock off" tabIndex={0} role="img" aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></span>;
+  }
   const tip = dm.group ? 'Only the people in this group can read it, not the homeservers it passes through.' : 'Only you two can read this, not the homeservers it passes through.';
   if (!one) return <span className="e2-head-lock" tabIndex={0} role="img" aria-label={`End-to-end encrypted. ${tip}`} data-tip={tip} data-tip-title="End-to-end encrypted" data-tip-kind="ok" data-tip-side="bottom"><Lock size={16} /></span>;
   return (

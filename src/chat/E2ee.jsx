@@ -240,7 +240,7 @@ export function E2eeLockedPanel({ canSkip = false }) {
         <p>{status === 'none' ? `${S.secretHome().nookara ? "Messages to you aren't encrypted until you do" : "Nobody can message you until you do"}. Once you've set up, only you and the people you talk to can read your DMs, not even ${S.secretHome().nookara ? 'Nookara' : 'your homeserver'}.` : `Your messages are encrypted. This device needs your ${S.secretHome().nookara ? 'PIN, password' : 'passphrase'} or recovery code, or a link from another device.`}</p>
       </div>
       <div className="e2-panel-btns">
-        {canSkip && status === 'none' && S.secretHome().nookara && <button type="button" className="btn btn-surface" onClick={() => skipE2ee()}>Chat unencrypted</button>}
+        {canSkip && status === 'none' && <button type="button" className="btn btn-surface" onClick={() => skipE2ee()}>Chat unencrypted</button>}
         <button type="button" className="btn btn-primary" onClick={() => openE2eeGate()}>{status === 'none' ? 'Set up' : 'Unlock'}</button>
       </div>
     </div>
@@ -298,10 +298,7 @@ export function E2eeSettings() {
   if (status !== 'ready') return (
     <div className="e2-settings">
       <p><Lock size={15} /> {status === 'none' ? "You haven't set up encrypted DMs yet." : "This device isn't unlocked yet."}</p>
-      <div className="e2-panel-btns">
-        {canSkip && status === 'none' && S.secretHome().nookara && <button type="button" className="btn btn-surface" onClick={() => skipE2ee()}>Chat unencrypted</button>}
-        <button type="button" className="btn btn-primary" onClick={() => openE2eeGate()}>{status === 'none' ? 'Set up' : 'Unlock'}</button>
-      </div>
+      <button type="button" className="btn btn-primary" onClick={() => openE2eeGate()}>{status === 'none' ? 'Set up' : 'Unlock'}</button>
     </div>
   );
   const clients = S.linkedClients();
