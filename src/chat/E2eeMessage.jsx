@@ -1,7 +1,7 @@
 // Encrypted DMs where they meet the message list and the composer. Separate from Messages.jsx so E2ee.jsx's dialogs stay out of its imports.
 import { useEffect, useRef, useState } from 'react';
 import { Lock, LockOpen, AlertTriangle, Clock, File as FileIcon, Download, Link2, Film, Music, Image as ImageIcon, Play, RefreshCw } from 'lucide-react';
-import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm } from './store.js';
+import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm, skipE2ee } from './store.js';
 import { nameList, memberName } from './e2ee/homedm.js';
 import { LinkEmbeds } from './LinkEmbeds.jsx';
 import { E2eeLockedPanel } from './E2ee.jsx';
@@ -118,8 +118,14 @@ function useUnset(view, bot) {
 export function E2eeHeadLock({ view }) {
   const bot = useBotPeer(view.kind === 'dm' ? view.username : null);
   const unset = useUnset(view, bot);
+  const mine = useChat(s => s.e2eeStatus);
   if (view.kind !== 'dm' && view.kind !== 'group') return null;
   if (view.kind === 'dm' && view.username === 'System') return null;
+  // I haven't set up (skipped it): the open lock is the one way back to setting up, nothing else reminds me
+  if (view.kind === 'dm' && !bot && mine === 'none') {
+    const text = 'You chose to chat without encryption, so Nookara can read your DMs. Click to set up encrypted DMs.';
+    return <button type="button" className="e2-head-lock off" onClick={() => { skipE2ee(false); openE2eeGate(); }} aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></button>;
+  }
   if (view.kind === 'group' || unset || bot) {
     const text = view.kind === 'group' ? 'Nookara can read group chats.'
       : bot ? `@${view.username} is a bot. Bots can't use end-to-end encryption, so this chat isn't encrypted: the bot's program, and Nookara, can read it.`

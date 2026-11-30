@@ -1431,6 +1431,15 @@ export function checkBotPeer(username) {
 export const useBotPeer = username => useChat(s => !!username && !!s.botPeers[String(username).toLowerCase()]);
 // ── encrypted DMs going out ──
 const dmSends = new Map(); // nonce -> what it was, until the server took it
+// the people I've agreed to message unencrypted (sendDm asks the first time)
+const PLAIN_OK = () => acctKey('ember_plain_ok');
+function plainOk(who, add = false) {
+  const k = String(who || '').toLowerCase();
+  let list = []; try { list = JSON.parse(localStorage.getItem(PLAIN_OK()) || '[]'); } catch { /* none */ }
+  if (!add) return list.includes(k);
+  try { localStorage.setItem(PLAIN_OK(), JSON.stringify([...new Set([...list, k])].slice(-500))); } catch { /* private mode */ }
+  return true;
+}
 async function sendDm(d) {
   dmSends.set(d.nonce, d);
   const patch = f => set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.map(x => (x.nonce === d.nonce ? f(x) : x)) }) }));
@@ -1451,6 +1460,12 @@ async function sendDm(d) {
     if (e.message === 'no_keys' || (e.message === 'e2ee_locked' && E2EE.getStatus() === 'none')) { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
       // (a file that was encrypted for this message would put its key in plain text: those only go once they have keys)
       if (/#nke=/.test(d.wire)) { pendingAcks.delete(d.nonce); patch(x => ({ ...x, failed: 'plain_files' })); return; }
+      // the first unencrypted message to someone: say so before it goes (once per person, remembered on this device)
+      if (!plainOk(d.to)) {
+        const go = await ask({ title: 'Send without encryption?', text: `This chat with @${d.to} isn't end-to-end encrypted${E2EE.getStatus() === 'none' ? " because you haven't set up encrypted DMs" : " because they haven't set up encrypted DMs yet"}. Nookara can read it.`, confirm: 'Send anyway' });
+        if (!go) { pendingAcks.delete(d.nonce); set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.filter(x => x.nonce !== d.nonce) }) })); return; }
+        plainOk(d.to, true);
+      }
       dmSends.set(d.nonce, d);
       if (!send({ type: 'im_send', to: d.to, message: d.wire, reply_to: d.reply_to, status_reply: d.status_reply, nonce: d.nonce })) { dmSends.delete(d.nonce); pendingAcks.delete(d.nonce); if (!queueOffline(d.nonce)) patch(x => ({ ...x, failed: 'offline' })); return; }
       pendingAcks.set(d.nonce, d.key);

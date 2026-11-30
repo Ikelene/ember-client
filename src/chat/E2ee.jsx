@@ -7,7 +7,7 @@ import * as S from './e2ee/session.js';
 import './E2ee.css';
 
 const ERR = {
-  wrong_passcode: 'That is not right.', passcode_locked: 'Too many wrong tries, so PIN and password unlock is off. Use your recovery code.',
+  wrong_passcode: 'That is not right.', passcode_locked: 'Too many wrong tries, so password unlock is off. Use your recovery code.',
   wrong_recovery_code: "That recovery code isn't right.", link_not_found: "That code isn't waiting, or it expired.", link_mismatch: "That code doesn't match the device asking. Don't approve it, and try again.",
   passphrase_required: 'This homeserver needs a passphrase of 12 characters or more (not only digits). A PIN is not enough here.', weak_kdf: "This app's settings are too weak for this homeserver. Update Ember and try again.",
   unreachable: "Couldn't reach your homeserver - check your connection and try again.", instance_unreachable: "Couldn't reach your homeserver - check your connection and try again.", request_failed: "Couldn't reach your homeserver - try again.",
@@ -16,7 +16,7 @@ const ERR = {
 const say = e => ERR[e?.message] || errorText(e?.message);
 
 // on a homeserver that is not Nookara the keys are locked with a passphrase: whoever runs it could try every PIN in hours
-const firstKind = () => (S.secretHome().nookara ? 'pin' : 'passphrase');
+const firstKind = () => (S.secretHome().nookara ? 'password' : 'passphrase');
 function PassphraseFields({ a, setA, b, setB, changing = false }) {
   const h = S.secretHome(), min = Math.max(12, h.min || 0);
   return (
@@ -31,25 +31,18 @@ function PassphraseFields({ a, setA, b, setB, changing = false }) {
     </div>
   );
 }
-function PasscodeFields({ type, setType, a, setA, b, setB, changing = false }) {
+function PasscodeFields({ a, setA, b, setB, changing = false }) {
   if (!S.secretHome().nookara) return <PassphraseFields {...{ a, setA, b, setB, changing }} />;
+  // (a password only: a PIN is no easier to remember, and far easier to guess)
   return (
     <div className="e2-fields">
-      <div className="e2-kinds" role="radiogroup" aria-label="What to use">
-        <button type="button" role="radio" aria-checked={type === 'pin'} className={type === 'pin' ? 'on' : ''} onClick={() => { setType('pin'); setA(''); setB(''); }}>PIN</button>
-        <button type="button" role="radio" aria-checked={type === 'password'} className={type === 'password' ? 'on' : ''} onClick={() => { setType('password'); setA(''); setB(''); }}>Password</button>
-      </div>
-      <label>{type === 'pin' ? 'Choose a PIN (6 digits or more)' : 'Choose a password (10 characters or more)'}
-        <input className="form-input" type="password" autoComplete="new-password" inputMode={type === 'pin' ? 'numeric' : undefined} value={a} onChange={e => setA(type === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
+      <label>Choose a password (10 characters or more)
+        <input className="form-input" type="password" autoComplete="new-password" value={a} onChange={e => setA(e.target.value)} />
       </label>
       <label>Type it again
-        <input className="form-input" type="password" autoComplete="new-password" inputMode={type === 'pin' ? 'numeric' : undefined} value={b} onChange={e => setB(type === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
+        <input className="form-input" type="password" autoComplete="new-password" value={b} onChange={e => setB(e.target.value)} />
       </label>
-      <p className="vc-dialog-sub">
-        {type === 'pin'
-          ? 'Use this only for DMs, not your Nookara password. The longer it is, the better: if our database ever leaked, someone could try every 6-digit PIN within hours. A password is much stronger.'
-          : "Use this only for DMs, not your Nookara password. Nookara can't reset it for you."}
-      </p>
+      <p className="vc-dialog-sub">Use this only for DMs, not your Nookara password. Nookara can't reset it for you.</p>
     </div>
   );
 }
@@ -59,7 +52,7 @@ function RecoveryCode({ code, onDone }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="e2-fields">
-      <p>This is your recovery code. <b>Save it somewhere safe, it's only shown now.</b> If you forget your {S.secretHome().nookara ? 'PIN or password' : 'passphrase'} and don't have another device, it's the only way back to your DMs. {S.secretHome().nookara ? 'Nookara' : S.secretHome().name || 'Your homeserver'} can't recover them for you.</p>
+      <p>This is your recovery code. <b>Save it somewhere safe, it's only shown now.</b> If you forget your {S.secretHome().nookara ? 'password' : 'passphrase'} and don't have another device, it's the only way back to your DMs. {S.secretHome().nookara ? 'Nookara' : S.secretHome().name || 'Your homeserver'} can't recover them for you.</p>
       <div className="e2-code">{code}</div>
       <button type="button" className="btn btn-surface" onClick={() => navigator.clipboard?.writeText(code).then(() => setCopied(true))}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy'}</button>
       <label className="e2-check"><input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} /> I saved my recovery code</label>
@@ -69,7 +62,7 @@ function RecoveryCode({ code, onDone }) {
 }
 
 function Setup({ replace, onDone, onCancel }) {
-  const [type, setType] = useState(firstKind);
+  const [type] = useState(firstKind);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,7 +82,7 @@ function Setup({ replace, onDone, onCancel }) {
       {replace
         ? <p className="e2-warn"><AlertTriangle size={15} /> New keys can't open your old encrypted messages. They stay locked for good, and the people you talk to will see that your key changed.</p>
         : <p>Your DMs are now end-to-end encrypted: only you and the people you're talking to can read them, not even {S.secretHome().nookara ? 'Nookara' : S.secretHome().name}. Choose how you'll unlock them on a new device.</p>}
-      <PasscodeFields {...{ type, setType, a, setA, b, setB }} />
+      <PasscodeFields {...{ a, setA, b, setB }} />
       {err && <p className="e2-err">{err}</p>}
       <div className="vc-dialog-btns">
         {onCancel && <button type="button" className="btn btn-surface" onClick={onCancel}>Later</button>}
@@ -132,7 +125,7 @@ function Unlock({ onDone, onCancel }) {
   const [newCode, setNewCode] = useState(false);
   const p = S.passcodeInfo();
   const locked = !!p?.locked;
-  if (newCode) return <NewPasscode onDone={onDone} intro="You're unlocked. Choose a new PIN or password, because the old one was locked after too many wrong tries." />;
+  if (newCode) return <NewPasscode onDone={onDone} intro="You're unlocked. Choose a new password, because the old one was locked after too many wrong tries." />;
   if (mode === 'link') return <LinkWait onDone={onDone} onBack={() => setMode('passcode')} />;
   if (mode === 'replace') return <Setup replace onDone={onDone} onCancel={() => setMode('passcode')} />;
   const usePass = mode === 'passcode' && !locked;
@@ -151,7 +144,7 @@ function Unlock({ onDone, onCancel }) {
   return (
     <form onSubmit={submit} className="e2-fields">
       <p>{usePass ? `Enter your DM ${p?.type === 'password' ? (S.secretHome().nookara ? 'password' : 'passphrase') : 'PIN'} to read your DMs on this device.` : 'Enter your recovery code.'}</p>
-      {locked && mode === 'passcode' && <p className="e2-warn"><AlertTriangle size={15} /> Too many wrong tries, so PIN and password unlock is off.</p>}
+      {locked && mode === 'passcode' && <p className="e2-warn"><AlertTriangle size={15} /> Too many wrong tries, so password unlock is off.</p>}
       <input className="form-input" autoFocus type={usePass ? 'password' : 'text'} inputMode={usePass && p?.type === 'pin' ? 'numeric' : undefined} autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={usePass ? '' : 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX'} aria-label={usePass ? 'PIN or password' : 'Recovery code'} />
       {err && <p className="e2-err">{err}</p>}
       <div className="vc-dialog-btns">
@@ -169,7 +162,7 @@ function Unlock({ onDone, onCancel }) {
 }
 
 function NewPasscode({ onDone, intro }) {
-  const [type, setType] = useState(firstKind);
+  const [type] = useState(firstKind);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [busy, setBusy] = useState(false);
@@ -182,7 +175,7 @@ function NewPasscode({ onDone, intro }) {
   return (
     <>
       {intro && <p>{intro}</p>}
-      <PasscodeFields {...{ type, setType, a, setA, b, setB }} changing />
+      <PasscodeFields {...{ a, setA, b, setB }} changing />
       {err && <p className="e2-err">{err}</p>}
       <div className="vc-dialog-btns"><button type="button" className="btn btn-primary" disabled={!S.validPasscode(type, a) || a !== b || busy} onClick={go}>{busy ? 'Saving...' : 'Save'}</button></div>
     </>
@@ -325,7 +318,7 @@ export function E2eeSettings() {
       <p><ShieldCheck size={15} /> Your DMs are end-to-end encrypted and this device is unlocked.</p>
       <div className="e2-row">
         <button type="button" className="btn btn-surface" onClick={() => setDlg('approve')}><Smartphone size={15} /> Approve a device</button>
-        <button type="button" className="btn btn-surface" onClick={() => setDlg('passcode')}><KeyRound size={15} /> {S.secretHome().nookara ? 'Change PIN or password' : 'Change passphrase'}</button>
+        <button type="button" className="btn btn-surface" onClick={() => setDlg('passcode')}><KeyRound size={15} /> {S.secretHome().nookara ? 'Change password' : 'Change passphrase'}</button>
         <button type="button" className="btn btn-surface" onClick={genRecovery}><KeyRound size={15} /> New recovery code</button>
       </div>
       <h4>Linked apps</h4>
@@ -337,7 +330,7 @@ export function E2eeSettings() {
       <h4>What encryption doesn't hide</h4>
       <p className="vc-dialog-sub">Nookara still sees who you message, when, how big messages and files are, reactions and pins, and that a call happened. If you report a message, your app unlocks it and the messages around it for moderators.</p>
       {dlg === 'approve' && <Dialog title="Approve a device or app" onClose={close}><ApproveLink onClose={close} /></Dialog>}
-      {dlg === 'passcode' && <Dialog title={S.secretHome().nookara ? 'Change PIN or password' : 'Change passphrase'} onClose={close}><NewPasscode onDone={close} /></Dialog>}
+      {dlg === 'passcode' && <Dialog title={S.secretHome().nookara ? 'Change password' : 'Change passphrase'} onClose={close}><NewPasscode onDone={close} /></Dialog>}
       {dlg === 'recovery' && recovery && <Dialog title="New recovery code" onClose={close}><RecoveryCode code={recovery} onDone={close} /></Dialog>}
     </div>
   );
