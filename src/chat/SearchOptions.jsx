@@ -71,7 +71,7 @@ export function SearchOptions({ sid, q, setQ, open, setOpen, inputRef }) {
       if (!sug || !items.length) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => (a + 1) % items.length); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => (a <= 0 ? items.length - 1 : a - 1)); }
-      else if ((e.key === 'Enter' || e.key === 'Tab') && active >= 0) { e.preventDefault(); e.stopPropagation(); pick(items[active].value); }
+      else if ((e.key === 'Enter' && active >= 0) || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); pick(items[Math.max(active, 0)].value); }
       else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
     };
     el.addEventListener('keydown', onKey);
@@ -92,10 +92,10 @@ export function SearchOptions({ sid, q, setQ, open, setOpen, inputRef }) {
       {items.map((o, i) => (
         <button type="button" key={o.value + i} className={i === active ? 'on' : ''} onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)}>
           {o.face ? <Avatar user={o.face} size={20} /> : o.icon && <o.icon size={16} style={o.color ? { color: o.color } : undefined} />}
-          <b>{o.label}</b>{(o.hint || o.sub) && <span>{o.hint || o.sub}</span>}
+          <b>{o.label}</b>{(o.hint || o.sub) && <span className="vc-search-opts-sub">{o.hint || o.sub}</span>}
         </button>
       ))}
-      {sug.date && <label className="vc-search-opts-date"><CalendarDays size={16} /><span>Pick a date</span><input type="date" onChange={e => e.target.value && pick(`${sug.date}:${e.target.value} `)} /></label>}
+      {sug.date && <label className="vc-search-opts-date"><CalendarDays size={16} /><span className="vc-search-opts-sub">Pick a date</span><input type="date" onChange={e => e.target.value && pick(`${sug.date}:${e.target.value} `)} /></label>}
     </div>
   );
 }
