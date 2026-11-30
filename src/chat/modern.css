@@ -402,3 +402,4 @@ html.vc-rounded .vc-eminfo-lock { border-radius: var(--r-md); }
 html.vc-rounded .vc-picker.docked { border-radius: 0; box-shadow: none; background: transparent; }
 html.vc-rounded .vc-linkpill { border-radius: calc(4px * var(--rk, 1)); }
 html.vc-rounded .vc-linkpill-ico { border-radius: calc(4px * var(--rk, 1)); }
+html.vc-rounded .vc-search-opts { border: 0; border-radius: calc(10px * var(--rk, 1)); background: var(--m-raised); box-shadow: var(--sh-3); }

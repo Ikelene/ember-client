@@ -1,7 +1,7 @@
 // The right-hand side panel: one place for the people here, pinned messages, your Inbox and search, switched by the icon
 // tabs along its top. Server channel: Members / Pins / Inbox / Search. DM: Profile / Pins / Inbox. Group chat: Members / Pins / Inbox.
 // The Inbox is one feed (unread mentions, chats, channels and notifications together) plus Saved; it took over the bell.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Bookmark, CheckCheck, Inbox as InboxIco, Pin, Search, Settings, UserRound, Users, UsersRound, X, Hash, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, getState, go, jumpToMessage, toast, errorText, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markChannelRead, markServerRead, keyOf } from './store.js';
@@ -18,6 +18,7 @@ import { siteHref } from './hosts.js';
 import { stampOf } from './text.jsx';
 import { shownName } from './aliases.js';
 import { useInboxCount } from './inboxCount.js';
+import { SearchOptions, hasFilters } from './SearchOptions.jsx';
 
 const TAB_KEY = 'bf_panel_tab';
 const savedTab = () => { try { return localStorage.getItem(TAB_KEY) || 'people'; } catch { return 'people'; } };
@@ -228,8 +229,11 @@ function SearchTab({ view, channel, detail }) {
   const [q, setQ] = useState('');
   const [scope, setScope] = useState('server');
   const [res, setRes] = useState(null); // { q, results, total }
+  const [opts, setOpts] = useState(false);
+  const input = useRef(null);
   async function run(e) {
     e?.preventDefault();
+    setOpts(false);
     const text = q.trim();
     if (!text || !channel) { setRes(null); return; }
     setRes({ q: text, results: null });
@@ -240,24 +244,29 @@ function SearchTab({ view, channel, detail }) {
       return;
     }
     try {
-      const d = scope === 'server' ? await apiFetch(`/chat/servers/${view.sid}/search?q=${encodeURIComponent(text)}`) : await apiFetch(`/chat/channels/${channel.cid}/search?q=${encodeURIComponent(text)}`);
+      const tz = `&tz=${new Date().getTimezoneOffset()}`;
+      const d = scope === 'server' ? await apiFetch(`/chat/servers/${view.sid}/search?q=${encodeURIComponent(text)}${tz}`)
+        : hasFilters(text) ? await apiFetch(`/chat/servers/${view.sid}/search?q=${encodeURIComponent(`${text} in:${channel.name}`)}${tz}`)
+          : await apiFetch(`/chat/channels/${channel.cid}/search?q=${encodeURIComponent(text)}`);
       setRes({ q: text, results: d.messages, total: d.total ?? d.messages.length });
     } catch (er) { toast(errorText(er.message)); setRes(null); }
   }
   return (
     <div className="vc-inbox">
       <PanelHead title="Search" />
+      <div className="vc-panel-search-wrap">
       <form className="vc-panel-search" onSubmit={run}>
         <Search size={15} />
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={view.dm ? 'Search this conversation' : scope === 'server' ? `Search ${detail?.server.name || 'this server'}` : `Search #${channel?.name || ''}`} />
-        {q && <button type="button" className="vc-ico-btn" title="Clear" onClick={() => { setQ(''); setRes(null); }}><X size={14} /></button>}
+        <input ref={input} autoFocus value={q} onFocus={() => setOpts(true)} onClick={() => setOpts(true)} onChange={e => { setQ(e.target.value); setOpts(true); }} placeholder={view.dm ? 'Search this conversation' : scope === 'server' ? `Search ${detail?.server.name || 'this server'}` : `Search #${channel?.name || ''}`} />
+        {q && <button type="button" className="vc-ico-btn" title="Clear" onClick={() => { setQ(''); setRes(null); input.current?.focus(); }}><X size={14} /></button>}
       </form>
+      {!view.dm && <SearchOptions sid={view.sid} q={q} setQ={setQ} open={opts} setOpen={setOpts} inputRef={input} />}
+      </div>
       {!view.dm && <div className="vc-panel-scope">
         <button type="button" className={scope === 'server' ? 'on' : ''} onClick={() => setScope('server')}>Whole server</button>
         <button type="button" className={scope === 'channel' ? 'on' : ''} onClick={() => setScope('channel')}><Hash size={12} />{channel?.name || 'channel'}</button>
       </div>}
       <div className="vc-panel-scroll">
-        {!res && <div className="vc-results-tip">Filters: <code>from:name</code> <code>in:channel</code> <code>has:image</code> <code>has:file</code> <code>has:link</code></div>}
         {res && !res.results && <div className="vc-loading"><i /><i /><i /></div>}
         {res?.results && <div className="vc-panel-sub">{res.total} result{res.total === 1 ? '' : 's'}{res.local ? ' in messages loaded here (encrypted DMs are searched on this device)' : ''}</div>}
         {res?.results?.map(m => (
