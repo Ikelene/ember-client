@@ -1,5 +1,5 @@
 // The member list's bridged groups (ember-server PROTOCOL §16.8): for each linked Discord / Fluxer guild or Matrix rooms, who is
-// online and who is offline, shown above Ember's own Offline group. A bridged person opens a small bridged-profile card
+// online (part "on", above Ember's own Offline group) and who is offline (part "off", below it). A bridged person opens a small bridged-profile card
 // (Profile.jsx BridgedCard), not an Ember profile: they aren't members here (no roles, no DMs).
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -9,14 +9,14 @@ import { BotTag } from './Bots.jsx';
 import { PlatformIcon } from './platforms.jsx';
 import { sectionsFor, splitBridge, bridgedSubtitle, dotOf, bridgedFace, PLATFORM_LABEL } from './bridgedMembers.js';
 
-export function BridgedSections({ sid, cid, onUser }) {
+export function BridgedSections({ sid, cid, onUser, part }) {
   const bridges = useChat(s => s.bridged[sid]);
   const sections = useMemo(() => sectionsFor(bridges, cid).map(b => ({ b, groups: splitBridge(b) })), [bridges, cid]);
   const [shut, setShut] = useState(() => new Set());
   const [shown, setShown] = useState({}); // group key -> how many show (offline groups start at 60)
   const flip = k => setShut(x => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   if (!sections.length) return null;
-  return sections.flatMap(({ b, groups }) => groups.map(g => {
+  return sections.flatMap(({ b, groups }) => groups.filter(g => !part || (part === 'off') === !!g.offline).map(g => {
     const label = PLATFORM_LABEL[b.platform];
     const max = g.offline ? shown[g.key] || 60 : Infinity;
     return (
