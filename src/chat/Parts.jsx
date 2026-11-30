@@ -775,7 +775,9 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
   return (
     <aside className={cls} key={sid} onScroll={more != null ? e => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) loadMoreMembers(sid); } : undefined}>
       {groups.map(([title, list, role]) => (
-        <div key={role?.rid || title} className="vc-mgroup">
+        <Fragment key={role?.rid || title}>
+        {title === 'Offline' && isInst(sid) && <BridgedSections sid={sid} cid={cid} onUser={onUser} />}{/* (bridged people sit above Ember's offline people) */}
+        <div className="vc-mgroup">
           <button type="button" className="vc-cat-name vc-mgroup-head" aria-expanded={!shut.has(title)} onClick={() => flip(title)} style={role?.color ? { '--role': role.color } : undefined}>
             {role?.icon && <img className="vc-role-ico" src={role.icon} alt="" />}<span className="vc-mgroup-t">{title}</span><span className="vc-mgroup-n"> - {list.length}</span>
             <span className="grow" /><ChevronDown size={14} className={shut.has(title) ? 'shut' : ''} />
@@ -798,9 +800,10 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
             );
           })}
         </div>
+        </Fragment>
       ))}
       {(n > shown || more != null) && <button type="button" className="vc-more" onClick={() => { setShown(x => x + 100); if (more != null) loadMoreMembers(sid); }}>Show more</button>}
-      {isInst(sid) && <BridgedSections sid={sid} cid={cid} onUser={onUser} />}
+      {isInst(sid) && !groups.some(([t]) => t === 'Offline') && <BridgedSections sid={sid} cid={cid} onUser={onUser} />}
     </aside>
   );
 }

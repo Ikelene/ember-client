@@ -34,6 +34,19 @@ export function sectionsFor(bridges, cid) {
 export function sortPeople(list) {
   return [...list].sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));
 }
+// a bridge's people as groups: who is on, who is offline, and (a platform that doesn't say, or status hidden) everyone else
+export function splitBridge(b) {
+  const title = b.guild || PLATFORM_LABEL[b.platform] || b.platform;
+  if (!b.presence) return [{ key: `${b.platform}:all`, label: title, members: b.members }];
+  const on = b.members.filter(p => p.status && p.status !== 'offline');
+  const off = b.members.filter(p => p.status === 'offline');
+  const unknown = b.members.filter(p => !p.status);
+  return [
+    { key: `${b.platform}:on`, label: `${title} · Online`, members: on },
+    { key: `${b.platform}:unknown`, label: title, members: unknown },
+    { key: `${b.platform}:off`, label: `${title} · Offline`, members: off, offline: true },
+  ].filter(g => g.members.length);
+}
 export const onlineCount = b => b.members.filter(p => p.status && p.status !== 'offline').length;
 
 // under their name: custom status first, else "Playing Minecraft"

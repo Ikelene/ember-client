@@ -1,34 +1,33 @@
-// The member list's bridged sections (ember-server PROTOCOL §16.8): one per linked Discord / Fluxer guild or Matrix rooms,
-// shown under Ember's own groups. A bridged person opens a small bridged-profile card (Profile.jsx BridgedCard), not an
-// Ember profile: they aren't members here (no roles, no DMs).
+// The member list's bridged groups (ember-server PROTOCOL §16.8): for each linked Discord / Fluxer guild or Matrix rooms, who is
+// online and who is offline, shown above Ember's own Offline group. A bridged person opens a small bridged-profile card
+// (Profile.jsx BridgedCard), not an Ember profile: they aren't members here (no roles, no DMs).
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useChat } from './store.js';
 import { Avatar } from './Profile.jsx';
 import { BotTag } from './Bots.jsx';
 import { PlatformIcon } from './platforms.jsx';
-import { sectionsFor, onlineCount, bridgedSubtitle, dotOf, bridgedFace, PLATFORM_LABEL } from './bridgedMembers.js';
+import { sectionsFor, splitBridge, bridgedSubtitle, dotOf, bridgedFace, PLATFORM_LABEL } from './bridgedMembers.js';
 
 export function BridgedSections({ sid, cid, onUser }) {
   const bridges = useChat(s => s.bridged[sid]);
-  const sections = useMemo(() => sectionsFor(bridges, cid), [bridges, cid]);
+  const sections = useMemo(() => sectionsFor(bridges, cid).map(b => ({ b, groups: splitBridge(b) })), [bridges, cid]);
   const [shut, setShut] = useState(() => new Set());
-  const [shown, setShown] = useState(60);
+  const [shown, setShown] = useState({}); // group key -> how many show (offline groups start at 60)
   const flip = k => setShut(x => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   if (!sections.length) return null;
-  return sections.map(b => {
+  return sections.flatMap(({ b, groups }) => groups.map(g => {
     const label = PLATFORM_LABEL[b.platform];
-    const title = b.guild || label;
-    const n = b.big ? b.members.length : b.presence ? onlineCount(b) : b.members.length;
+    const max = g.offline ? shown[g.key] || 60 : Infinity;
     return (
-      <div key={b.platform} className="vc-mgroup vc-mgroup-bridged">
-        <button type="button" className="vc-cat-name vc-mgroup-head" aria-expanded={!shut.has(b.platform)} onClick={() => flip(b.platform)}
+      <div key={g.key} className="vc-mgroup vc-mgroup-bridged">
+        <button type="button" className="vc-cat-name vc-mgroup-head" aria-expanded={!shut.has(g.key)} onClick={() => flip(g.key)}
           title={b.big ? `Bridged from ${label}. A big server: only people online are listed.` : `Bridged from ${label}`}>
-          <PlatformIcon p={b.platform} size={13} /><span className="vc-mgroup-t">{title}</span>
-          <span className="vc-mgroup-n"> - {n}{b.presence && !b.big ? ' online' : ''}</span>
-          <span className="grow" /><ChevronDown size={14} className={shut.has(b.platform) ? 'shut' : ''} />
+          <PlatformIcon p={b.platform} size={13} /><span className="vc-mgroup-t">{g.label}</span>
+          <span className="vc-mgroup-n"> - {g.members.length}</span>
+          <span className="grow" /><ChevronDown size={14} className={shut.has(g.key) ? 'shut' : ''} />
         </button>
-        {!shut.has(b.platform) && b.members.slice(0, shown).map(p => {
+        {!shut.has(g.key) && g.members.slice(0, max).map(p => {
           const sub = bridgedSubtitle(p);
           const who = { bridged: p, platform: b.platform, guild: b.guild };
           return (
@@ -41,8 +40,8 @@ export function BridgedSections({ sid, cid, onUser }) {
             </button>
           );
         })}
-        {!shut.has(b.platform) && b.members.length > shown && <button type="button" className="vc-more" onClick={() => setShown(x => x + 100)}>Show more</button>}
+        {!shut.has(g.key) && g.members.length > max && <button type="button" className="vc-more" onClick={() => setShown(x => ({ ...x, [g.key]: max + 100 }))}>Show more</button>}
       </div>
     );
-  });
+  }));
 }

@@ -54,3 +54,11 @@ test('subtitle, dot and handle', () => {
   assert.equal(BM.handleOf({ platform: 'discord', username: 'zed' }), '@zed');
   assert.equal(BM.handleOf({ platform: 'matrix', username: '@a:x' }), '@a:x');
 });
+
+test('a bridge splits into online, no-status and offline groups (status hidden: one group)', () => {
+  const [d, m] = BM.sectionsFor(BM.cleanBridges(answer), null);
+  assert.deepEqual(BM.splitBridge(d).map(g => [g.label, g.members.map(p => p.name)]), [['Den · Online', ['amy', 'Zed']], ['Den · Offline', ['bea']]]);
+  assert.equal(BM.splitBridge(d).at(-1).offline, true);
+  assert.deepEqual(BM.splitBridge(m).map(g => g.label), ['Matrix rooms']);
+  assert.deepEqual(BM.splitBridge({ ...d, presence: false }).map(g => [g.label, g.members.length]), [['Den', 3]]);
+});
