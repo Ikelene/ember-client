@@ -51,3 +51,4 @@ button.e2-head-lock:hover, button.e2-head-lock:focus-visible { color: var(--text
 .e2-ring { display: inline-block; width: 20px; height: 20px; flex: none; border-width: 2.5px; vertical-align: -5px; }
 .e2-ring.sm { width: 11px; height: 11px; border-width: 2px; vertical-align: -1px; }
 html.vc-light .e2-ring { border-color: rgba(0, 0, 0, .14); border-top-color: var(--accent); }
+.e2-panel-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }

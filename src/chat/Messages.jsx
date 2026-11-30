@@ -908,10 +908,13 @@ addEventListener('beforeunload', () => { if (draftMem) try { localStorage.setIte
 // a DM needs this device unlocked. Every DM and group chat says what kind of privacy it has.
 export function Composer(props) {
   const status = useChat(s => s.e2eeStatus);
+  const skipped = useChat(s => s.e2eeSkipped);
   const { view } = props;
   const dm = view.kind === 'dm' && view.username !== 'System';
   const bot = useBotPeer(dm ? view.username : null); // (a bot DM is never encrypted: no unlock needed)
-  if ((view.dm || (dm && !bot)) && status !== 'ready') return <E2eeLockedPanel />; // (view.dm: a homeserver DM, sealed like Nookara's)
+  // a Nookara DM with encryption skipped (no keys at all): it goes unencrypted, like to someone who hasn't set up
+  const plain = dm && !view.dm && status === 'none' && skipped;
+  if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={dm && !view.dm} />; // (view.dm: a homeserver DM, sealed like Nookara's)
   return <><E2eeComposerNotes view={view} /><ComposerBox {...props} /></>;
 }
 // a sticker in a message (an Ember server's, or a personal one = a message that is just its link): bigger than an emoji,

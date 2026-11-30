@@ -38,6 +38,7 @@ import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EM
 let state = {
   me: null,                // { username, pfp, color, rank } - null while signed out of Nookara (web Ember works without it)
   e2eeStatus: 'loading',   // end-to-end encrypted DMs on this device: loading | none (no keys yet) | locked | ready
+  e2eeSkipped: false,     // chose to chat unencrypted instead of setting up encrypted DMs (Nookara DMs; set up any time later)
   e2eeGate: null,          // the set up / unlock popup is open
   e2eeKeyChanged: {},      // username (lower) -> their key changed since I last saw it
   botPeers: {},            // username (lower) -> true: a bot account. DMs with bots are never encrypted (bots can't hold keys)
@@ -1446,7 +1447,8 @@ async function sendDm(d) {
     E2EE.release(d.nonce);
   } catch (e) {
     dmSends.delete(d.nonce);
-    if (e.message === 'no_keys') { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
+    // (no keys of my own, set up skipped or not yet: unencrypted too, until both have keys - Nookara refuses it then with stale_keys)
+    if (e.message === 'no_keys' || (e.message === 'e2ee_locked' && E2EE.getStatus() === 'none')) { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
       // (a file that was encrypted for this message would put its key in plain text: those only go once they have keys)
       if (/#nke=/.test(d.wire)) { pendingAcks.delete(d.nonce); patch(x => ({ ...x, failed: 'plain_files' })); return; }
       dmSends.set(d.nonce, d);
@@ -1647,7 +1649,7 @@ async function showHeld() {
 }
 E2EE.onChange(st => {
   const was = state.e2eeStatus;
-  set({ e2eeStatus: st });
+  set({ e2eeStatus: st, e2eeSkipped: e2eeSkippedHere() });
   if (st === 'ready' && was !== 'ready') { // what was locked can be opened now
     set(s => ({ msgs: Object.fromEntries(Object.entries(s.msgs).filter(([k]) => !k.startsWith('d:') && !(k.startsWith('c:') && sdmOf(k.slice(2))))) }));
     if (state.view?.kind === 'dm' || state.view?.dm) loadMessages(state.view);
@@ -1655,12 +1657,16 @@ E2EE.onChange(st => {
     showHeld();
     if (state.signedIn) flushOutbox(NOOKARA); // (queued DMs waited for the keys)
   }
-  if (st === 'none' || st === 'locked') { // says so once a visit, and "Later" is always there
+  if ((st === 'none' && !e2eeSkippedHere()) || st === 'locked') { // says so once a visit, and "Later" is always there (not to someone who chose to skip it)
     let seen = true; try { seen = !!sessionStorage.getItem('ember.e2eeAsked'); sessionStorage.setItem('ember.e2eeAsked', '1'); } catch { /* private mode: ask each load */ seen = false; }
     if (!seen && !was.startsWith('r')) set({ e2eeGate: 'auto' });
   }
 });
 E2EE.onKeyChange(username => set(s => ({ e2eeKeyChanged: { ...s.e2eeKeyChanged, [String(username).toLowerCase()]: true } })));
+// skipping encrypted DMs: Nookara DMs go unencrypted until they set up (Settings or the DM panel), remembered per account
+const SKIP_E2EE = () => acctKey('ember_e2ee_skipped');
+function e2eeSkippedHere() { try { return localStorage.getItem(SKIP_E2EE()) === '1'; } catch { return false; } }
+export function skipE2ee(on = true) { try { if (on) localStorage.setItem(SKIP_E2EE(), '1'); else localStorage.removeItem(SKIP_E2EE()); } catch { /* private mode: this visit only */ } set({ e2eeSkipped: on, e2eeGate: null }); }
 export const openE2eeGate = (mode = 'ask') => set({ e2eeGate: mode }); // ('auto': the once-a-visit nudge, below)
 export const closeE2eeGate = () => set({ e2eeGate: null });
 export const dismissKeyChange = username => set(s => { const k = { ...s.e2eeKeyChanged }; delete k[String(username).toLowerCase()]; return { e2eeKeyChanged: k }; });
