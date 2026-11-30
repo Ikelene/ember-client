@@ -93,6 +93,7 @@ import { KLIPY_PAGE } from './linkPatterns.js';
 import { useTempTick, useTempFile } from './tempFile.js';
 import { hoverSubs, hovId, setHovered } from './hovered.js';
 import { FileCard, ExpiredFile } from './FileCard.jsx';
+import { needsFlagConfirm, confirmFlaggedSend } from './flagActions.js';
 
 const GROUP_MS = 7 * 60 * 1000;
 
@@ -1105,13 +1106,15 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     setMq(c ? suggestQuery(c.before, c.before.length) : null); setMsel(0);
     if (v.trim()) setTyping(view, true);
   }
-  function submit(askedAlready) {
+  function submit(askedAlready, flagOk = false) {
     if (sendOff) return;
     let t = (ta.current ? serialize(ta.current) : text).trim();
     if ((!t && !atts.length) || busy) return;
+    // a DM with a flagged account (PROTOCOL §4c.8): the first message asks "are you sure?"
+    if (view.dm && !flagOk && needsFlagConfirm(view.dm)) { confirmFlaggedSend(view.dm).then(ok => ok && submit(askedAlready, true)); return; }
     // tracking junk in a link: ask once (first time), then clean silently when the setting is on
     const strip = getState().settings.strip_tracking;
-    if (strip == null && !askedAlready && hasTracking(t)) { askStripTracking().then(() => submit(true)); return; }
+    if (strip == null && !askedAlready && hasTracking(t)) { askStripTracking().then(() => submit(true, flagOk)); return; }
     if (strip === true) t = cleanText(t);
     // an Ember server can lower the longest message (Server settings > Message rules)
     const maxLen = (view.kind === 'channel' && isInst(view.sid) && getState().detail[view.sid]?.server.max_message_length) || 4000;

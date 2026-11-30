@@ -25,6 +25,7 @@ import { useInstClients } from './clientVia.js';
 import { MaskIcon } from './Alias.jsx';
 import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
+import { FlagTag, FlagNote } from './FlagBadge.jsx';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -195,6 +196,8 @@ export function MessageBotButton({ name, who, info, className, size = 15, onGo }
   return <button type="button" className={className} disabled={busy} onClick={open}><MessageCircle size={size} /> Message</button>;
 }
 // sid: the server they were clicked on. Their profile on that server (server profiles) wins over their account's there
+// the warning flag shown on someone (PROTOCOL §4c.8): the server's member row (kept current live) over the profile asked for
+const flagOf = (p, member, who) => (member ? member.flag || null : p?.flag || who?.flag || null);
 function useProfile(username, who, sid) {
   const [p, setP] = useState(null);
   const rawSp = useChat(s => (sid ? s.members[sid]?.find(m => m.username === username)?.profile : null)) || null;
@@ -208,7 +211,7 @@ function useProfile(username, who, sid) {
     if (plainOn(who)) {
       setP({ username, plain: true });
       // on a homeserver session: their account's own profile, from their homeserver (bio, pronouns, picture, colour)
-      socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '' }); }).catch(() => {});
+      socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '', flag: sp.flag || null }); }).catch(() => {});
       if (who?.bot) instanceBotInfo(who, username).then(x => !gone && setExtra(x)).catch(() => {});
       return () => { gone = true; };
     }
@@ -352,8 +355,9 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           )}
           </div>
         </div>
-        <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}</div>
+        <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who)} />}</div>
         <HandleLine name={bigName} handle={handle} pronouns={(!plain || p?.server_profile) && !p?.private ? p?.pronouns : ''} />
+        {!isMe && <FlagNote flag={flagOf(p, member, who)} />}
         {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
         {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
         {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
@@ -520,10 +524,11 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           </div>
         </div>
         <div className="vc-big-id">
-          <h2 style={color ? { color } : undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}</h2>
+          <h2 style={color ? { color } : undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who)} />}</h2>
           <HandleLine name={bigName} handle={fullHandle(p?.username || username, plainOn(who) ? who.inst : NOOKARA)} pronouns={!p?.private ? p?.pronouns : ''} />
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
+          {!isMe && <FlagNote flag={flagOf(p, member, who)} />}
           {sub && <div className="vc-card-sub">{sub}</div>}
           <div className="pe-sub">
             <RoleChip role={member?.role} />

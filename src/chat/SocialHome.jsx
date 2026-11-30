@@ -5,7 +5,7 @@
 // people and DMs on other homeservers (PersonCard, SocialDmRow, DmFace, SocialDmHead).
 import { useEffect, useMemo, useState } from 'react';
 import { Handle } from './Handle.jsx';
-import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, UsersRound, Search, Plus, Pencil, LogOut, UserMinus, Ban, Lock } from 'lucide-react';
+import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, ShieldAlert, UsersRound, Search, Plus, Pencil, LogOut, UserMinus, Ban, Lock } from 'lucide-react';
 import { SdmHeadLock } from './E2eeMessage.jsx';
 import { useChat, go, toast, ask, getState, addSocialFriend, socialFriendAction, startSocialDm, socialDmAction, socialProfileById, socialAccount } from './store.js';
 import { Avatar } from './Profile.jsx';
@@ -15,6 +15,8 @@ import { accountName, shownHandle, dmHandle, dmHandles, dmTitle, dmUnread, sameA
 import './dashboard.css';
 import './home.css';
 import { useDomain, face } from './socialHome.js';
+import { FlagTag, FlagNote } from './FlagBadge.jsx';
+import { flagMenuItems, flagOriginFor, editAccountFlag, removeAccountFlag } from './flagActions.js';
 
 const STATUS = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
 const hourWord = h => (h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
@@ -25,21 +27,26 @@ export function PersonCard({ person, dm = false, onClose }) {
   const social = useChat(s => s.social);
   const [p, setP] = useState(null);
   useEffect(() => { let gone = false; socialProfileById(person.id).then(x => !gone && setP(x || {})).catch(() => !gone && setP({})); return () => { gone = true; }; }, [person.id]);
-  const who = { ...person, ...(p || {}) };
+  const listed = social.dms.flatMap(d => d.others).concat(social.friends, social.incoming).find(x => x.id === person.id); // (kept current live: its flag over the profile's)
+  const who = { ...person, ...(p || {}), ...(listed ? { flag: listed.flag || null } : {}) };
+  const canFlag = !!flagOriginFor(who) && !!p;
   const isFriend = social.friends.some(f => f.id === person.id), blocked = social.blocked.some(f => f.id === person.id);
   const status = p?.presence?.status || social.presence[person.id] || 'offline';
   const handle = dm ? dmHandle(who, domain) : shownHandle(who, domain); // (in a DM: always username@domain)
   return (
-    <Dialog title={accountName(who, domain)} sub={handle ? `@${handle}` : undefined} onClose={onClose}>
+    <Dialog title={<>{accountName(who, domain)}<FlagTag flag={who.flag} /></>} sub={handle ? `@${handle}` : undefined} onClose={onClose}>
       {close => (
         <div className="sh-card">
           <div className="sh-card-top"><Avatar user={face(who)} size={64} status={status} /><div><b>{STATUS[status]}{p?.presence?.activity ? ` - ${p.presence.activity}` : ''}</b>{who.pronouns && <small>{who.pronouns}</small>}{p?.stale && <small>Their homeserver can't be reached right now.</small>}</div></div>
+          <FlagNote flag={who.flag} />
           {who.bio && <p className="sh-bio">{who.bio}</p>}
           <div className="dialog-actions">
             {!blocked && <button type="button" className="btn btn-primary" onClick={() => { close(); startSocialDm({ ids: [person.id] }); }}><MessageCircle size={15} /> Message</button>}
             {!isFriend && !blocked && <button type="button" className="btn btn-surface" onClick={() => { close(); addSocialFriend(who.handle || person.handle || ''); }}><UserPlus size={15} /> Add friend</button>}
             {isFriend && <button type="button" className="btn btn-surface" onClick={async () => { if (await ask({ title: `Remove ${accountName(who, domain)} from your friends?`, confirm: 'Remove friend', danger: true })) { close(); socialFriendAction('remove', person.id); } }}><UserMinus size={15} /> Remove friend</button>}
             <button type="button" className="btn btn-surface" onClick={async () => { if (blocked || await ask({ title: `Block ${accountName(who, domain)}?`, text: "They can't send you friend requests or start conversations with you. They aren't told.", confirm: 'Block', danger: true })) { close(); socialFriendAction(blocked ? 'unblock' : 'block', person.id); } }}><Ban size={15} /> {blocked ? 'Unblock' : 'Block'}</button>
+            {canFlag && <button type="button" className="btn btn-surface" onClick={() => editAccountFlag(who, accountName(who, domain))}><ShieldAlert size={15} /> {who.flag?.own ? 'Change flag' : 'Flag account'}</button>}
+            {canFlag && who.flag?.own && <button type="button" className="btn btn-surface" onClick={() => removeAccountFlag(who, accountName(who, domain))}><ShieldOff size={15} /> Remove flag</button>}
           </div>
         </div>
       )}
@@ -87,6 +94,7 @@ const dmMenu = (e, dm, domain) => {
       if (handles.length && await socialDmAction('add', dm.id, handles)) toast(`Added ${handles.join(', ')}.`, true);
     } },
     dm.group && sameAccount(dm.owner, me, domain) && dm.others.length > 0 && { label: 'Remove someone', icon: UserMinus, sub: dm.others.map(m => ({ label: accountName(m, domain), onClick: async () => { if (await ask({ title: `Remove ${accountName(m, domain)} from ${title}?`, confirm: 'Remove', danger: true })) socialDmAction('remove', dm.id, m.id); } })) },
+    ...(!dm.group && dm.others[0] ? flagMenuItems(dm.others[0], accountName(dm.others[0], domain)) : []),
     dm.group && { label: 'Leave group', icon: LogOut, danger: true, onClick: async () => { if (await ask({ title: `Leave ${title}?`, text: 'Someone in the group will have to add you back.', confirm: 'Leave group', danger: true })) socialDmAction('leave', dm.id); } },
   ]);
 };

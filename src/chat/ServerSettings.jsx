@@ -40,6 +40,8 @@ import './SettingsDialog.css';
 import { TierPage } from './TierPage.jsx';
 import QRCode from 'qrcode';
 import { linkFor, inviteLinkFor } from './store.js';
+import { FlagTag } from './FlagBadge.jsx';
+import { editAccountFlag, removeAccountFlag, flagOriginFor, accountIdOf } from './flagActions.js';
 import { OperatorTermsNotice } from './OperatorTerms.jsx';
 import { pictureAccept } from './accept.js';
 import { INST_REGISTER_NOOKARA, isNookara, nookaraInfo, nookaraRegistration } from '../compat.js';
@@ -273,12 +275,16 @@ function MemberRow({ sid, m, onDone }) {
   useChat(s => s.detail[sid]); useChat(s => s.members[sid]); // (redraw when roles / members change)
   const r = modRights(sid, m.username), roles = rolesOf(sid, m.username);
   const tip = r.below ? undefined : 'Their role is as high as yours';
+  const me = useChat(s => s.instances.find(i => i.origin === m.inst)?.user?.id);
+  const canFlag = !m.bot && String(m.id) !== String(me) && !!flagOriginFor(m) && !!accountIdOf(m) && m.role !== 'owner';
+  const flagMenu = (who, name) => ask({ title: `${name} is flagged: ${who.flag.label}`, text: who.flag.reason || 'No reason given.', choices: [{ id: 'change', label: 'Change the flag' }, { id: 'remove', label: 'Remove the flag' }], confirm: 'Continue' }).then(a => (a?.choice === 'remove' ? removeAccountFlag(who, name) : a?.choice === 'change' ? editAccountFlag(who, name) : null));
   return (
     <div className="vc-list-row">
       <Avatar user={face} size={32} />
-      <span className="vc-list-txt"><b>{m.username}{m.bot ? ' (bot)' : ''}</b>
+      <span className="vc-list-txt"><b>{m.username}{m.bot ? ' (bot)' : ''}<FlagTag flag={m.flag} /></b>
         <small>{[m.role === 'owner' ? 'Owner' : null, ...roles.map(x => x.name)].filter(Boolean).join(', ') || 'No roles'}{m.joined_at ? ` - joined ${new Date(m.joined_at).toLocaleDateString()}` : ''}</small></span>
       <span className="grow" />
+      {canFlag && <button type="button" className="btn btn-surface btn-sm" data-tip={m.flag?.own ? 'Change or remove the warning flag on this account' : 'Warn everyone on this homeserver about this account'} onClick={() => (m.flag?.own ? flagMenu : editAccountFlag)(m, m.display_name || m.username)}><ShieldAlert size={13} /> {m.flag?.own ? 'Flagged' : 'Flag'}</button>}
       {r.kick && <button type="button" className="btn btn-surface btn-sm" disabled={!r.below} data-tip={tip} onClick={() => moderate(sid, m.username, 'kick', m).then(ok => ok && onDone())}><UserMinus size={13} /> Remove</button>}
       {r.ban && <button type="button" className="btn btn-danger btn-sm" disabled={!r.below} data-tip={tip} onClick={() => moderate(sid, m.username, 'ban', m).then(ok => ok && onDone())}><Ban size={13} /> Ban</button>}
     </div>

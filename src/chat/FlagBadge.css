@@ -1,0 +1,25 @@
+/* warning flags on accounts (FlagBadge.jsx): red, square */
+.vc-flag-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 6px; vertical-align: 2px; background: rgba(229, 72, 77, .14); border: 1px solid rgba(229, 72, 77, .45); color: #ff8b8e; font-size: 11px; font-weight: 700; letter-spacing: 0; line-height: 16px; white-space: nowrap; cursor: help; }
+.vc-flag-tag svg { flex: none; }
+.vc-flag-note { display: flex; gap: 9px; margin: 8px 0 4px; padding: 9px 11px; background: rgba(229, 72, 77, .1); border: 1px solid rgba(229, 72, 77, .4); color: #ffb3b5; font-size: 13px; }
+.vc-flag-note svg { flex: none; margin-top: 1px; color: #ff6b6f; }
+.vc-flag-note > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vc-flag-note b { color: #ff8b8e; }
+.vc-flag-note small { color: var(--muted); font-size: 11.5px; }
+.vc-flag-banner { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px; background: rgba(229, 72, 77, .12); border-bottom: 1px solid rgba(229, 72, 77, .45); color: #ffc2c4; font-size: 13px; }
+.vc-flag-banner > svg { flex: none; margin-top: 1px; color: #ff6b6f; }
+.vc-flag-banner-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vc-flag-banner-t b { color: #ff8b8e; font-size: 13.5px; }
+.vc-flag-banner-t .why { color: #ffd6d7; }
+.vc-flag-banner-t small { color: var(--muted); font-size: 11.5px; }
+.vc-flag-banner button { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.vc-flag-banner button.block { background: #e5484d; color: #fff; padding: 5px 10px; }
+.vc-flag-banner button.dismiss { display: grid; place-items: center; padding: 4px; background: transparent; color: var(--muted); }
+html.vc-light .vc-flag-tag { color: #b4232a; background: rgba(229, 72, 77, .1); }
+html.vc-light .vc-flag-note, html.vc-light .vc-flag-banner { color: #6d1d21; }
+html.vc-light .vc-flag-note b, html.vc-light .vc-flag-banner-t b { color: #b4232a; }
+html.vc-light .vc-flag-banner-t .why { color: #6d1d21; }
+html.vc-rounded .vc-flag-tag { border-radius: 4px; }
+html.vc-rounded .vc-flag-note { border-radius: 8px; }
+html.vc-rounded .vc-flag-banner button.block { border-radius: 6px; }
+@media (max-width: 700px) { .vc-flag-banner { flex-wrap: wrap; } .vc-flag-banner-t { flex-basis: calc(100% - 60px); } }

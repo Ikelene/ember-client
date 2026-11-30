@@ -29,6 +29,7 @@ import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
 import { social as socialApi, socialBase, socialFetch, createDm, setNookaraSocial, dmHostUrl } from './socialApi.js';
 import { emptySocial, friendLists, mergeDms, cleanDm, socialReduce, socialRefetch, dmTitle, splitHandle, stableId, cleanHandle, accountName, remoteFriendLists, splitNookaraDms, nookaraDmView, dmHandle, listPresence, rememberNames } from './social.js';
 import { attachmentRefs } from './signing-payload.js';
+import { applyFlagUpdate, applyFlagToMembers } from './accountFlags.js';
 import { spoilerName } from './spoiler.js';
 import { prepareInstanceAttachments } from './attachment-preparation.js';
 import { setupSigning, signMessage, canSign, watchSignature, normBody, refreshSigningKey } from './signing.js';
@@ -3089,6 +3090,27 @@ export function socialEvent(origin, m) {
   }
 }
 const dmHostOf = dm => normOrigin(dm?.host_origin);
+// account_flag_update (PROTOCOL §4c.8) from a homeserver's gateway: what that homeserver shows its people about an account
+// changed. My own homeserver's word goes into the friends / DM lists and the DM conversations; any homeserver's into the
+// member lists of its own servers. The profile kept for the account is asked for again.
+export function accountFlagEvent(origin, m) {
+  const account = typeof m?.account === 'string' ? m.account : '';
+  if (!account) return;
+  const h = soc(), fromHome = !!h && origin === h.origin;
+  profiles.delete(account); if (h) profiles.delete(stableId(account, h.domain));
+  const domain = state.instances.find(i => i.origin === origin)?.homeserver?.domain || '';
+  const patch = {};
+  if (fromHome) { const next = applyFlagUpdate(state.social, account, m.flag || null); if (next !== state.social) patch.social = next; }
+  let members = null;
+  for (const [sid, rows] of Object.entries(state.members)) {
+    const isDm = !!state.detail[sid]?.server?.dm;
+    if (isDm ? !fromHome : instOf(sid) !== origin) continue;
+    const out = applyFlagToMembers(rows, account, m.flag || null, domain);
+    if (out !== rows) (members ||= { ...state.members })[sid] = out;
+  }
+  if (members) patch.members = members;
+  if (Object.keys(patch).length) set(patch);
+}
 // the DM a channel belongs to (a message came in on it), or null
 function dmOfChannel(cid) {
   for (const dm of state.social.dms) if (dm.channel && dm.host_origin && K(dmHostOf(dm), dm.channel) === cid) return dm;
@@ -3107,7 +3129,7 @@ function seedDm(dm) {
   const members = dm.members.map(m => {
     const { name, domain } = splitHandle(m.id);
     const local = domain === dm.host; // on the host its own accounts go by the short id, everyone else by the whole one
-    return { id: local ? name : m.id, username: local ? splitHandle(m.handle || '').name || name : m.handle || m.id, display_name: m.display_name || '', pfp: m.avatar_url || null, kind: local ? 'local' : 'remote', handle: m.handle || null, account: m.id, inst: host };
+    return { id: local ? name : m.id, username: local ? splitHandle(m.handle || '').name || name : m.handle || m.id, display_name: m.display_name || '', pfp: m.avatar_url || null, kind: local ? 'local' : 'remote', handle: m.handle || null, account: m.id, inst: host, ...(m.flag ? { flag: m.flag } : {}) };
   });
   const old = state.detail[sid];
   const server = { ...(old?.server || {}), sid, inst: host, name: title, dm: dm.id, group: dm.group, owner_account: dm.owner, perms: 0, icon: null };

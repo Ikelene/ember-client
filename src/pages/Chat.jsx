@@ -96,6 +96,7 @@ import '../chat/boot.css';
 import { MaskIcon } from '../chat/Alias.jsx';
 import { aliasOf, shownName } from '../chat/aliases.js';
 import { EMBER_ASSETS, desktopBridge, NOTIF_DISMISSED_COOKIE, notifDismissed } from '../compat.js';
+import { DmFlagBanner } from '../chat/FlagBadge.jsx';
 
 function meFrom(d) {
   return { id: d.account.id != null ? String(d.account.id) : undefined, username: d.account.username, pfp: d.profile.pfp || null, color: d.profile.color || null, rank: d.account.rank, pro: !!d.account.pro };
@@ -715,6 +716,7 @@ function ChatPage() {
             <div className="vc-body">
               <div className="vc-convo" key={keyOf(view)}>
                 {view.kind === 'dm' && !sysDM && <DmCallBar username={view.username} />}
+                {sdm && <DmFlagBanner id={sdm} />}
                 {wakeGate ? <InstanceGate origin={instOf(view.sid)} /> : !waking && channel?.type === 'game' && !(channel.config?.setup && channel.config?.purpose === 'chat') ? <GameChannel channel={channel} sid={view.sid} /> : !waking && channel?.type === 'voice' ? <VoiceView channel={channel} sid={view.sid} /> : !waking && channel?.type === 'roles' ? <RoleShop channel={channel} /> : !waking && channel?.type === 'starboard' ? <Starboard channel={channel} sid={view.sid} /> : !waking && channel?.type === 'link' ? (
                   <div className="vc-linkch">
                     <ExternalLink size={34} />
