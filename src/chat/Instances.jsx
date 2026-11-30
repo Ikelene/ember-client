@@ -445,6 +445,12 @@ export function BridgeBots({ origin, onPlan, gated }) {
     }
     setBusy('');
   }
+  // bridged members (PROTOCOL §16.8): the bot asks for the privileged member + presence intents
+  async function setMembers(p, on) {
+    setBusy(p);
+    try { const x = await call({ method: 'PATCH', body: { [p]: { members: on } } }); setD(x.bridges); } catch (e) { toast(errorText(e.message)); }
+    setBusy('');
+  }
   if (!d && !gated) return <div className="vc-loading"><i /><i /><i /></div>;
   const dd = d || {}; // (gated by the plan: the form shows empty behind the overlay)
   return (
@@ -459,6 +465,8 @@ export function BridgeBots({ origin, onPlan, gated }) {
               {b.configured && b.source !== 'env' && <button type="button" className="btn btn-danger btn-sm" disabled={!!busy} onClick={() => put(p, null)}><Trash2 size={13} /> Remove</button>}</div>
             {b.error && <p className="vc-err"><TriangleAlert size={14} /> {b.error}</p>}
             {b.source === 'env' && <p className="vc-hint">Set by the server's environment ({p === 'discord' ? SERVER_ENV.discord : SERVER_ENV.fluxer}).</p>}
+            {b.configured && 'members' in b && <Toggle label="Show bridged members" hint={`Servers can list the people in their linked ${BRIDGE_NAME[p]} server, with their status and activity.${p === 'discord' ? ' Turn on the Server Members and Presence intents for the bot in the Discord Developer Portal first.' : ''}`} on={b.members !== 'off'} disabled={!!busy} onChange={v => setMembers(p, v)} />}
+            {b.members === 'intents_refused' && <p className="vc-err"><TriangleAlert size={14} /> {BRIDGE_NAME[p]} refused the member intents, so members are off. Turn on Server Members and Presence for the bot in the developer portal, then switch this off and on again.</p>}
             <form className="vc-row" onSubmit={e => { e.preventDefault(); if (tok[p].trim()) put(p, tok[p].trim()); }}>
               <input className="form-input" type="password" autoComplete="off" placeholder={b.token ? `Saved (${b.token}) - paste a new one to replace it` : 'Bot token'} value={tok[p]} onChange={e => setTok(t => ({ ...t, [p]: e.target.value }))} />
               <button type="submit" className="btn btn-primary" disabled={!tok[p].trim() || !!busy}>{busy === p ? 'Checking...' : 'Save'}</button>

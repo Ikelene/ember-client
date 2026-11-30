@@ -18,6 +18,7 @@ import { userMenu } from './menus.js';
 import { RoleChips } from './roles.jsx';
 import { modRights, moderate } from './perms.js';
 import { PlatformIcon } from './platforms.jsx';
+import { bridgedSubtitle, dotOf, handleOf, bridgedFace, PLATFORM_LABEL } from './bridgedMembers.js';
 import { PLATFORM_NAMES } from './platformNames.js';
 import StatusReply from './StatusReply.jsx';
 import { ManageFacts } from './ClientVia.jsx';
@@ -400,6 +401,37 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   );
 }
 
+// someone in a bridged Discord / Fluxer / Matrix server (BridgedMembers.jsx): not an Ember account, so just who they are over
+// there - name, picture, platform, status and activity, and a link to their profile there
+export function BridgedCard({ who }) {
+  const p = who.bridged;
+  const label = PLATFORM_LABEL[who.platform] || PLATFORM_NAMES[who.platform] || who.platform;
+  const sub = bridgedSubtitle(p);
+  const handle = handleOf(p);
+  return (
+    <div className="pe-card vc-card plain vc-bridged-card">
+      <div className="pe-banner" />
+      <div className="pe-body">
+        <div className="pe-avatar-row">
+          <div className="pe-avatar vc-card-av"><Avatar user={bridgedFace(p)} size={80} status={dotOf(p)} ghost={false} /></div>
+        </div>
+        <div className="pe-name">{p.name}{p.bot && <BotTag />}</div>
+        {handle && handle !== p.name && <div className="vc-card-sub">{handle}</div>}
+        <div className="vc-bridged-from"><PlatformIcon p={who.platform} size={14} /><span>Bridged from {label}{who.guild ? <> - <b>{who.guild}</b></> : null}</span></div>
+        {dotOf(p) && <div className="vc-card-sub">{STATUS_LABEL[p.status]}</div>}
+        {sub && <div className="vc-card-sub">{sub}</div>}
+        {p.activity?.detail && sub !== p.activity.detail && <div className="vc-card-sub vc-bridged-detail">{p.activity.detail}</div>}
+        <p className="vc-bridged-note">A bridged profile, not an Ember account: they see this server through the {label} bridge and can't be messaged here.</p>
+        {p.url && /^https:\/\//.test(p.url) && (
+          <div className="vc-card-btns">
+            <a className="pe-msg vc-btn-msg" href={p.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on {label}</a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // the mini profile as a pop-up next to whatever was clicked
 export function MiniProfile({ username, anchor, side = 'right', sid, who, dm, onClose, onExpand }) {
   const box = useRef(null);
@@ -432,7 +464,7 @@ export function MiniProfile({ username, anchor, side = 'right', sid, who, dm, on
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div ref={box} className={`vc-pop${closing ? ' out' : ''}`} style={pos ? { left: pos.x, top: pos.y } : { left: -9999, top: 0 }}>
-      <ProfileCard username={username} sid={sid} who={who} dm={dm} onClose={close} onExpand={rect => { onExpand?.(username, rect); onClose(); }} />
+      {who?.bridged ? <BridgedCard who={who} /> : <ProfileCard username={username} sid={sid} who={who} dm={dm} onClose={close} onExpand={rect => { onExpand?.(username, rect); onClose(); }} />}
     </div>,
     document.body,
   );

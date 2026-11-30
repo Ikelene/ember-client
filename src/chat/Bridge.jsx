@@ -285,6 +285,12 @@ export function BridgeSettings({ sid, gated, onPlan }) {
           </div>
           {b.problem && <div className="vc-br-warn">{b.problem === 'bot_not_in_server' ? `${inst ? 'Your' : 'The Nookara'} bot isn't in ${b.guild_name} any more - add it back to keep the bridge working.` : b.problem === 'bridge_not_set_up' ? INST_ERR.bridge_not_set_up : `Can't reach ${b.platform_name} right now.`}</div>}
           <Toggle label={`${b.platform_name} bridge on`} hint="Turn it off to pause it without losing the channel links." on={b.enabled} disabled={!!busy} onChange={v => call(`on-${b.platform}`, () => apiFetch(`/chat/bridge/servers/${sid}`, { method: 'PATCH', body: JSON.stringify({ platform: b.platform, enabled: v }) }))} />
+          {'show_members' in b && <>
+            <Toggle label="Show their members here" hint={`People in the linked ${b.platform_name} ${roomy(b.platform) ? 'rooms' : 'server'} show in this server's member list, under their own section. They stay ${b.platform_name} people: no roles, no DMs.`} on={b.show_members} disabled={!!busy} onChange={v => call(`mem-${b.platform}`, () => apiFetch(`/chat/bridge/servers/${sid}/members`, { method: 'PATCH', body: JSON.stringify({ platform: b.platform, show_members: v }) }))} />
+            {b.show_members && <Toggle label="Show their status and activity" hint={`Online, idle, do not disturb or offline, and what they're playing or listening to, where ${b.platform_name} shares it.`} on={b.show_presence} disabled={!!busy} onChange={v => call(`pres-${b.platform}`, () => apiFetch(`/chat/bridge/servers/${sid}/members`, { method: 'PATCH', body: JSON.stringify({ platform: b.platform, show_presence: v }) }))} />}
+            {b.show_members && b.members === 'off' && <div className="vc-br-warn">The homeserver's {b.platform_name} bot doesn't list members yet: its admins can turn on "Show bridged members" in the homeserver's Bridges settings.</div>}
+            {b.show_members && b.members === 'intents_refused' && <div className="vc-br-warn">{b.platform_name} refused to share members with the homeserver's bot (its Server Members and Presence intents are off).</div>}
+          </>}
           <div className="vc-br-head"><b>Linked channels</b><small>Link each channel from its own settings (Edit channel &gt; Bridge)</small></div>
           <div className="vc-br-map">
             {text.filter(c => b.links.some(l => sameCh(l.cid, c.cid))).map(c => {

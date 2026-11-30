@@ -18,6 +18,7 @@ import { applyIdentity, applyNick } from './identity.js';
 import { applyUserUpdate, instancesWithAccount } from './userUpdate.js';
 import { findPending, dropSettled, wireText, settle } from './pending.js';
 import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey } from './ids.js';
+import { cleanBridges, applyFrame } from './bridgedMembers.js';
 import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, createErrorText, newInviteUrl, inviteRouteLink, inviteRoute, anyInvite } from './addresses.js';
 import { setInviteHomes } from './inviteLink.js';
 import { myIdOn } from './tokens.js';
@@ -54,6 +55,7 @@ let state = {
   servers: [],             // my servers
   detail: {},              // sid -> { server, channels }
   members: {},             // sid -> [member]
+  bridged: {},             // sid -> [bridge] people in a linked Discord / Fluxer / Matrix server (bridgedMembers.js; Ember servers only)
   membersMore: {},         // sid -> next offset, for a big Nookara-hosted server whose member list comes in pages (absent: all loaded)
   presence: {},            // username -> { status, custom, activities }
   presenceReady: false,    // the first presence_bulk came in
@@ -463,7 +465,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
-const INSTANCE_EVENTS = new Set(['chat_message', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
+const INSTANCE_EVENTS = new Set(['chat_message', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE, 'web_build']); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
@@ -737,6 +739,12 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'chat_members_stale':
       loadMembers(m.server);
+      break;
+    case 'chat_bridged_presence': // people in a bridged server changed (PROTOCOL §16.8)
+      if (state.bridged[m.server]) set(s => ({ bridged: { ...s.bridged, [m.server]: applyFrame(s.bridged[m.server], m) } }));
+      break;
+    case 'chat_bridged_members_stale':
+      if (state.bridged[m.server]) loadBridged(m.server);
       break;
     case 'chat_presence': // someone on an Ember server (a bot, or a person on servers with member_presence) connected / left it. Matched by server (instance-namespaced) + principal id
       if (inst === NOOKARA || (m.presence !== 'online' && m.presence !== 'offline') || m.user_id == null) break;
@@ -2212,6 +2220,7 @@ export async function loadMembers(sid) {
   const d = await apiFetch(`/chat/servers/${sid}/members`).catch(() => null);
   if (!d) return;
   if (isInst(sid)) { // instances don't relay presence: Nookara accounts' status comes from the home socket, the rest has none
+    loadBridged(sid);
     d.members = d.members.map(m => ({ ...m, inst: instOf(sid) }));
     set(s => ({ members: { ...s.members, [sid]: d.members } }));
     wantNookaraFaces(d.members);
@@ -2226,6 +2235,13 @@ export async function loadMembers(sid) {
   const pres = Object.fromEntries(d.members.map(m => [m.username, localizePresence(m.presence)]));
   set(s => ({ members: { ...s.members, [sid]: d.members }, presence: { ...s.presence, ...pres }, membersMore: pagedMore(s.membersMore, sid, d) }));
   if (d.next_offset != null) watchPresence(d.members.map(m => m.username)); // a big server: its members' presence isn't pushed to everyone
+}
+// who is in the server's bridged Discord / Fluxer / Matrix servers (an older ember-server has no such route: nothing shows)
+export async function loadBridged(sid) {
+  if (!isInst(sid)) return;
+  const inst = instOf(sid);
+  const d = await apiFetch(`/chat/servers/${sid}/bridged-members`).catch(() => null);
+  set(s => ({ bridged: { ...s.bridged, [sid]: cleanBridges(d, cid => K(inst, cid)) } }));
 }
 const pagedMore = (all, sid, d) => { const next = { ...all }; if (d.next_offset != null) next[sid] = d.next_offset; else delete next[sid]; return next; };
 // a big Nookara-hosted server answers its member list in pages (Nookara chat.js memberList): the next one, as you scroll

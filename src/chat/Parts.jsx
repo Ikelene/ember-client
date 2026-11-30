@@ -36,6 +36,7 @@ import { removeInstance, reorderInstances, reconnect as reconnectInstance, disco
 import { startSignIn } from './session.js';
 import { useHomeSession } from './homeSessions.js';
 import { Avatar, RoleChip, BlockedMark } from './Profile.jsx';
+import { BridgedSections } from './BridgedMembers.jsx';
 import { subtitle, STATUS_LABEL, openProfileEditor } from './profiles.jsx';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { MePopout } from './ProfilePopout.jsx';
@@ -799,6 +800,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
         </div>
       ))}
       {(n > shown || more != null) && <button type="button" className="vc-more" onClick={() => { setShown(x => x + 100); if (more != null) loadMoreMembers(sid); }}>Show more</button>}
+      {isInst(sid) && <BridgedSections sid={sid} cid={cid} onUser={onUser} />}
     </aside>
   );
 }

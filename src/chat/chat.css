@@ -2910,3 +2910,14 @@ html.vc-light .vc-ch-tabs button.on { color: var(--text, #111); }
 .ow-check .yes { color: var(--text); } .ow-check .yes svg { color: #2f9e5f; }
 .ow-check .no { color: var(--muted); } .ow-check .no svg { color: #e5484d; }
 @media (max-width: 720px) { .ow { grid-template-columns: minmax(0, 1fr); } }
+
+/* bridged members (BridgedMembers.jsx): a section per linked Discord / Fluxer / Matrix server, and their small card */
+.vc-mgroup-bridged .vc-mgroup-head .vc-plat-ico { flex: none; margin-right: 6px; }
+.vc-member-bridged .vc-member-txt b .vc-plat-ico { flex: none; opacity: .85; }
+.vc-member-bname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vc-bridged-card .pe-banner { min-height: 56px; }
+.vc-bridged-from { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; color: var(--muted); }
+.vc-bridged-from .vc-plat-ico { flex: none; }
+.vc-bridged-from b { color: var(--text); font-weight: 600; }
+.vc-bridged-detail { opacity: .8; }
+.vc-bridged-note { margin: 10px 0 4px; padding: 8px 10px; border-left: 2px solid var(--line, rgba(255, 255, 255, .12)); font-size: 12px; line-height: 1.4; color: var(--muted); }
