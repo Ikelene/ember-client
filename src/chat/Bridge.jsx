@@ -69,11 +69,12 @@ const Loading = () => <div className="vc-loading"><i /><i /><i /></div>;
 // inst: an instance's bridge (its owner's bot: no linked account, every server the bot is in); base: where the routes are
 // ('/chat/bridge' = Nookara-hosted bridge / import, `${EMBER_API}/import` = a Nookara import bundle for an instance)
 // extra: more tiles next to the platforms ([{ id, name, sub, onClick }]); they stay when the platforms themselves can't be listed
-function GuildPicker({ onPick, pickLabel = 'Choose', exclude = [], inst, base = '/chat/bridge', extra = [], errorNote }) {
-  const [plats] = useLoad(`${base}/platforms`, [], inst);
+function GuildPicker({ onPick, pickLabel = 'Choose', exclude = [], inst, sid, base = '/chat/bridge', extra = [], errorNote }) {
+  const q = sid ? `?sid=${encodeURIComponent(bare(sid))}` : ''; // (a server may bring its own Matrix bot)
+  const [plats] = useLoad(`${base}/platforms${q}`, [], inst);
   const [p, setP] = useState(null);
   const plat = plats.data?.platforms.find(x => x.id === p);
-  const [guilds, reload] = useLoad(plat?.linked ? `${base}/${p}/guilds` : null, [p], inst);
+  const [guilds, reload] = useLoad(plat?.linked ? `${base}/${p}/guilds${q}` : null, [p], inst);
   if (plats.loading) return <Loading />;
   if (plats.error && !extra.length) return <div className="vc-empty-note">{why(plats.error, inst)}</div>;
   if (!p) {
@@ -307,10 +308,11 @@ export function BridgeSettings({ sid, gated, onPlan }) {
           </div>
         </div>
       ))}
-      {inst && !gated && !block && <BotHint inst={inst} available={available} />}
+      {matrix && !gated && !block && <MatrixBot sid={sid} inst={inst} onChange={reload} />}
+      {inst && !gated && !block && <BotHint inst={inst} available={available.filter(p => p !== 'matrix')} />}
       {linking ? <>
         <button type="button" className="vc-br-back" onClick={() => setLinking(false)}><ArrowLeft size={14} /> Back</button>
-        <GuildPicker pickLabel="Link" inst={inst} exclude={bridges.map(b => b.platform)} onPick={async (p, g) => {
+        <GuildPicker pickLabel="Link" inst={inst} sid={sid} exclude={bridges.map(b => b.platform)} onPick={async (p, g) => {
           if (await call('link', () => apiFetch(`/chat/bridge/servers/${sid}`, { method: 'PUT', body: JSON.stringify({ platform: p, guild_id: g.id, automap: false }) }))) setLinking(false);
         }} />
       </> : available.length > 0 && <div className="vc-br-empty">
@@ -321,6 +323,49 @@ export function BridgeSettings({ sid, gated, onPlan }) {
       </div>}
     </div>
     </PlanGate>
+  );
+}
+
+// Matrix: the homeserver's bot, or one this server brings (an account on any Matrix homeserver, e.g. the server's own)
+function MatrixBot({ sid, inst, onChange }) {
+  const [st, reload] = useLoad(`/chat/bridge/servers/${sid}/matrix`, [sid], inst);
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ homeserver: '', token: '' });
+  const [busy, setBusy] = useState(false);
+  const m = st.data?.matrix;
+  if (!m) return null;
+  const save = async body => {
+    setBusy(true);
+    try {
+      await apiFetch(`/chat/bridge/servers/${sid}/matrix`, { method: 'PATCH', body: JSON.stringify(body) });
+      setF({ homeserver: '', token: '' }); setOpen(false); reload(); onChange?.(); refreshServer(sid);
+      toast(body.token === null ? "Back to the homeserver's Matrix bot." : 'Matrix bot saved.', true);
+    } catch (e) { toast(MX_ERR[e.message] || why(e, inst)); }
+    setBusy(false);
+  };
+  const bot = m.bot?.id;
+  const state = m.state === 'ready' ? null : m.error === 'invalid_token' ? "Its access token doesn't work any more - give it a new one." : m.configured ? 'Connecting...' : null;
+  return (
+    <div className="vc-br-note vc-br-mxbot">
+      <div className="vc-br-top">
+        <PlatformIcon p="matrix" size={22} />
+        <div><b>Matrix bot</b><small>{m.own ? `This server's own: ${bot || 'checking...'}${m.homeserver ? ` on ${m.homeserver.replace(/^https:\/\//, '')}` : ''}` : bot ? `The homeserver's: ${bot}` : 'None yet'}</small></div>
+        <span className="grow" />
+        {m.own && <button type="button" className="btn btn-surface btn-sm" disabled={busy} onClick={async () => { if (await ask({ title: "Use the homeserver's Matrix bot?", text: "This server's own bot is forgotten. Rooms it bridged stop until the homeserver's bot is invited to them.", confirm: 'Switch' })) save({ token: null }); }}>Use the homeserver's</button>}
+        {!open && <button type="button" className="btn btn-surface btn-sm" disabled={busy} onClick={() => setOpen(true)}>{m.own ? 'Change' : 'Use your own bot'}</button>}
+      </div>
+      {state && <small className="vc-hint"><TriangleAlert size={12} className="vc-inline-ico" /> {state}</small>}
+      {bot && <small className="vc-hint">Invite {bot} to your Matrix rooms, or to a space: it accepts invites on its own and joins the rooms in a space that are open to the space's members.</small>}
+      {open && <form className="vc-br-mx" onSubmit={e => { e.preventDefault(); save({ homeserver: f.homeserver.trim() || undefined, token: f.token.trim() }); }}>
+        <small className="vc-hint">Make an ordinary account for the bot on any Matrix homeserver - your own works - and paste its address and the account's access token (in Element: Settings &gt; Help &amp; About &gt; Access Token).</small>
+        <input className="form-input" type="text" autoComplete="off" spellCheck={false} aria-label="Matrix homeserver address" placeholder={m.own && m.homeserver ? `Homeserver: ${m.homeserver}` : 'Homeserver address, e.g. https://matrix.example.org'} value={f.homeserver} onChange={e => setF(x => ({ ...x, homeserver: e.target.value }))} />
+        <div className="vc-row">
+          <input className="form-input" type="password" autoComplete="off" aria-label="Matrix access token" placeholder="Access token" value={f.token} onChange={e => setF(x => ({ ...x, token: e.target.value }))} />
+          <button type="button" className="btn btn-surface" disabled={busy} onClick={() => { setOpen(false); setF({ homeserver: '', token: '' }); }}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !f.token.trim() || (!m.own && !f.homeserver.trim())}>{busy ? 'Checking...' : 'Save'}</button>
+        </div>
+      </form>}
+    </div>
   );
 }
 
