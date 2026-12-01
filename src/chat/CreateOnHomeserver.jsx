@@ -3,7 +3,8 @@
 // one you signed in on. Whether you may create one isn't in a homeserver's discovery: its answer to the request says.
 // The "+" dialog: Join (first) takes anything joining takes, and suggests a few servers from Discovery; Create is the above.
 import { useEffect, useState } from 'react';
-import { ChevronRight, Plus, Server, TriangleAlert, LogIn, Link2, Users } from 'lucide-react';
+import { ChevronRight, Plus, Server, TriangleAlert, LogIn, Link2, Users, Download } from 'lucide-react';
+import { NookaraImport } from './Bridge.jsx';
 import { apiFetch } from '../api.js';
 import { EMBER_API } from '../compat.js';
 import { loadDirectory } from './directory.js';
@@ -35,6 +36,7 @@ export function CreateOnHomeserver({ onClose, start = 'join' }) {
   const [note, setNote] = useState('');
   const [desc, setDesc] = useState('');
   const [mine, setMine] = useState(null);
+  const [importing, setImporting] = useState(false); // Import from Discord / Fluxer / Matrix instead of an empty server
   const admin = useChat(s => !!host && !!s.instances.find(i => i.origin === host.origin)?.isAdmin);
   useEffect(() => {
     setAsking(false); setMine(null);
@@ -83,6 +85,16 @@ export function CreateOnHomeserver({ onClose, start = 'join' }) {
     finally { setBusy(false); }
   }
 
+  async function startImport() {
+    setBusy(true); setErr('');
+    try { if (await ready(host)) setImporting(true); } catch (er) { setErr(createErrorText(er)); } finally { setBusy(false); }
+  }
+  async function imported(sid) {
+    await loadInstanceData(host.origin);
+    onClose();
+    if (sid) setTimeout(() => go({ kind: 'server', sid: String(sid).includes('|') ? sid : K(host.origin, sid) }), 200);
+  }
+
   const picking = tab === 'join' || !host;
   return (
     <Dialog title={tab === 'join' ? 'Join a server' : 'Create a server'} sub={tab === 'join' ? 'Paste an invite link.' : host ? `It will live on ${host.domain}. You can change all of this later.` : 'Pick the homeserver it will live on.'} onClose={onClose} wide className="vc-create-hs">
@@ -91,7 +103,7 @@ export function CreateOnHomeserver({ onClose, start = 'join' }) {
           {picking && (
             <div className="vc-ch-tabs" role="tablist">
               {[['join', 'Join', LogIn], ['create', 'Create', Plus]].map(([id, label, Icon]) => (
-                <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setErr(''); }}><Icon size={15} /> {label}</button>
+                <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setErr(''); setImporting(false); }}><Icon size={15} /> {label}</button>
               ))}
             </div>
           )}
@@ -109,6 +121,8 @@ export function CreateOnHomeserver({ onClose, start = 'join' }) {
               </div>
               <div className="vc-dialog-btns"><span className="grow" /><button type="button" className="btn btn-surface" onClick={close}>Cancel</button></div>
             </>
+          ) : importing ? (
+            <NookaraImport origin={host.origin} onCancel={() => setImporting(false)} onDone={imported} />
           ) : (
             <form onSubmit={create}>
               <label className="vc-field"><span>Name</span><input className="form-input" autoFocus maxLength={60} value={name} onChange={e => { setName(e.target.value); setErr(''); }} /></label>
@@ -119,6 +133,11 @@ export function CreateOnHomeserver({ onClose, start = 'join' }) {
               </> : <label className="vc-field"><span>Who can join</span>
                 <select className="form-input" value={policy} onChange={e => setPolicy(e.target.value)}>{POLICIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>}
               {err && <p className="vc-err"><TriangleAlert size={14} /> {err}</p>}
+              {!asking && <button type="button" className="vc-list-row bf-backup-pick vc-ch-row" disabled={busy} onClick={startImport}>
+                <span className="vc-ch-ico"><Download size={18} /></span>
+                <span className="vc-list-txt"><b>Import instead</b><small>Copy a Discord or Fluxer server, or a Matrix space: its channels, categories, roles and emojis</small></span>
+                <ChevronRight size={16} className="vc-ch-chev" />
+              </button>}
               <div className="vc-dialog-btns"><button type="button" className="btn btn-surface" onClick={() => { setHost(null); setErr(''); }}>Back</button><span className="grow" />
                 <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy}><Plus size={15} /> {busy ? (asking ? 'Asking...' : 'Creating...') : asking ? 'Request server' : 'Create server'}</button></div>
               {asking && mine && mine.length > 0 && (

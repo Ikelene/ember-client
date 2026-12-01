@@ -271,6 +271,7 @@ export function BridgeSettings({ sid, gated, onPlan }) {
   const matrix = !!inst && !!instBridges && 'matrix' in instBridges; // (an Ember server new enough to have the Matrix bridge)
   const available = ['discord', 'fluxer', ...(matrix ? ['matrix'] : [])].filter(p => !bridges.some(b => b.platform === p));
   return (
+    <>
     <PlanGate block={gated ? null : block}>
     <div className="vc-br-settings">
       <PlanNotice block={plan.full} />
@@ -323,6 +324,31 @@ export function BridgeSettings({ sid, gated, onPlan }) {
       </div>}
     </div>
     </PlanGate>
+    {inst && <ImportInto sid={sid} inst={inst} />}
+    </>
+  );
+}
+
+// Server settings: copy a Discord / Fluxer server or a Matrix space into this server, replacing every channel it has
+function ImportInto({ sid, inst }) {
+  const [open, setOpen] = useState(false);
+  const name = useChat(s => s.detail[sid]?.server?.name || s.servers?.find(x => x.sid === sid)?.name || 'this server');
+  if (open) {
+    return (
+      <div className="vc-br-settings vc-br-into">
+        <NookaraImport origin={inst} into={sid} onCancel={() => setOpen(false)} onDone={async () => {
+          setOpen(false); refreshServer(sid); loadServers(); toast('Imported. The old channels are gone.', true);
+        }} />
+      </div>
+    );
+  }
+  return (
+    <div className="vc-br-settings vc-br-into">
+      <div className="vc-br-head"><b>Import into this server</b><small>Copy a Discord or Fluxer server, or a Matrix space, into {name}. Its channels replace all of this server's channels, and their messages are deleted. Members, settings and invites stay; imported roles and emojis are added.</small></div>
+      <button type="button" className="btn btn-danger btn-sm" onClick={async () => {
+        if (await ask({ title: `Replace ${name}'s channels?`, text: "Every channel here and all of its messages is deleted when the import finishes. This can't be undone.", confirm: 'Choose what to import', danger: true })) setOpen(true);
+      }}><ArrowLeftRight size={14} /> Import from Discord, Fluxer or Matrix</button>
+    </div>
   );
 }
 
@@ -431,12 +457,13 @@ export function ChannelBridge({ sid, channel }) {
 // emojis - no members or messages) with the signed-in Nookara account; the instance downloads it with a one-time ticket.
 // A Matrix space is read by the instance itself, with a bot account its admin gives it (MatrixImport) ──
 const STAGES = { queued: 'Waiting to start...', running: 'Copying the server...', done: 'Bringing it over...' };
-export function NookaraImport({ origin, onDone, onCancel }) {
+// into: an existing server (its sid) whose channels the import replaces
+export function NookaraImport({ origin, onDone, onCancel, into = null }) {
   const [pick, setPick] = useState(null); // { p, g, plat }
   const [job, setJob] = useState(null); // { job_id, ticket }
   const [matrix, setMatrix] = useState(false);
-  if (matrix) return <MatrixImport origin={origin} onDone={onDone} onCancel={() => setMatrix(false)} />;
-  if (job) return <ImportProgress origin={origin} job={job} onDone={onDone} onBack={() => { setJob(null); setPick(null); }} />;
+  if (matrix) return <MatrixImport origin={origin} into={into} onDone={onDone} onCancel={() => setMatrix(false)} />;
+  if (job) return <ImportProgress origin={origin} into={into} job={job} onDone={onDone} onBack={() => { setJob(null); setPick(null); }} />;
   if (pick) {
     return (
       <ImportPicker {...pick} base={`${EMBER_API}/import`} bridge={false} label="Import" back={() => setPick(null)} close={onCancel} onImport={async ({ name, channels, roles, opts }) => {
@@ -447,7 +474,7 @@ export function NookaraImport({ origin, onDone, onCancel }) {
   return (
     <div className="vc-br-step">
       <button type="button" className="vc-br-back" onClick={onCancel}><ArrowLeft size={14} /> Back</button>
-      <p className="vc-dialog-sub">Nookara copies the server's channels, categories, roles and emojis into this one with its own bot. Members and messages stay where they are. You need your Discord / Fluxer account linked to Nookara, Nookara's bot in that server, and to own or manage it there. A Matrix space comes over with a bot account of your own instead.</p>
+      <p className="vc-dialog-sub">{into ? <><b>This server's channels and their messages are deleted</b> and replaced by the imported ones. </> : null}Nookara copies the server's channels, categories, roles and emojis into this one with its own bot. Members and messages stay where they are. You need your Discord / Fluxer account linked to Nookara, Nookara's bot in that server, and to own or manage it there. A Matrix space comes over with a bot account of your own instead.</p>
       <GuildPicker base={`${EMBER_API}/import`} pickLabel="Import" onPick={(p, g, plat) => setPick({ p, g, plat })} errorNote="Sign in with Nookara to import from Discord or Fluxer."
         extra={[{ id: 'matrix', name: 'Matrix', sub: 'With a bot account you bring', onClick: () => setMatrix(true) }]} />
     </div>
@@ -455,8 +482,9 @@ export function NookaraImport({ origin, onDone, onCancel }) {
 }
 // Matrix: give the server a bot (homeserver + access token, kept for half an hour unless the rooms get bridged), invite it
 // to the space, pick the space, then the usual picker
-function MatrixImport({ origin, onDone, onCancel }) {
-  const [info] = useLoad('/api/v1/import/matrix', [], origin);
+function MatrixImport({ origin, onDone, onCancel, into = null }) {
+  const intoId = into ? String(bare(into)) : null;
+  const [info] = useLoad(`/api/v1/import/matrix${intoId ? `?into=${encodeURIComponent(intoId)}` : ''}`, [], origin);
   const [given, setGiven] = useState(null); // the server's answer once a bot was given here
   const [form, setForm] = useState(false);
   const [f, setF] = useState({ homeserver: '', token: '' });
@@ -473,7 +501,7 @@ function MatrixImport({ origin, onDone, onCancel }) {
     e.preventDefault();
     setBusy(true);
     try {
-      setGiven(await apiFetch('/api/v1/import/matrix/bot', { inst: origin, method: 'PUT', body: JSON.stringify({ homeserver: f.homeserver.trim(), token: f.token.trim() }) }));
+      setGiven(await apiFetch('/api/v1/import/matrix/bot', { inst: origin, method: 'PUT', body: JSON.stringify({ homeserver: f.homeserver.trim(), token: f.token.trim(), ...(intoId ? { into: intoId } : {}) }) }));
       setF(x => ({ ...x, token: '' })); setForm(false);
     } catch (x) { toast(MX_ERR[x.message] || why(x, origin)); }
     setBusy(false);
@@ -482,7 +510,7 @@ function MatrixImport({ origin, onDone, onCancel }) {
   if (pick) {
     return (
       <ImportPicker p="matrix" g={pick} plat={plat} base="/api/v1/import" inst={origin} errs={MX_ERR} bridge={!!st?.can_bridge} label="Import" back={() => setPick(null)} close={onCancel} onImport={async ({ name, channels, roles, opts }) => {
-        const r = await apiFetch('/api/v1/import/matrix', { inst: origin, method: 'POST', body: JSON.stringify({ guild_id: pick.id, channels, roles, name, ...opts }) });
+        const r = await apiFetch('/api/v1/import/matrix', { inst: origin, method: 'POST', body: JSON.stringify({ guild_id: pick.id, channels, roles, name, ...opts, ...(intoId ? { into: intoId } : {}) }) });
         toast(`Imported ${r.channels} channel${r.channels === 1 ? '' : 's'}${r.emojis ? ` and ${r.emojis} emoji${r.emojis === 1 ? '' : 's'}` : ''}${r.bridged ? ` - ${r.bridged} bridged with Matrix` : ''}.`, true);
         onDone(r.sid);
       }} />
@@ -534,7 +562,7 @@ function MatrixImport({ origin, onDone, onCancel }) {
     </div>
   );
 }
-function ImportProgress({ origin, job, onDone, onBack }) {
+function ImportProgress({ origin, job, onDone, onBack, into = null }) {
   const [st, setSt] = useState({ status: 'queued', progress: 0 });
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -551,7 +579,7 @@ function ImportProgress({ origin, job, onDone, onBack }) {
         }
         // the ticket goes to this instance only (Nookara bound it to its address); it fetches the bundle from Nookara itself
         for (let i = 0; live; i++) {
-          try { const d = await apiFetch(INST_IMPORT_NOOKARA, { inst: origin, method: 'POST', body: JSON.stringify({ ticket: job.ticket }) }); if (live) onDone(d.sid); return; }
+          try { const d = await apiFetch(INST_IMPORT_NOOKARA, { inst: origin, method: 'POST', body: JSON.stringify({ ticket: job.ticket, ...(into ? { into: String(bare(into)) } : {}) }) }); if (live) onDone(d.sid); return; }
           catch (e) { if (e.message !== 'not_ready' || i > 20) throw e; await new Promise(r => setTimeout(r, 2000)); }
         }
       } catch (e) { if (live) setErr(IMPORT_ERR[legacyToNew(e.message)] || why(e)); }
