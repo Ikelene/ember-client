@@ -5,6 +5,7 @@ import { hsCall } from './homeApi.js';
 import { FLAG_TYPES, MAX_LABEL, MAX_REASON, flagTitle, flaggedOthers, dismissKey, WARNING_TEXT } from './accountFlags.js';
 import { accountName } from './social.js';
 import { instOf } from './ids.js';
+import { nookaraFlagEvent, nookaraFlagNow } from './nkFlags.js';
 
 const instByOrigin = origin => getState().instances.find(i => i.origin === origin);
 // the full stable id of a person as a server or DM lists them (l:5 or v:12 on an instance -> l:5@its.domain), or null for
@@ -57,6 +58,7 @@ export async function editAccountFlag(who, name) {
     const d = await hsCall(origin, `/api/v2/homeserver/flags/${encodeURIComponent(account)}`, { method: 'PUT', body: { type: a.choice, ...(label ? { label: label.trim() } : {}), reason: String(a.text || '').trim() } });
     toast(`${name} is flagged as ${flagTitle(d.flag)}.`, true);
     accountFlagEvent(origin, { account, flag: d.flag ? { ...d.flag, source: 'homeserver', domain: domainOf(origin), own: true } : null }); // (the gateway says it too)
+    nookaraFlagEvent(account, d.flag ? { ...d.flag, source: 'home', domain: domainOf(origin), own: true } : null);
     return true;
   } catch (e) { toast(errText(e)); return false; }
 }
@@ -67,7 +69,7 @@ export async function removeAccountFlag(who, name) {
   try {
     await hsCall(origin, `/api/v2/homeserver/flags/${encodeURIComponent(account)}`, { method: 'DELETE' });
     toast(`The flag on ${name} is removed.`, true);
-    accountFlagEvent(origin, { account, flag: null });
+    accountFlagEvent(origin, { account, flag: null }); nookaraFlagEvent(account, null);
     return true;
   } catch (e) { toast(errText(e)); return false; }
 }
@@ -85,23 +87,31 @@ export function flagMenuItems(who, name) {
   ];
 }
 
-// before the first message I send in a DM with a flagged account (since it was flagged): are you sure? -> true to send
-const sentKey = (dmId, flagged) => dismissKey(dmId, flagged).replace('ember.flagWarn.', 'ember.flagSend.');
-export function needsFlagConfirm(dmId) {
-  const dm = getState().social.dms.find(x => x.id === dmId), flagged = dm ? flaggedOthers(dm) : [];
-  if (!flagged.length) return false;
-  try { return localStorage.getItem(sentKey(dmId, flagged)) !== '1'; } catch { return true; }
+// before the first message I send in a DM with a flagged account (since it was flagged): are you sure? -> true to send.
+// view: a homeserver DM ({ dm }) or one of Nookara's own ({ kind: 'dm', username }, its flag from nkFlags.js)
+function flaggedIn(view) {
+  if (view?.dm) { const dm = getState().social.dms.find(x => x.id === view.dm); return { id: view.dm, flagged: dm ? flaggedOthers(dm) : [] }; }
+  if (view?.kind === 'dm' && view.username) { const f = nookaraFlagNow(view.username); return { id: `nk:${String(view.username).toLowerCase()}`, flagged: f ? [{ id: view.username, display_name: view.username, flag: f }] : [] }; }
+  return { id: '', flagged: [] };
 }
-export async function confirmFlaggedSend(dmId) {
-  const st = getState(), dm = st.social.dms.find(x => x.id === dmId), flagged = dm ? flaggedOthers(dm) : [];
+const sentKey = (id, flagged) => dismissKey(id, flagged).replace('ember.flagWarn.', 'ember.flagSend.');
+export function needsFlagConfirm(view) {
+  const { id, flagged } = flaggedIn(view);
+  if (!flagged.length) return false;
+  try { return localStorage.getItem(sentKey(id, flagged)) !== '1'; } catch { return true; }
+}
+export async function confirmFlaggedSend(view) {
+  const st = getState(), { id, flagged } = flaggedIn(view);
   if (!flagged.length) return true;
   const domain = st.home?.domain || st.nkHome?.domain || '';
   const one = flagged.length === 1 ? flagged[0] : null;
   const ok = await ask({
     title: one ? `${accountName(one, domain)} is flagged: ${flagTitle(one.flag)}` : 'There are flagged accounts in this group',
-    text: `${WARNING_TEXT} Never send money, gift cards, passwords or codes.${one?.flag?.reason ? `\n\nReason: ${one.flag.reason}` : ''}`,
+    text: `${WARNING_TEXT} Never send money, gift cards, passwords or codes.${one?.flag?.reason ? `
+
+Reason: ${one.flag.reason}` : ''}`,
     confirm: 'Send anyway', cancel: "Don't send", danger: true,
   });
-  if (ok) { try { localStorage.setItem(sentKey(dmId, flagged), '1'); } catch { /* asked again next time */ } }
+  if (ok) { try { localStorage.setItem(sentKey(id, flagged), '1'); } catch { /* asked again next time */ } }
   return !!ok;
 }

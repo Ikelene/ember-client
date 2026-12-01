@@ -14,6 +14,7 @@ import { locate, currentOrigin, onSignedOut } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
 import { SOCIAL_EVENTS, isTradedTag } from './social.js';
 import { EMBER_API, INST_AUTH_NOOKARA, WELL_KNOWN, isInstanceSoftware, isNookara, nookaraInfo } from '../compat.js';
+import { nookaraFlagEvent } from './nkFlags.js';
 
 export const connections = new Map();
 const LIST_CACHE = () => acctKey('ember_instance_list'); // (per account: an alt must not inherit the main's servers)
@@ -493,6 +494,7 @@ function onFrame(c, m) {
       return;
     case 'account_flag_update': // a warning flag on an account changed (PROTOCOL §4c.8)
       accountFlagEvent(c.origin, m);
+      nookaraFlagEvent(m.account, m.flag); // (a Nookara DM's person, PROTOCOL §4c.8)
       return;
     case 'social_dm_rewrapped': // someone wrapped earlier messages again for my new key: open them again
       dmRewrapped(m.dm);

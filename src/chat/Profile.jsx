@@ -27,6 +27,7 @@ import { MaskIcon } from './Alias.jsx';
 import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
+import { useNookaraFlag } from './nkFlags.js';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -198,7 +199,8 @@ export function MessageBotButton({ name, who, info, className, size = 15, onGo }
 }
 // sid: the server they were clicked on. Their profile on that server (server profiles) wins over their account's there
 // the warning flag shown on someone (PROTOCOL §4c.8): the server's member row (kept current live) over the profile asked for
-const flagOf = (p, member, who) => (member ? member.flag || null : p?.flag || who?.flag || null);
+// (someone in Nookara's own chat: what the homeserver speaking for Nookara accounts says, nkFlags.js)
+const flagOf = (p, member, who, nk = null) => (member ? member.flag || null : p?.flag || who?.flag || nk || null);
 function useProfile(username, who, sid) {
   const [p, setP] = useState(null);
   const rawSp = useChat(s => (sid ? s.members[sid]?.find(m => m.username === username)?.profile : null)) || null;
@@ -296,6 +298,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const [menu, setMenu] = useState(false);
   useArcadeBoard(ref, plain ? null : vname, 'mini');
   const isMe = who?.inst ? !!instMe && instMe === who?.id : me?.username === username;
+  const nkFlag = useNookaraFlag(!plain && !isMe ? vname : null);
   const ownAccount = useChat(s => plain && isMe && !who?.bot && hasAccountProfile(s.instances?.find(i => i?.origin === who.inst))); // my account on a server with its own: its profile is edited there
   const color = (!plain || p?.server_profile) && isHex(p?.color) ? p.color : '';
   const botSt = plain && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null; // an instance bot: its presence comes with the member row
@@ -356,9 +359,9 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           )}
           </div>
         </div>
-        <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who)} />}</div>
+        <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</div>
         <HandleLine name={bigName} handle={handle} pronouns={(!plain || p?.server_profile) && !p?.private ? p?.pronouns : ''} />
-        {!isMe && <FlagNote flag={flagOf(p, member, who)} />}
+        {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
         {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
         {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
         {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
@@ -483,6 +486,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   const [closing, setClosing] = useState(false);
   const card = useRef(null);
   const isMe = me?.username === username;
+  const nkFlag = useNookaraFlag(!plainOn(who) && !isMe ? username : null);
   const color = isHex(p?.color) ? p.color : '';
   const botSt = who?.inst && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null;
   const status = botSt || presence?.status || 'offline';
@@ -556,11 +560,11 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           </div>
         </div>
         <div className="vc-big-id">
-          <h2 style={color ? { color } : undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who)} />}</h2>
+          <h2 style={color ? { color } : undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</h2>
           <HandleLine name={bigName} handle={fullHandle(p?.username || username, plainOn(who) ? who.inst : NOOKARA)} pronouns={!p?.private ? p?.pronouns : ''} />
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
-          {!isMe && <FlagNote flag={flagOf(p, member, who)} />}
+          {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
           {sub && <div className="vc-card-sub">{sub}</div>}
           <div className="pe-sub">
             <RoleChip role={member?.role} />

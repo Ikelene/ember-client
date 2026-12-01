@@ -1111,7 +1111,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     let t = (ta.current ? serialize(ta.current) : text).trim();
     if ((!t && !atts.length) || busy) return;
     // a DM with a flagged account (PROTOCOL §4c.8): the first message asks "are you sure?"
-    if (view.dm && !flagOk && needsFlagConfirm(view.dm)) { confirmFlaggedSend(view.dm).then(ok => ok && submit(askedAlready, true)); return; }
+    if (!flagOk && needsFlagConfirm(view)) { confirmFlaggedSend(view).then(ok => ok && submit(askedAlready, true)); return; }
     // tracking junk in a link: ask once (first time), then clean silently when the setting is on
     const strip = getState().settings.strip_tracking;
     if (strip == null && !askedAlready && hasTracking(t)) { askStripTracking().then(() => submit(true, flagOk)); return; }
