@@ -4,17 +4,18 @@ import { getState, ask, toast, accountFlagEvent } from './store.js';
 import { hsCall } from './homeApi.js';
 import { FLAG_TYPES, MAX_LABEL, MAX_REASON, flagTitle, flaggedOthers, dismissKey, WARNING_TEXT } from './accountFlags.js';
 import { accountName } from './social.js';
-import { isNookara } from '../compat.js';
+import { instOf } from './ids.js';
 
 const instByOrigin = origin => getState().instances.find(i => i.origin === origin);
-// the full stable id of a person as a server or DM lists them (l:5 on an instance -> l:5@its.domain), or null for accounts
-// no homeserver answers for (bots, Nookara accounts on Nookara itself)
+// the full stable id of a person as a server or DM lists them (l:5 or v:12 on an instance -> l:5@its.domain), or null for
+// accounts no homeserver answers for (bots, people on Nookara's own servers)
 export function accountIdOf(who) {
   if (!who || who.bot) return null;
   if (who.account) return String(who.account);
-  if (who.id == null || !who.inst || (isNookara(who.kind) && !String(who.id).includes('@'))) return String(who.id || '').includes('@') ? String(who.id) : null;
+  if (who.id == null) return null;
   const id = String(who.id);
   if (id.includes('@')) return id;
+  if (!who.inst) return null;
   let host = ''; try { host = new URL(who.inst).host; } catch { /* odd */ }
   const domain = instByOrigin(who.inst)?.homeserver?.domain || host;
   return domain ? `${id}@${domain}` : null;
@@ -70,6 +71,8 @@ export async function removeAccountFlag(who, name) {
     return true;
   } catch (e) { toast(errText(e)); return false; }
 }
+// a server member row as the flag helpers want it: which instance listed them (the rows themselves don't say)
+export const memberWho = (sid, m) => (m && !m.inst ? { ...m, inst: instOf(sid) } : m);
 // context-menu items for a person (admins only): Flag account... / Change flag... + Remove flag
 export function flagMenuItems(who, name) {
   if (!who || !accountIdOf(who) || !flagOriginFor(who)) return [];

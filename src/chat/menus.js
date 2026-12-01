@@ -10,7 +10,7 @@ import { pinMenuItems } from './dmPinActions.js';
 import { plainText } from './tokens.js';
 import { copyImage, viewPicture, downloadImage } from './mediaViewer.js';
 import { appsItems } from './commands.js';
-import { flagMenuItems } from './flagActions.js';
+import { flagMenuItems, memberWho } from './flagActions.js';
 import { reportSdmMessage, reportTo, reportDmMessage } from './report.js';
 import { canReportDm } from './dm-report.js';
 import { openReactionsView } from './reactionsView.js';
@@ -234,7 +234,7 @@ export function userMenu(e, username, { onProfile, sid, extra = [] } = {}) {
     ...profileMenuItems(sid, username),
     ...roleMenuItems(sid, username),
     ...modMenuItems(sid, username),
-    ...(sid && isInst(sid) && !isMe && member ? flagMenuItems(member, member.display_name || username) : []),
+    ...(sid && isInst(sid) && !isMe && member ? flagMenuItems(memberWho(sid, member), member.display_name || username) : []),
     sid && isInst(sid) && !isMe && member && !member.bot && { label: 'Report', icon: Flag, danger: true, onClick: () => reportTo(sid, { user_id: member.id }, `@${username}`, { target: member }) },
     !isMe && !local && username !== 'System' && { label: blocked ? 'Unblock' : 'Block', icon: Ban, danger: !blocked, onClick: () => toggleBlock(username, blocked) },
     ...extra,

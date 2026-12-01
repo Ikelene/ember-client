@@ -41,7 +41,7 @@ import { TierPage } from './TierPage.jsx';
 import QRCode from 'qrcode';
 import { linkFor, inviteLinkFor } from './store.js';
 import { FlagTag } from './FlagBadge.jsx';
-import { editAccountFlag, removeAccountFlag, flagOriginFor, accountIdOf } from './flagActions.js';
+import { editAccountFlag, removeAccountFlag, flagOriginFor, accountIdOf, memberWho } from './flagActions.js';
 import { OperatorTermsNotice } from './OperatorTerms.jsx';
 import { pictureAccept } from './accept.js';
 import { INST_REGISTER_NOOKARA, isNookara, nookaraInfo, nookaraRegistration } from '../compat.js';
@@ -270,7 +270,8 @@ function Overview({ sid, origin, instAdmin, onDirty, goTo }) {
 }
 
 // ── Members (& bans on an instance): remove / ban with the same questions as the member menu; the ban list with Unban ──
-function MemberRow({ sid, m, onDone }) {
+function MemberRow({ sid, m: row, onDone }) {
+  const m = memberWho(sid, row);
   const face = useFace(m);
   useChat(s => s.detail[sid]); useChat(s => s.members[sid]); // (redraw when roles / members change)
   const r = modRights(sid, m.username), roles = rolesOf(sid, m.username);
