@@ -13,6 +13,7 @@ import { viewMedia } from './mediaViewer.js';
 import { Avatar } from './Profile.jsx';
 import { VideoPlayer, AudioPlayer } from './MediaPlayer.jsx';
 import { FileCard } from './FileCard.jsx';
+import { SavableMedia } from './SaveMedia.jsx';
 import { K, instOf, instOpt, isInst } from './ids.js';
 import { isSpoiler } from './spoiler.js';
 import { aliasOf, aliasFace, shownName } from './aliases.js';
@@ -86,8 +87,8 @@ function Post({ m, sid, ctx, onVote, big, label, rank }) {
         <GameInvites invites={invites} />
         {other.length > 0 && (
           <div className="vc-stb-media">
-            {other.map(a => (a.type === 'video' ? <div key={a.url} className="vc-media-wrap" data-media-url={a.url} data-media-name={a.name || ''}><VideoPlayer className="vc-att-video" src={a.url} /></div>
-              : a.type === 'audio' ? <div key={a.url} className="vc-media-wrap" data-media-url={a.url} data-media-name={a.name || ''}><AudioPlayer src={a.url} name={a.name} /></div>
+            {other.map(a => (a.type === 'video' ? <SavableMedia key={a.url} a={a} name={a.name}><VideoPlayer className="vc-att-video" src={a.url} /></SavableMedia>
+              : a.type === 'audio' ? <SavableMedia key={a.url} a={a} name={a.name}><AudioPlayer src={a.url} name={a.name} /></SavableMedia>
                 : <FileCard key={a.url} a={a} />))}
           </div>
         )}

@@ -1,6 +1,5 @@
 import { siteHref } from './hosts.js';
 // The conversation: messages (grouped by person, with day dividers), the composer and who's typing.
-import { SAVEABLE } from './uploadLinks.js';
 import { canAttachInChannel } from './attachment-permissions.js';
 import { signedOnHost } from './signing-payload.js';
 import { canIn } from './channelPerms.js';
@@ -50,7 +49,7 @@ import { viaProxy } from './mediaProxy.js';
 import { Ellipsis, Languages } from 'lucide-react';
 import { saveRef, savedIdOf, saveMessage, unsaveMessage, translate, langName } from './inbox.js';
 import { getLook, subscribeLook } from './look.js';
-import { BookmarkPlus, Smile, File as FileIcon, Coins, MessageSquareQuote, Forward } from 'lucide-react';
+import { Smile, File as FileIcon, Coins, MessageSquareQuote, Forward } from 'lucide-react';
 import { messageCaps, reactionId, pinPath } from './msg-actions.js';
 
 // a "GIF" picture-frame icon (drawn, not text) for the GIF picker button
@@ -70,7 +69,7 @@ import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
-import { takeJump, fileKind, uploadMedia, saveToMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
+import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
 import { getState, useChat, keyOf, loadMessages, sendMessage, setTyping, editMessage, deleteMessage, dropFailed, retryQueued, toast, errorText, dmErrorText, go, openLink, ask, askStripTracking } from './store.js';
@@ -93,6 +92,7 @@ import { KLIPY_PAGE } from './linkPatterns.js';
 import { useTempTick, useTempFile } from './tempFile.js';
 import { hoverSubs, hovId, setHovered } from './hovered.js';
 import { FileCard, ExpiredFile } from './FileCard.jsx';
+import { SaveButton, SavableMedia } from './SaveMedia.jsx';
 import { needsFlagConfirm, confirmFlaggedSend } from './flagActions.js';
 
 const GROUP_MS = 7 * 60 * 1000;
@@ -188,18 +188,18 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
               {cover(a)}
               {a.type === 'gif' && !hidden(a) && <GifBadge />}
               {hidden(a) ? null : KLIPY.test(a.url) ? <StarButton gif={{ url: a.url, preview: a.url, title: a.name, width: a.width, height: a.height }} />
-                : SAVEABLE.test(a.url) && <button type="button" className="vc-att-save" title="Save to Saved Media" onClick={e => { e.preventDefault(); e.stopPropagation(); saveToMedia(a.url, a.name); }}><BookmarkPlus size={15} /></button>}
+                : !a.local && <SaveButton url={a.url} name={shownName(a.name)} sure={!extra.includes(a.url)} />}
             </a>
           ))}
         </div>
       )}
       {others.map(a => {
         const inner = a.type === 'file' ? <FileCard a={a} live={seen} /> : TEMP_LINK.test(a.url) ? <TempMedia a={a} live={seen} /> : isVoiceAtt(a)
-          ? <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><VoicePlayer src={a.url} name={a.name} /></div>
+          ? <SavableMedia a={a} name={shownName(a.name)}><VoicePlayer src={a.url} name={a.name} /></SavableMedia>
           : a.type === 'video'
-          ? <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={a.url} /></div>
+          ? <SavableMedia a={a} name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={a.url} /></SavableMedia>
           : a.type === 'audio'
-            ? <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><AudioPlayer src={a.url} name={shownName(a.name)} /></div>
+            ? <SavableMedia a={a} name={shownName(a.name)}><AudioPlayer src={a.url} name={shownName(a.name)} /></SavableMedia>
             : <a href={a.url} target="_blank" rel="noopener noreferrer" className="vc-file">{shownName(a.name) || a.url}</a>;
         return hidden(a) ? <div key={a.url} className="vc-att-spoiler-box">{inner}{cover(a)}</div> : <Fragment key={a.url}>{inner}</Fragment>;
       })}
@@ -211,10 +211,10 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
 function TempMedia({ a, live }) {
   const temp = useTempFile(a.url, live);
   if (temp === 'gone') return <ExpiredFile name={a.name} />;
-  if (isVoiceAtt(a)) return <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><VoicePlayer src={a.url} name={a.name} /></div>;
+  if (isVoiceAtt(a)) return <SavableMedia a={a} name={shownName(a.name)}><VoicePlayer src={a.url} name={a.name} /></SavableMedia>;
   return a.type === 'video'
-    ? <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={a.url} /></div>
-    : <div className="vc-media-wrap" data-media-url={a.url} data-media-name={shownName(a.name)}><AudioPlayer src={a.url} name={shownName(a.name)} /></div>;
+    ? <SavableMedia a={a} name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={a.url} /></SavableMedia>
+    : <SavableMedia a={a} name={shownName(a.name)}><AudioPlayer src={a.url} name={shownName(a.name)} /></SavableMedia>;
 }
 // a message whose files are still on their way up: how far along, and a way to stop it
 function UploadBar({ m, view }) {

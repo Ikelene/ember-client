@@ -7,6 +7,7 @@ import { viaProxy } from './mediaProxy.js';
 import { stampOf } from './text.jsx';
 import { toast } from './store.js';
 import { saveMedia } from './mediaDownload.js';
+import { SaveButton } from './SaveMedia.jsx';
 
 const MIN = 1, MAX = 8; // zoom is relative to the fitted size (1 = fit)
 const nameOf = it => it.name || decodeURIComponent(String(it.url).split(/[?#]/)[0].split('/').pop() || 'picture');
@@ -138,6 +139,7 @@ else zoomAt(() => Math.max(2.5, 1 / fitRef.current), e.clientX - r.left - r.widt
           <button type="button" title="Zoom in" onClick={() => zoomAt(s => s * 1.25)} disabled={z.s >= MAX}><ZoomIn size={18} /></button>
 <button type="button" title="Rotate" onClick={rotate}><RotateCw size={18} /></button>
           <span className="vc-mv-sep" />
+          <SaveButton key={it.url} url={it.url} name={it.name} className="vc-mv-save" />
           <button type="button" title="Download" onClick={download}><Download size={18} /></button>
           <button type="button" title="Copy link" onClick={copyLink}><Link2 size={18} /></button>
           <button type="button" title="Open original" onClick={() => window.open(it.url, '_blank', 'noopener,noreferrer')}><ExternalLink size={18} /></button>

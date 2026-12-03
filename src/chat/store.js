@@ -33,6 +33,8 @@ import { attachmentRefs } from './signing-payload.js';
 import { applyFlagUpdate, applyFlagToMembers } from './accountFlags.js';
 import { spoilerName } from './spoiler.js';
 import { prepareInstanceAttachments } from './attachment-preparation.js';
+import { copiable, isKlipy, isOpened, readMedia } from './mediaCopy.js';
+import { SAVEABLE } from './uploadLinks.js';
 import { setupSigning, signMessage, canSign, watchSignature, normBody, refreshSigningKey } from './signing.js';
 import { SHORT } from '../version.js';
 import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED } from '../compat.js';
@@ -1903,18 +1905,36 @@ export async function saveFilesToMedia(files) {
   if (n) { toast(n === 1 ? 'Saved to Saved Media.' : `Saved ${n} files to Saved Media.`, true); loadMedia(); }
   return n;
 }
-// any picture / GIF / video / sound in a message -> Saved Media (Klipy GIFs as a link, Nookara files as your own copy)
-const SAVE_ERR = { cant_save_that: "That can't be saved - only pictures, videos and sounds sent in Ember can.", storage_limit_exceeded: "That doesn't fit in your Nookara storage." };
+// any picture / GIF / video / sound in a message -> Saved Media: a Klipy GIF as a link, Nookara's own files copied by Nookara, and the
+// rest (a file on an Ember server, an opened file of an encrypted DM) read here and uploaded to the account (mediaCopy.js)
+const SAVE_ERR = { cant_save_that: "That can't be saved - only pictures, videos and sounds can.", cant_fetch: "That site won't let Ember copy it. Download it, then add it to Saved Media.", storage_limit_exceeded: "That doesn't fit in your Nookara storage." };
+export const canCopy = url => copiable(url, connections.keys());
+const copied = new Map(); // url -> the saved copy's url (this session), so a second click doesn't make a second copy
+async function copyToAccount(url, name) {
+  const was = copied.get(url);
+  if (was && state.savedMedia?.some(m => m.url === was)) return 'already';
+  const { saved_mb } = await loadUploadLimits();
+  const file = await readMedia(url, name, saved_mb * 1024 * 1024);
+  const a = await uploadAccount(file);
+  copied.set(url, a.url);
+  return 'saved';
+}
+// -> true when it's in Saved Media now
 export async function saveToMedia(url, name) {
   try {
-    if (/^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i.test(url)) await apiFetch('/chat/media/gif', { method: 'POST', body: JSON.stringify({ url, preview: url, title: name || '' }) });
-    else {
-      const d = await apiFetch('/chat/media/save', { method: 'POST', body: JSON.stringify({ url, name }) });
-      if (d.status === 'already') { toast("It's already in your Saved Media.", true); return; }
-    }
-    toast('Saved to Saved Media.', true);
-    loadMedia();
-  } catch (e) { toast(SAVE_ERR[e.message] || errorText(e.message)); }
+    let status;
+    if (isKlipy(url)) await apiFetch('/chat/media/gif', { method: 'POST', body: JSON.stringify({ url, preview: url, title: name || '' }) });
+    else if (SAVEABLE.test(url)) {
+      try { status = (await apiFetch('/chat/media/save', { method: 'POST', body: JSON.stringify({ url, name }) })).status; }
+      catch (e) { if (e.message !== 'cant_save_that') throw e; status = await copyToAccount(url, name); }
+    } else status = await copyToAccount(url, name);
+    await loadMedia();
+    toast(status === 'already' ? "It's already in your Saved Media." : isOpened(url) ? "Saved to Saved Media. The copy isn't end-to-end encrypted." : 'Saved to Saved Media.', true);
+    return true;
+  } catch (e) {
+    toast(e.message === 'file_too_large' ? `That's too big - files kept on your account go up to ${uploadLimits.saved_mb} MB.` : SAVE_ERR[e.message] || errorText(e.message));
+    return false;
+  }
 }
 // A file sent in a DM / group chat (anything not on an Ember instance) goes to one of two places on Nookara:
 //   'temp'    Nookara's temporary storage (/t/<id>/<name>): free, deleted on a fixed date (opening it never moves it)

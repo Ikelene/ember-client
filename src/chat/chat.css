@@ -1577,9 +1577,15 @@ body:has(.vc-rail-ghost) { cursor: grabbing; user-select: none; }
 /* save any media */
 .vc-att { position: relative; }
 .vc-att-save { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; display: grid; place-items: center; background: rgba(12, 12, 14, .78); border: 1px solid var(--border-2); color: #fff; cursor: pointer; opacity: 0; transition: opacity .12s; }
-.vc-att:hover .vc-att-save { opacity: 1; }
+.vc-att:hover .vc-att-save, .vc-embed-pic:hover .vc-att-save, .vc-media-wrap:hover .vc-att-save, .vc-att-save:focus-visible, .vc-att-save.busy, .vc-att-save.done { opacity: 1; }
+.vc-att-save.done { color: var(--accent); }
+@media (hover: none) { .vc-att-save { opacity: 1; } }
+.vc-embed-pic { position: relative; width: fit-content; max-width: 100%; }
 .vc-att-save:hover { border-color: var(--accent); }
-.vc-media-wrap { display: block; }
+/* the bookmark sits beside a player, not on top of its buttons */
+.vc-media-wrap { display: flex; align-items: flex-start; gap: 6px; }
+.vc-media-wrap > .vc-mp { min-width: 0; }
+.vc-media-wrap > .vc-att-save { position: static; flex: none; }
 
 .vc-att-loading { display: block; width: 220px; height: 160px; background: #151518; border: 1px solid var(--border); }
 

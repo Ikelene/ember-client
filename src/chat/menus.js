@@ -1,5 +1,5 @@
 // The right-click menus' items (servers, channels, messages, people) and openMenu, which shows one; Menu.jsx draws them.
-import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, sdmReportRoute, go, toggleBlock, notifyOf, setNotify } from './store.js';
+import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, toggleBlock, notifyOf, setNotify } from './store.js';
 import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuItems, modMenuItems } from './perms.js';
 import { CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
@@ -163,7 +163,7 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
   const sel = String(getSelection?.() || '').trim();
   const link = e.target.closest?.('a[href]');
   const img = e.target.closest?.('img');
-  // a picture / video / sound kept on Nookara (or a Klipy GIF): Save to Saved Media
+  // a picture / video / sound someone posted: Save to Saved Media
   const mediaEl = e.target.closest?.('[data-media-url]');
   const mediaUrl = mediaEl?.dataset.mediaUrl || null;
   const mediaName = mediaEl?.dataset.mediaName || '';
@@ -172,6 +172,7 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
   const videoEl = e.target.closest?.('video');
   const mediaSrc = mediaUrl || pic?.src || videoEl?.currentSrc || videoEl?.src || null;
   const mediaFile = mediaName || undefined;
+  const saveUrl = mediaUrl || (pic && canCopy(pic.src) ? pic.src : null); // (a picture in a bot's embed too)
   const cemoji = e.target.closest?.('img.vc-cemoji[data-eid]'); // right-clicked a custom emoji: Clone emoji
   const authorId = m.author?.id || getState().people[m.author?.username]?.id; // (DM and group messages only carry the name)
   const dev = !!getState().settings?.developer_mode;
@@ -189,7 +190,7 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
     view.kind === 'channel' && !m.system && !m.ephemeral && /^\d+$/.test(String(m.id)) && appsItems({ sid: view.sid, cid: view.cid, type: 3, target: m.id }),
     link && { label: 'Open link', icon: ExternalLink, onClick: () => window.open(link.href, '_blank', 'noopener') },
     pic && { label: 'Open picture', icon: ImageIcon, onClick: () => viewPicture(pic.src) },
-    mediaUrl && { label: 'Save to Saved Media', icon: BookmarkPlus, onClick: () => saveToMedia(mediaUrl, mediaName) },
+    saveUrl && getState().signedIn && { label: 'Save to Saved Media', icon: BookmarkPlus, onClick: () => saveToMedia(saveUrl, mediaName) },
     onInfo && { label: 'Message info', icon: Info, onClick: onInfo }, // Manage messages: the real sender (aliases included)
     view.dm && sdmReportRoute(view, m) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportSdmMessage(view, m) },
     !view.dm && view.kind === 'channel' && isInst(view.sid) && !canEdit && !m.system && /^\d+$/.test(String(m.id)) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportTo(view.sid, { message_id: m.id }, 'this message', { target: m.author, message: m }) },

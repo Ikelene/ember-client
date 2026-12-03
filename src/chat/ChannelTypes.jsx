@@ -8,6 +8,7 @@ import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, useScopeStatus, scopeTip, scopeBlocked, toast, errorText, ask } from './store.js';
 import { renderBody } from './text.jsx';
 import { viewPicture } from './mediaViewer.js';
+import { SaveButton } from './SaveMedia.jsx';
 import { has, P } from './perms.js';
 import { Dialog } from './Dialogs.jsx';
 import { instOpt, isInst, instOf, bare } from './ids.js';
@@ -547,7 +548,7 @@ export function Embeds({ list, ctx }) {
             {e.fields.map((f, j) => <div key={j} className={`vc-embed-field${f.inline ? ' inline' : ''}`}><b>{f.name}</b><div>{renderBody(f.value, ctx).nodes}</div></div>)}
           </div>
         )}
-        {e.image && <img className="vc-embed-image vc-viewable" src={e.image.url} alt="" loading="lazy" onClick={() => viewPicture(e.image.url)} />}
+        {e.image && <div className="vc-embed-pic"><img className="vc-embed-image vc-viewable" src={e.image.url} alt="" loading="lazy" onClick={() => viewPicture(e.image.url)} /><SaveButton url={e.image.url} /></div>}
         {(e.footer || e.timestamp) && (
           <div className="vc-embed-foot">
             {e.footer?.icon_url && <img src={e.footer.icon_url} alt="" />}
