@@ -16,6 +16,7 @@ import './dashboard.css';
 import './home.css';
 import { useDomain, face } from './socialHome.js';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
+import { FieldFacts } from './ProfileFields.jsx';
 import { flagMenuItems, flagOriginFor, editAccountFlag, removeAccountFlag } from './flagActions.js';
 
 const STATUS = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
@@ -40,6 +41,7 @@ export function PersonCard({ person, dm = false, onClose }) {
           <div className="sh-card-top"><Avatar user={face(who)} size={64} status={status} /><div><b>{STATUS[status]}{p?.presence?.activity ? ` - ${p.presence.activity}` : ''}</b>{who.pronouns && <small>{who.pronouns}</small>}{p?.stale && <small>Their homeserver can't be reached right now.</small>}</div></div>
           <FlagNote flag={who.flag} />
           {who.bio && <p className="sh-bio">{who.bio}</p>}
+          <div className="vc-facts"><FieldFacts fields={p?.fields} /></div>
           <div className="dialog-actions">
             {!blocked && <button type="button" className="btn btn-primary" onClick={() => { close(); startSocialDm({ ids: [person.id] }); }}><MessageCircle size={15} /> Message</button>}
             {!isFriend && !blocked && <button type="button" className="btn btn-surface" onClick={() => { close(); addSocialFriend(who.handle || person.handle || ''); }}><UserPlus size={15} /> Add friend</button>}

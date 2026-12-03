@@ -13,6 +13,7 @@ function previewNotifySound(kind) {
 import { apiFetch } from '../../api.js';
 import { useChat } from '../../chat/store.js';
 import { BotsManager } from '../../chat/Bots.jsx';
+import { SavedGamesCard } from '../../chat/ProfileFields.jsx';
 import NotificationsTab, { PushPrompt } from './NotificationsTab.jsx';
 import './EmberSettings.css';
 import { desktopBridge, notifBridge } from '../../compat.js';
@@ -280,7 +281,7 @@ export default function ChatSettingsTab({ embedded = false, onLogout, onLogin, w
         <div className="card vl-rise" style={{ '--i': gi }} key={title}>
           {!bare && <div className="card-header"><span className="card-title">{title}</span></div>}
           <div className="card-body cs-rows">
-            {(r => (r.length ? r : rows))(rows.filter(([key, label, hint, ch]) => !(key === 'notifications' && inAndroidApp()) && matches(query, title, label, hint, ...(ch || []).map(c => c[1])))).map(([key, label, hint, choices]) => (
+            {(r => (r.length ? r : rows))(rows.filter(([key, label, hint, ch]) => !(key === 'notifications' && inAndroidApp()) && !(key === 'save_games' && s.save_games === undefined) && matches(query, title, label, hint, ...(ch || []).map(c => c[1])))).map(([key, label, hint, choices]) => (
               <div className="cs-row" key={key}>
                 <div className="cs-text"><b>{label}{saved === key && <em> Saved</em>}</b><span>{hint}</span></div>
                 {choices ? (
@@ -299,6 +300,7 @@ export default function ChatSettingsTab({ embedded = false, onLogout, onLogin, w
         </div>
       ))}
       {s && category === 'Notifications' && (desktop ? <DesktopNotifications /> : inAndroidApp() ? <AndroidNotifications /> : <><PushPrompt /><NotificationsTab /></>)}
+      {s && s.save_games !== undefined && category === 'Privacy' && <SavedGamesCard saving={s.save_games && s.share_activity !== false} />}
       {category === 'Privacy' && <><h4 className="bf-settings-title">Encrypted DMs</h4><E2eeSettings /></>}
       {s && category === 'Extras' && <MessageSoundsSettings />}
       {s && category === 'Extras' && <RadioSettings s={s} change={change} saving={saving} />}

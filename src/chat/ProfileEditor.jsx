@@ -20,6 +20,7 @@ import ServerProfileEditor, { ProfileTargetPicker } from './ServerProfileEditor.
 import { useProfileTargets, askLeave } from './serverProfile.js';
 import { pictureAccept } from './accept.js';
 import AccountProfileEditor from './AccountProfileEditor.jsx';
+import { ProfileFieldsCard } from './ProfileFields.jsx';
 import { accountTarget } from './accountProfileCore.js';
 import EmojiPicker from './EmojiPicker.jsx';
 import { bioLength, bioEmojiCount, BIO_EMOJI_MAX } from './bioLength.js';
@@ -90,6 +91,7 @@ export default function ProfileEditor({ onDirty, target: open }) {
       )}
       {cur?.account ? <AccountProfileEditor key={cur.sid} origin={cur.account} onDirty={track} />
         : cur ? <ServerProfileEditor key={cur.sid} sid={cur.sid} onDirty={track} /> : <GlobalProfile onDirty={track} />}
+      {lives && (targets.some(t => t.sid === homeTarget) ? cur?.sid === homeTarget : !cur) && <ProfileFieldsCard />}
     </>
   );
 }

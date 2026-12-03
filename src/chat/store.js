@@ -3216,6 +3216,8 @@ export function socialProfileById(id) {
   p.catch(() => profiles.delete(key));
   return p;
 }
+// my own profile changed (its custom fields): the copies are asked for again
+export const forgetSocialProfile = () => profiles.clear();
 // someone clicked on a server (who = the member / author object): their account's profile, when they have one a homeserver can
 // answer for (its own accounts and other homeservers' - not bots, not Nookara accounts). -> the profile | null
 export function socialProfileOf(who) {

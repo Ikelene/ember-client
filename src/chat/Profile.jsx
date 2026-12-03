@@ -28,6 +28,7 @@ import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
+import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -214,7 +215,7 @@ function useProfile(username, who, sid) {
     if (plainOn(who)) {
       setP({ username, plain: true });
       // on a homeserver session: their account's own profile, from their homeserver (bio, pronouns, picture, colour)
-      socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '', flag: sp.flag || null }); }).catch(() => {});
+      socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '', flag: sp.flag || null, fields: sp.fields || null }); }).catch(() => {});
       if (who?.bot) instanceBotInfo(who, username).then(x => !gone && setExtra(x)).catch(() => {});
       return () => { gone = true; };
     }
@@ -602,6 +603,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
                     {p?.created_at && <div className="pe-fact vc-fact-classic"><b>Nookara member since</b><span>{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</span></div>}
                     <ProfileDates since={p?.created_at} />
                     {p?.website && <div className="pe-fact"><b>Website</b><span><a className="pe-link" href={/^https?:/i.test(p.website) ? p.website : `https://${p.website}`} target="_blank" rel="noopener noreferrer nofollow"><Globe size={13} /> {p.website.replace(/^https?:\/\/(www\.)?/i, '')}</a></span></div>}
+                    {p?.plain ? <FieldFacts fields={p.fields} /> : !p?.missing && p?.id != null && <NookaraFields id={p.id} />}
                   </div>
                   {p?.connections?.length > 0 && (
                     <>
@@ -614,6 +616,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
               {tab === 'activity' && (presence?.activities?.length
                 ? presence.activities.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} />)
                 : <div className="vc-empty-note">{status === 'offline' ? `${username} is offline.` : `${username} isn't doing anything right now.`}</div>)}
+              {tab === 'activity' && p && !p.plain && !p.missing && <PlayedGames username={username} />}
               {tab === 'servers' && (mutual.length
                 ? <div className="vc-mutual">{mutual.map(s => (
                     <button type="button" key={s.sid} className="vc-mutual-row" onClick={() => { close(); go({ kind: 'server', sid: s.sid }); }}>
