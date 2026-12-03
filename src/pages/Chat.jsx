@@ -5,7 +5,7 @@ import { ForwardDialog } from '../chat/MsgTools.jsx';
 import { SidePanel } from '../chat/SidePanel.jsx';
 import { useInboxCount } from '../chat/inboxCount.js';
 import DiscoverPage, { DiscoverSidebar } from '../chat/DiscoverPage.jsx';
-import ModernNotice from '../chat/ModernNotice.jsx';
+
 import { TooltipHost } from '../chat/Tooltip.jsx';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
 import { viewPicture, copyImage, downloadImage } from '../chat/mediaViewer.js';
@@ -620,7 +620,7 @@ function ChatPage() {
   }
 
   const title = sdm
-    ? { icon: <AtSign size={34} />, big: sdmName || 'Conversation', sub: 'This is the start of the conversation. It is end-to-end encrypted: only the people in it can read it, not the homeservers.' } // (homeserver DMs always are: the lock in the header says so too)
+    ? { icon: <AtSign size={34} />, big: sdmName || 'Conversation', sub: 'This is the start of the conversation. The lock at the top shows if it is end-to-end encrypted.' }
     : isServer
     ? { icon: <ChIcon size={34} />, big: `Welcome to #${channel?.name || ''}`, sub: channel?.topic || `This is the start of the #${channel?.name} channel.` }
     : modView
@@ -667,7 +667,7 @@ function ChatPage() {
           <VoiceQuotaNote />
           <OutdatedNote />
 
-          <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} />
+          <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} onFields={() => setDialog({ kind: 'chat-settings', page: 'fields' })} />
         </div>
       </div>
       <div className="vc-scrim" onClick={closeDrawer} />
@@ -753,7 +753,7 @@ function ChatPage() {
       <MediaViewerHost />
       <EmojiInfoHost />
       <StickerInfoHost />
-      <ModernNotice />
+
       <ReactionPickerHost />
       <ReactionsViewHost />
       <RpcWarning />

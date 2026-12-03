@@ -38,6 +38,7 @@ import { useHomeSession } from './homeSessions.js';
 import { Avatar, RoleChip, BlockedMark } from './Profile.jsx';
 import { BridgedSections } from './BridgedMembers.jsx';
 import { subtitle, STATUS_LABEL, openProfileEditor } from './profiles.jsx';
+import { ProfileFieldsTip } from './ProfileFields.jsx';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { MePopout } from './ProfilePopout.jsx';
 import { PinCategoryHost } from './DmPins.jsx';
@@ -896,8 +897,9 @@ function HomeWho({ home, me }) {
   );
 }
 
-export function UserPanel({ onSettings, onEditProfile }) {
+export function UserPanel({ onSettings, onEditProfile, onFields }) {
   const me = useChat(s => s.me);
+  const gear = <button type="button" className={`vc-ico-btn${useChat(s => s.fieldsTip) ? ' pf-flash' : ''}`} onClick={onSettings} title="Settings"><Settings size={17} /></button>;
   const signedIn = useChat(s => s.signedIn);
   const p = useChat(s => s.presence[s.me?.username]);
   const conn = useChat(s => s.conn);
@@ -926,7 +928,8 @@ export function UserPanel({ onSettings, onEditProfile }) {
           : home ? <HomeWho home={home} me={me} />
           : <button type="button" className="vc-me-who" onClick={() => go({ kind: 'home' })} title="Sign in on Home"><span className="vc-av vc-sys-av" style={{ width: 36, height: 36 }}><UserRound size={19} /></span><span className="vc-me-txt"><b>Not signed in</b><small>Sign in on Home</small></span></button>}
         <QuickVoiceBtns />
-        <button type="button" className="vc-ico-btn" onClick={onSettings} title="Settings"><Settings size={17} /></button>
+        {gear}
+        <ProfileFieldsTip onOpen={onFields} />
       </div>
     );
   }
@@ -942,7 +945,8 @@ export function UserPanel({ onSettings, onEditProfile }) {
         </span>
       </button>
       <QuickVoiceBtns />
-      <button type="button" className="vc-ico-btn" onClick={onSettings} title="Settings"><Settings size={17} /></button>
+      {gear}
+      {!pop && <ProfileFieldsTip onOpen={onFields} />}
       {pop && <MePopout anchor={pop} onClose={() => setPop(null)} onEditProfile={onEditProfile} onCustomStatus={() => { setPop(null); setCustomOpen(true); }} />}
       {custom && <CustomStatus current={p?.custom || ''} onClose={() => setCustomOpen(false)} />}
     </div>

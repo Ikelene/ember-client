@@ -23,7 +23,7 @@ import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, op
 import { setInviteHomes } from './inviteLink.js';
 import { myIdOn } from './tokens.js';
 import { readChannel as readMsgCache, writeChannel as writeMsgCache, dropChannels as dropMsgCache } from './msgCache.js';
-import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, recheckSleepers, joinByAddress, ensureHost, resolveAddress } from './instances.js';
+import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress } from './instances.js';
 import { movedHome, hostedSlug } from './moved.js';
 import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAULT_HOMESERVER, resolve as resolveHomeserver, homeInfo, remoteToken, isOwnUrl, domainReportsUrl } from './homeserver.js';
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
@@ -44,6 +44,7 @@ let state = {
   e2eeStatus: 'loading',   // end-to-end encrypted DMs on this device: loading | none (no keys yet) | locked | ready
   e2eeSkipped: false,     // chose to chat unencrypted instead of setting up encrypted DMs (Nookara DMs; set up any time later)
   e2eeGate: null,          // the set up / unlock popup is open
+  fieldsTip: false,        // the bubble about profile fields is showing (ProfileFields.jsx)
   e2eeKeyChanged: {},      // username (lower) -> their key changed since I last saw it
   botPeers: {},            // username (lower) -> true: a bot account. DMs with bots are never encrypted (bots can't hold keys)
   signedIn: false,         // signed in with Nookara: DMs, groups, friends, modmail, legacy servers, Nookara-login instances
@@ -467,7 +468,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
-const INSTANCE_EVENTS = new Set(['chat_message', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
+const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE, 'web_build']); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
@@ -758,6 +759,9 @@ function onEvent(m, inst = NOOKARA) {
     case 'instance_wake': // (from Nookara) a server that's asleep here has something new: unread on the rail
       if (inst === NOOKARA && m.instance) instanceWoke(m.instance);
       break;
+    case 'instance_read': // (from Nookara) I read something there on another device
+      if (inst === NOOKARA && m.instance) instanceRead(m.instance);
+      break;
     case 'chat_server_removed':
       forgetServerCache(m.server);
       set(s => ({ servers: s.servers.filter(x => x.sid !== m.server), detail: Object.fromEntries(Object.entries(s.detail).filter(([k]) => k !== m.server)) }));
@@ -870,7 +874,12 @@ function onEvent(m, inst = NOOKARA) {
     case 'notifications_updated': notificationsUpdated(m); break; // read / deleted somewhere else (another tab, the site, a phone)
     // read on another device (desktop app, phone, another tab): the red counts here go too
     case 'im_read_sync': if (m.with) { const u = String(m.with).toLowerCase(); set(s => ({ dms: s.dms.map(c => (c.username.toLowerCase() === u ? { ...c, unread: 0 } : c)), unread: { ...s.unread, [`d:${u}`]: false } })); } break;
-    case 'chat_read_sync': { const cid = m.cid && m.cid.includes('|') ? m.cid : m.channel || m.cid; if (cid && m.sid) { clearMentions(m.sid, [cid]); channelSeen(m.sid, cid, m.id); } break; } // (from an instance: `channel` carries the namespaced id)
+    case 'chat_read_sync': { // (from an instance: `channel` carries the namespaced id)
+      const cid = m.cid && m.cid.includes('|') ? m.cid : m.channel || m.cid;
+      if (!cid || !m.sid || newerThan(state.unreadN[cid]?.last, m.id)) break; // (something newer came in here since: that is still unread)
+      clearMentions(m.sid, [cid]); channelSeen(m.sid, cid, m.id);
+      break;
+    }
     // friends and DMs on other homeservers (Nookara's /api/v2/social tells its own socket): a request, a new DM, a message in one
     case 'social_friends_update': case 'social_presence': case 'social_dm_update': case 'social_dm_remove': case 'social_dm_activity':
       if (inst === NOOKARA && state.nkHome) socialEvent(state.nkHome.origin, m);
@@ -881,7 +890,9 @@ function onEvent(m, inst = NOOKARA) {
 }
 
 // ── messages ──
-function addMessage(key, msg) {
+// lastRead: a message fetched after a reconnect, with how far the server says I've read that channel (its counts have the message
+// already): one I read on another device isn't new here
+function addMessage(key, msg, lastRead = null) {
   const b = state.msgs[key];
   const mine = isMine(msg);
   if (msg.signature) watchSignature(msg);
@@ -903,27 +914,31 @@ function addMessage(key, msg) {
   const sdm = soc() && key.startsWith('c:') ? dmOfChannel(msg.channel) : null; // a DM on a homeserver: its one channel
   if (sdm) dmMessage(sdm, msg, mine, open);
   if (!mine && open && key.startsWith('d:')) markDmRead(state.view.username);
-  if (!mine && !open && !n?.muted) {
+  const counted = lastRead != null, seen = counted && !newerThan(msg.id, lastRead);
+  // I wrote there on another device, so I've read it
+  if (mine && !open && !counted && key.startsWith('c:') && msg.id && (state.unread[key] || state.unreadN[msg.channel])) { clearMentions(msg.server, [msg.channel]); channelSeen(msg.server, msg.channel, msg.id); }
+  if (!mine && !open && !n?.muted && !seen) {
     set(s => ({ unread: { ...s.unread, [key]: true } }));
     if (key.startsWith('c:')) {
       const sid = msg.server;
-      set(s => ({ servers: s.servers.map(x => (x.sid === sid ? { ...x, unread: true } : x)), unreadN: { ...s.unreadN, [msg.channel]: { sid, n: (s.unreadN[msg.channel]?.n || 0) + 1 } } }));
+      set(s => ({ servers: s.servers.map(x => (x.sid === sid ? { ...x, unread: true } : x)), ...(counted ? {} : { unreadN: { ...s.unreadN, [msg.channel]: { sid, n: (s.unreadN[msg.channel]?.n || 0) + 1, last: msg.id } } }) }));
     }
     // (a sealed DM's notification never carries what it says: it is read where it is opened)
     if (!n || n.level !== 'none') ping(key, sdm && msg.enc ? { ...msg, body: 'New message', attachments: [] } : msg, n?.level === 'all' || !!sdm, packActive());
     // a red count on the channel + server for mentions (replies to you count)
-    if (key.startsWith('c:') && mentionsMe(msg)) {
+    if (!counted && key.startsWith('c:') && mentionsMe(msg)) {
       set(s => ({ mentions: { ...s.mentions, [msg.channel]: (s.mentions[msg.channel] || 0) + 1 }, srvMentions: { ...s.srvMentions, [msg.server]: (s.srvMentions[msg.server] || 0) + 1 } }));
     }
   }
   // message sounds (a pack replaces the normal notification sound): the conversation I'm looking at, or whatever would have pinged me
-  if (packActive() && !mine && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
+  if (packActive() && !mine && !seen && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
     const direct = !msg.channel || n?.level === 'all';
     // (the conversation I'm looking at counts even when the window is in the background)
     if (keyOf(state.view) === key || direct || mentionsMe(msg)) playPackSound(msg.author?.bot ? 'bot' : 'receive');
   }
   if (open && key.startsWith('c:') && msg.id) readChannel(msg.channel, msg.id);
 }
+const newerThan = (a, b) => a != null && b != null && Number(bare(a)) > Number(bare(b));
 // tell the server how far I've read; over HTTPS when the socket is down (a dropped chat_read left channels unread after a reload)
 function readChannel(cid, id) {
   if (!cid || !id) return;
@@ -939,7 +954,10 @@ function channelSeen(sid, cid, lastId) {
     const channels = d ? d.channels.map(c => (c.cid === cid ? { ...c, unread: false, unread_count: 0, last_read_id: lastId ? String(lastId) : c.last_read_id } : c)) : null;
     const servers = s.servers.map(x => {
       if (x.sid !== sid) return x;
-      if (!channels) return { ...x, unread: Object.values(unreadN).some(u => u.sid === sid) };
+      if (!channels) { // (only the server's own list of unread channels to go by)
+        const left = Array.isArray(x.unread_channels) ? x.unread_channels.filter(c => c !== cid) : [];
+        return { ...x, unread: left.length > 0 || Object.values(unreadN).some(u => u.sid === sid), ...(x.unread_channels ? { unread_channels: left, unread_count: left.length ? x.unread_count : 0 } : {}) };
+      }
       return { ...x, unread: channels.some(c => c.unread || unread[`c:${c.cid}`]), unread_count: channels.reduce((n, c) => n + (c.unread ? c.unread_count || 0 : 0), 0) };
     });
     return { unread, unreadN, servers, detail: d ? { ...s.detail, [sid]: { ...d, channels } } : s.detail };
@@ -1170,6 +1188,24 @@ export async function loadMessages(v, { older = false } = {}) {
   }
 }
 // after a reconnect: what came in while we were gone (inst: which socket it was)
+// what I've read on other devices while this socket was down (or the server was asleep): the channels that are loaded, as the
+// server has them now. Live counts from before are in there. (servers whose channels aren't loaded: loadServers / loadInstanceData)
+async function syncReads(inst) {
+  await Promise.all(Object.entries(state.detail).filter(([sid, d]) => instOf(sid) === inst && !d.cached && !d.server?.dm).map(async ([sid]) => {
+    const d = await refreshServer(sid);
+    if (d) set(s => dropLive(s, new Set([sid]), d.channels.map(c => c.cid)));
+  }));
+}
+// the server's counts just came in: what was counted live on top of them goes
+export function dropLive(s, sids, cids = []) {
+  const unreadN = Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => !sids.has(u.sid)));
+  const gone = new Set([...cids, ...Object.entries(s.unreadN).filter(([, u]) => sids.has(u.sid)).map(([cid]) => cid)]);
+  return {
+    unreadN, unread: Object.fromEntries(Object.entries(s.unread).filter(([k]) => !gone.has(k.slice(2)))),
+    mentions: Object.fromEntries(Object.entries(s.mentions).filter(([cid]) => !gone.has(cid))),
+    srvMentions: Object.fromEntries(Object.entries(s.srvMentions).filter(([sid]) => !sids.has(sid))),
+  };
+}
 export async function catchUp(inst = NOOKARA) {
   restoreOutbox(); // (once: the first socket that's up)
   flushOutbox(inst);
@@ -1202,6 +1238,8 @@ export async function catchUp(inst = NOOKARA) {
       }).catch(() => {});
     }
   }
+  await syncReads(inst);
+  const back = [];
   for (const [key, b] of Object.entries(state.msgs)) {
     if (!key.startsWith('c:')) { if (inst === NOOKARA && b.loaded) set(s => ({ msgs: { ...s.msgs, [key]: { ...b, loaded: false } } })); continue; }
     if (b.error && mine(key)) { set(s => ({ msgs: { ...s.msgs, [key]: { ...b, loaded: false, error: undefined } } })); continue; } // (it couldn't load while offline: again now)
@@ -1209,12 +1247,15 @@ export async function catchUp(inst = NOOKARA) {
     if (!b.loaded) continue;
     const last = [...b.list].reverse().find(x => !x.pending && !x.failed);
     if (!last) continue;
-    apiFetch(`/chat/channels/${key.slice(2)}/messages?after=${last.id}&limit=100`).then(async d => { for (const m of d.messages) addMessage(key, await openSdm(m)); }).catch(() => {});
+    const d = state.detail[b.list.find(x => x.server)?.server];
+    const lastRead = d && !d.cached && !d.server?.dm ? d.channels.find(c => c.cid === key.slice(2))?.last_read_id ?? null : null;
+    back.push(apiFetch(`/chat/channels/${key.slice(2)}/messages?after=${last.id}&limit=100`).then(async d => { for (const m of d.messages) addMessage(key, await openSdm(m), lastRead); }).catch(() => {}));
   }
+  Promise.all(back).then(() => { if (pageFocused() && state.view.kind === 'channel' && instOf(state.view.cid) === inst) markViewRead(); }); // (the open one is read, whatever the server's list just said)
   const v = state.view;
   if (v.kind !== 'home' && (v.kind !== 'channel' ? inst === NOOKARA : instOf(v.cid) === inst)) loadMessages(v);
   if (inst !== NOOKARA) return;
-  loadServers();
+  loadServers(); loadDMs();
   if (state.nkHome) loadSocial(); // (requests and DMs on other homeservers that came in while the socket was down)
   // presence for the people on your home page (asked before the socket was ready, or stale after a reconnect)
   const names = new Set([...state.friends.map(f => f.friend_username), ...state.dms.map(c => c.username).filter(n => n !== 'System')]);
@@ -1283,7 +1324,7 @@ async function resendQueued(n, { fresh = false } = {}) {
   if (!item || (!fresh && (item.failed || item.sending))) return false;
   clearTimeout(outboxTimers.get(n)); outboxTimers.delete(n);
   // encrypted DMs wait until this device's keys are open (just after a reload they still opening): no try counted
-  if (item.v.kind === 'dm' && state.e2eeStatus !== 'ready' && !isBotPeer(item.v.username)) {
+  if (item.v.kind === 'dm' && state.e2eeStatus !== 'ready' && !plainMine() && !isBotPeer(item.v.username)) {
     if (state.e2eeStatus === 'loading') { scheduleQueued(n, 3000); return true; }
     item.failed = true; saveOutbox(); showQueued(item); // (encryption locked / not set up on this device: Try again once it is)
     return true;
@@ -1442,6 +1483,11 @@ export function checkBotPeer(username) {
   apiFetch(`/chat/users/${encodeURIComponent(username)}`).then(d => { if (d?.bot?.bot) markBotPeer(username); }).catch(() => botChecked.delete(k));
 }
 export const useBotPeer = username => useChat(s => !!username && !!s.botPeers[String(username).toLowerCase()]);
+// do my own DMs go unencrypted from here? No keys (not set up), or this device isn't unlocked and I chose to chat unencrypted.
+// With keys on the account the server wants to hear that it was a choice (`unencrypted: true`)
+const plainMine = () => E2EE.getStatus() === 'none' || plainChosen();
+const plainChosen = () => E2EE.getStatus() === 'locked' && state.e2eeSkipped;
+const chosen = () => (plainChosen() ? { unencrypted: true } : {});
 // ── encrypted DMs going out ──
 const dmSends = new Map(); // nonce -> what it was, until the server took it
 // the people without encryption I've been told about once (sendDm / postPlain say so the first time I write to them)
@@ -1472,7 +1518,7 @@ async function sendDm(d) {
   } catch (e) {
     dmSends.delete(d.nonce);
     // (no keys of my own, set up skipped or not yet: unencrypted too, until both have keys - Nookara refuses it then with stale_keys)
-    if (e.message === 'no_keys' || (e.message === 'e2ee_locked' && E2EE.getStatus() === 'none')) { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
+    if (e.message === 'no_keys' || (e.message === 'e2ee_locked' && plainMine())) { // they haven't set up encrypted DMs: it goes unencrypted, and says so (Ikelene, 2026-11-06). They set up to reply.
       // (a file that was encrypted for this message would put its key in plain text: those only go once they have keys)
       if (/#nke=/.test(d.wire)) { pendingAcks.delete(d.nonce); patch(x => ({ ...x, failed: 'plain_files' })); return; }
       // the first message to someone who hasn't set up: said once, before it goes (not when I'm the one who skipped it)
@@ -1482,7 +1528,7 @@ async function sendDm(d) {
         if (!go) { pendingAcks.delete(d.nonce); set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.filter(x => x.nonce !== d.nonce) }) })); return; }
       }
       dmSends.set(d.nonce, d);
-      if (!send({ type: 'im_send', to: d.to, message: d.wire, reply_to: d.reply_to, status_reply: d.status_reply, nonce: d.nonce })) { dmSends.delete(d.nonce); pendingAcks.delete(d.nonce); if (!queueOffline(d.nonce)) patch(x => ({ ...x, failed: 'offline' })); return; }
+      if (!send({ type: 'im_send', to: d.to, message: d.wire, reply_to: d.reply_to, status_reply: d.status_reply, nonce: d.nonce, ...chosen() })) { dmSends.delete(d.nonce); pendingAcks.delete(d.nonce); if (!queueOffline(d.nonce)) patch(x => ({ ...x, failed: 'offline' })); return; }
       pendingAcks.set(d.nonce, d.key);
       patch(x => (x.waiting ? { ...x, waiting: false } : x));
       E2EE.release(d.nonce);
@@ -1560,19 +1606,19 @@ const hdDeps = () => ({
   hold: item => E2EE.hold(item),
   release: nonce => E2EE.release(nonce),
   plainOk: dm => plainDmsOk(dmHostOf(dm)),
-  noKeysOfMine: () => E2EE.getStatus() === 'none',
+  noKeysOfMine: plainMine,
   // unencrypted (sendOrHold: someone has no keys and the homeserver allows it). The first time in a DM it asks first
   async postPlain(dm, item) {
     if (/#nke=/.test(item.wire)) throw new Error('plain_files'); // (a file sealed for it would put its key in plain text)
-    if (E2EE.getStatus() !== 'none' && !plainOk(`dm:${dm.id}`)) { // (said once, and not to someone who skipped setting up themselves)
+    if (!plainMine() && !plainOk(`dm:${dm.id}`)) { // (said once, and not to someone who skipped setting up themselves)
       plainOk(`dm:${dm.id}`, true);
-      const go = await ask({ title: 'Send without encryption?', text: `${dm.name || 'This conversation'} isn't end-to-end encrypted because ${E2EE.getStatus() === 'none' ? "you haven't" : "someone in it hasn't"} set up encrypted DMs. Its homeserver can read it.`, confirm: 'Send anyway' });
+      const go = await ask({ title: 'Send without encryption?', text: `${dm.name || 'This conversation'} isn't end-to-end encrypted because someone in it hasn't set up encrypted DMs. Its homeserver can read it.`, confirm: 'Send anyway' });
       if (!go) throw new Error('cancelled');
     }
     const host = dmHostOf(dm), cid = K(host, dm.channel);
     if (!host || !dm.channel || !(await ensureHost(host))) throw new Error('offline');
     hdSends.set(item.nonce, item);
-    if (!send({ type: 'chat_send', channel: cid, message: item.wire, reply_to: item.reply_to, nonce: item.nonce })) { hdSends.delete(item.nonce); throw new Error('offline'); }
+    if (!send({ type: 'chat_send', channel: cid, message: item.wire, reply_to: item.reply_to, nonce: item.nonce, ...chosen() })) { hdSends.delete(item.nonce); throw new Error('offline'); }
     pendingAcks.set(item.nonce, item.key || `c:${cid}`);
     sdmPatch(item, x => (x.waiting ? { ...x, waiting: false, missing: undefined } : x));
   },
@@ -1580,6 +1626,8 @@ const hdDeps = () => ({
 // a homeserver that lets unencrypted DM messages in (discovery dms.require_encryption: false; older ones say nothing: sealed only)
 export const dmHostOfDm = dm => dmHostOf(dm);
 export function plainDmsOk(host) { const i = state.instances.find(x => x.origin === normOrigin(host)); return i?.dms?.require_encryption === false; }
+// ... and also from someone who has keys but chose to chat unencrypted
+export function plainChoiceOk(host) { const i = state.instances.find(x => x.origin === normOrigin(host)); return i?.dms?.choose_unencrypted === true; }
 const sdmPatch = (d, f) => set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.map(x => (x.nonce === d.nonce ? f(x) : x)) }) }));
 async function sendSdm(d) {
   try {
@@ -1701,6 +1749,7 @@ async function showHeld() {
 E2EE.onChange(st => {
   const was = state.e2eeStatus;
   set({ e2eeStatus: st, e2eeSkipped: e2eeSkippedHere() });
+  if (st === 'ready' && e2eeSkippedHere()) skipE2ee(false); // (unlocked after all: a device that locks again later asks again, it never goes unencrypted by itself)
   if (st === 'ready' && was !== 'ready') { // what was locked can be opened now
     set(s => ({ msgs: Object.fromEntries(Object.entries(s.msgs).filter(([k]) => !k.startsWith('d:') && !(k.startsWith('c:') && sdmOf(k.slice(2))))) }));
     if (state.view?.kind === 'dm' || state.view?.dm) loadMessages(state.view);
@@ -1708,17 +1757,14 @@ E2EE.onChange(st => {
     showHeld();
     if (state.signedIn) flushOutbox(NOOKARA); // (queued DMs waited for the keys)
   }
-  if ((st === 'none' && !e2eeSkippedHere()) || st === 'locked') { // says so once a visit, and "Later" is always there (not to someone who chose to skip it)
-    let seen = true; try { seen = !!sessionStorage.getItem('ember.e2eeAsked'); sessionStorage.setItem('ember.e2eeAsked', '1'); } catch { /* private mode: ask each load */ seen = false; }
-    if (!seen && !was.startsWith('r')) set({ e2eeGate: 'auto' });
-  }
+  // (setting up and unlocking are only brought up inside a DM, where the composer would be: E2eeLockedPanel)
 });
 E2EE.onKeyChange(username => set(s => ({ e2eeKeyChanged: { ...s.e2eeKeyChanged, [String(username).toLowerCase()]: true } })));
-// skipping encrypted DMs: Nookara DMs go unencrypted until they set up (Settings or the DM panel), remembered per account
+// skipping encrypted DMs: they go unencrypted until they set up or unlock this device (Settings or the lock in a DM), remembered per account
 const SKIP_E2EE = () => acctKey('ember_e2ee_skipped');
 function e2eeSkippedHere() { try { return localStorage.getItem(SKIP_E2EE()) === '1'; } catch { return false; } }
 export function skipE2ee(on = true) { try { if (on) localStorage.setItem(SKIP_E2EE(), '1'); else localStorage.removeItem(SKIP_E2EE()); } catch { /* private mode: this visit only */ } set({ e2eeSkipped: on, e2eeGate: null }); }
-export const openE2eeGate = (mode = 'ask') => set({ e2eeGate: mode }); // ('auto': the once-a-visit nudge, below)
+export const openE2eeGate = (mode = 'ask') => set({ e2eeGate: mode });
 export const closeE2eeGate = () => set({ e2eeGate: null });
 export const dismissKeyChange = username => set(s => { const k = { ...s.e2eeKeyChanged }; delete k[String(username).toLowerCase()]; return { e2eeKeyChanged: k }; });
 const SIGN_REFUSED = new Set(['bad_signature', 'signing_unavailable']);
@@ -1821,8 +1867,8 @@ export async function editMessage(id, text, m) {
   if (/^im\d+$/.test(String(id))) {
     // an unencrypted DM to someone who still hasn't set up stays unencrypted
     // (a DM with a bot is always plain: no key lookup)
-    if (!m?.sealed && m?.author?.username === state.me?.username && (isBotPeer(state.view?.username) || (await E2EE.bundleFor(state.view?.username, { fresh: true }).catch(() => ({}))).none)) {
-      await apiFetch(`/im/${String(id).slice(2)}/edit`, { method: 'PATCH', body: JSON.stringify({ body: text }) });
+    if (!m?.sealed && m?.author?.username === state.me?.username && (isBotPeer(state.view?.username) || plainMine() || (await E2EE.bundleFor(state.view?.username, { fresh: true }).catch(() => ({}))).none)) {
+      await apiFetch(`/im/${String(id).slice(2)}/edit`, { method: 'PATCH', body: JSON.stringify({ body: text, ...chosen() }) });
       return;
     }
     const wire = [text, ...(m?.sealed?.files || [])].filter(Boolean).join('\n'); // (the text changes, the files stay)
@@ -1833,6 +1879,10 @@ export async function editMessage(id, text, m) {
   }
   const inst = m?.channel ? instOf(m.channel) : NOOKARA;
   const sdm = m?.channel && inst !== NOOKARA ? sdmOf(m.channel) : null;
+  if (sdm && !m.sealed) { // it went unencrypted: its edit does too (the host takes nothing else for it)
+    await apiFetch(`/chat/messages/${id}`, { method: 'PATCH', body: JSON.stringify({ message: text, ...(plainChoiceOk(inst) ? { unencrypted: true } : {}) }), inst });
+    return;
+  }
   if (sdm) { // a homeserver DM: sealed again, signed as an edit of this message (the files and the reply quote stay)
     const wire = [text, ...(m?.sealed?.files || [])].filter(Boolean).join('\n');
     const enc = await E2EE.sealDm(sdm, wire, { replyQuote: m.sealed?.quote || null, preview: m.sealed?.preview && text.includes(m.sealed.preview.url) ? m.sealed.preview : null, editOf: id, fresh: true });
@@ -2058,7 +2108,8 @@ export async function uploadAttachment(v, file, opts = {}) {
   // DMs / group chats: opts.dest picked in the composer (a file without one, e.g. a command option, follows the setting)
   const dest = opts.dest || rememberedUploadDest() || 'temp';
   // encrypted here first: Nookara stores a file it can't open, its key travels inside the encrypted message. Not to someone who hasn't set up: their DM isn't encrypted
-  if (v.kind === 'dm' && !isBotPeer(v.username) && !(await E2EE.bundleFor(v.username).catch(() => ({ none: false }))).none) {
+  // (or from someone whose own DMs go unencrypted)
+  if (v.kind === 'dm' && !isBotPeer(v.username) && !plainMine() && !(await E2EE.bundleFor(v.username).catch(() => ({ none: false }))).none) {
     const { upload, key, iv } = await E2EE.sealFile(file);
     const a = await (dest === 'account' ? uploadAccount(upload, opts) : uploadTemp(upload, opts));
     return { url: E2EE.fileLink(a.url, { key, iv, name: file.name, mime: file.type }), sealed: true, type: fileKindOfMime(file.type), name: file.name, size: file.size };
@@ -2120,7 +2171,7 @@ export async function deleteMedia(m) {
 export async function loadServers() {
   const d = await apiFetch('/chat/servers').catch(() => null);
   // a fresh count for a server whose channels aren't loaded already has what came in live
-  if (d) set(s => ({ servers: [...d.servers.map(x => ({ ...x, inst: NOOKARA })), ...s.servers.filter(x => x.inst && x.inst !== NOOKARA)], unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => s.detail[u.sid] || !d.servers.some(x => x.sid === u.sid))) }));
+  if (d) set(s => ({ servers: [...d.servers.map(x => ({ ...x, inst: NOOKARA })), ...s.servers.filter(x => x.inst && x.inst !== NOOKARA)], ...dropLive(s, new Set(d.servers.map(x => x.sid).filter(sid => !s.detail[sid]))) }));
   return d?.servers || [];
 }
 // my communities on one instance (or everywhere): after joining / creating one
@@ -2367,7 +2418,7 @@ export async function loadDMs() {
   d.conversations.forEach(c => { if (c.bot) markBotPeer(c.username); });
   set(s => {
     const unread = { ...s.unread };
-    d.conversations.forEach(c => { const k = `d:${c.username.toLowerCase()}`; if (c.unread && keyOf(s.view) !== k) unread[k] = true; });
+    d.conversations.forEach(c => { const k = `d:${c.username.toLowerCase()}`; unread[k] = !!c.unread && keyOf(s.view) !== k; });
     return { dms: d.conversations, unread };
   });
 }
@@ -2745,7 +2796,7 @@ export const DM_FAIL_TEXT = 'Failed to send this message due to the users privac
 export const DM_REQUEST_TEXT = 'Your message request was sent. You can message them once they accept.';
 export const dmErrorText = code => (code === 'dm_request_sent' ? DM_REQUEST_TEXT : code === 'user_blocked' || code === 'dm_privacy' ? DM_FAIL_TEXT : errorText(code));
 export function errorText(code) {
-  if (code === 'plain_files') return "They haven't set up encrypted DMs, so this file can't go encrypted. Remove it and send it again.";
+  if (code === 'plain_files') return plainMine() ? "Files here only go encrypted. Click the lock at the top to turn encryption on, or send it without the file." : "They haven't set up encrypted DMs, so this file can't go encrypted. Remove it and send it again.";
   if (code === 'sender_no_keys') return 'Set up encrypted DMs to send messages.';
   if (code === 'cannot_dm_persona') return "This account doesn't take DMs.";
   if (code === 'e2ee_locked') return 'Unlock your DMs on this device first.';
@@ -3551,11 +3602,12 @@ export function setDetailLayout(sid, categories, order) {
     return { detail: { ...s.detail, [sid]: { ...d, categories, channels } } };
   });
 }
+// everything in it, whatever is newest on the server (the channel list here only knows the newest message from when it was loaded:
+// sending that one left what came in since unread everywhere else)
+const readAll = cid => apiFetch(`/chat/channels/${cid}/read`, { method: 'POST', body: '{}' }).catch(() => {});
 export async function markChannelRead(cid, sid) {
   clearMentions(sid, [cid]);
-  const d = state.detail[sid];
-  const c = d?.channels.find(x => x.cid === cid);
-  await apiFetch(`/chat/channels/${cid}/read`, { method: 'POST', body: JSON.stringify({ id: c?.last_message_id }) }).catch(() => {});
+  await readAll(cid);
   channelSeen(sid, cid);
 }
 export async function markServerRead(sid) {
@@ -3563,7 +3615,7 @@ export async function markServerRead(sid) {
   if (!d) return;
   clearMentions(sid, d.channels.map(c => c.cid));
   set(s => ({ servers: s.servers.map(x => (x.sid === sid ? { ...x, mentions: 0 } : x)) }));
-  await Promise.all(d.channels.filter(c => c.unread || state.unread[`c:${c.cid}`]).map(c => apiFetch(`/chat/channels/${c.cid}/read`, { method: 'POST', body: JSON.stringify({ id: c.last_message_id }) }).catch(() => {})));
+  await Promise.all(d.channels.filter(c => c.unread || c.mentions || state.unread[`c:${c.cid}`]).map(c => readAll(c.cid)));
   set(s => {
     const unread = { ...s.unread };
     d.channels.forEach(c => { unread[`c:${c.cid}`] = false; });

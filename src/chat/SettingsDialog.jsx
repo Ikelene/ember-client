@@ -4,7 +4,7 @@
 // the profile editor.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser } from 'lucide-react';
 import { E2eeSettings } from './E2ee.jsx';
 import { PersonalExpressionsPage } from './PersonalPages.jsx';
 import { AccountsPage } from './settings/AccountsPages.jsx';
@@ -19,6 +19,7 @@ import { effectiveDesign, subscribeDesign } from './design.js';
 import ChatSettingsTab, { DesignSettings } from '../components/tabs/ChatSettingsTab.jsx';
 import { GROUPS, matches, useDesktopMac, desktopAppTitle } from '../components/tabs/chatSettings.js';
 import ProfileEditor from './ProfileEditor.jsx';
+import { ProfileFieldsPage } from './ProfileFields.jsx';
 import { OpenLinksCard } from './settings/OpenLinksCard.jsx';
 import { canOpenLinks } from './settings/openLinks.js';
 import { useChat, ask, getState } from './store.js';
@@ -41,6 +42,7 @@ const PAGES = [
     ['accounts', 'Accounts', Users, ['Accounts', 'Sign out', 'Log out', 'Switch accounts', 'Other accounts', 'Signed in', 'Sign out of everything']],
     ['Account', 'Nookara account', CircleUser, ['Log out', 'Sign out', 'Account management', 'Email', 'Password', 'Security', 'Signing key', 'Message signing', 'Signed messages', 'Sign messages as you', 'Ed25519']],
     ['profile', 'My profile', UserRound, ['Edit profile', 'Profile customization', 'Username', 'Change username', 'Avatar', 'Profile picture', 'Banner', 'Accent colour', 'Accent color', 'About me', 'Bio', 'Website', 'Country', 'Local time', 'Time zone', 'Profile visibility', 'Friends only', 'Badges']],
+    ['fields', 'Profile fields', SquareUser, ['Custom fields', 'Custom profile fields', 'Profile fields', 'Add field', 'Custom client', 'Extra info']],
     ['expressions', 'Personal Expressions', SmilePlus, ['Emojis', 'Personal emoji', 'Personal emojis', 'My emojis', 'Custom emoji', 'Add emoji', 'Stickers', 'Personal sticker', 'Personal stickers', 'My stickers', 'Add sticker', 'Save sticker', 'Lock my emojis and stickers', 'Clone lock']],
   ]],
   ['Homeservers', [
@@ -111,7 +113,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
   // signed out of Nookara (web Ember): only the pages that don't need an account
   const [design, setDesignState] = useState(() => effectiveDesign());
   useEffect(() => subscribeDesign(() => setDesignState(effectiveDesign())), []);
-  const groups = useMemo(() => PAGES.map(([g, items]) => [g, items.filter(it => (it[4] !== 'desktop' || desktop) && (it[4] !== 'modern' || design === 'rounded') && (it[4] !== 'home' || home) && (it[4] !== 'hs' || anyHome) && (signedIn || ['Account', 'About', 'theme', 'text', 'voice', 'accounts', 'homeaccount', 'homeservers', 'e2ee'].includes(it[0]) || (it[0] === 'profile' && serverAccount) || (it[0] === 'Advanced' && canOpenLinks())))
+  const groups = useMemo(() => PAGES.map(([g, items]) => [g, items.filter(it => (it[4] !== 'desktop' || desktop) && (it[4] !== 'modern' || design === 'rounded') && (it[4] !== 'home' || home) && (it[4] !== 'hs' || anyHome) && (signedIn || ['Account', 'About', 'theme', 'text', 'voice', 'accounts', 'homeaccount', 'homeservers', 'e2ee'].includes(it[0]) || (it[0] === 'profile' && serverAccount) || (it[0] === 'fields' && home) || (it[0] === 'Advanced' && canOpenLinks())))
     .map(it => (it[4] === 'desktop' && mac ? [it[0], desktopAppTitle(true), it[2], MAC_APP_WORDS, it[4]] : it))]).filter(([, items]) => items.length), [desktop, signedIn, mac, design, serverAccount, home, anyHome]);
   const shown = useMemo(() => groups.map(([g, items]) => [g, items.filter(([, label, , words]) => matches(q, label, ...words))]).filter(([, items]) => items.length), [groups, q]);
   const help = useMemo(() => HELP.filter(([label, , , words]) => matches(q, label, ...words)), [q]);
@@ -234,6 +236,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
           </header>
           <div className="bf-sd-content" ref={content} key={page}>
             {page === 'profile' ? <ProfileEditor target={target} onDirty={(on, nudge) => { dirty.current = { on, nudge }; }} />
+              : page === 'fields' ? <ProfileFieldsPage />
               : page === 'homeaccount' ? <HomeAccountPage />
               : page === 'homeservers' ? <HomeserversPage start={startPage === 'homeservers' ? hs : null} onDirty={(on, nudge) => { dirty.current = { on, nudge }; }} />
               : page === 'accounts' ? <AccountsPage onHomeservers={anyHome ? () => go('homeservers') : undefined} />

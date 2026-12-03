@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Lock, KeyRound, ShieldCheck, Smartphone, AppWindow, Trash2, Copy, Check, AlertTriangle } from 'lucide-react';
 import { Dialog } from './Dialogs.jsx';
 import { toast, errorText, ask, useChat, openE2eeGate, closeE2eeGate, patchState, skipE2ee } from './store.js';
+// (Chat unencrypted is offered in the DM itself, E2eeLockedPanel: there it is known whether the DM's homeserver takes it)
 import * as S from './e2ee/session.js';
 import './E2ee.css';
 
@@ -81,12 +82,12 @@ function Setup({ replace, onDone, onCancel }) {
     <>
       {replace
         ? <p className="e2-warn"><AlertTriangle size={15} /> New keys can't open your old encrypted messages. They stay locked for good, and the people you talk to will see that your key changed.</p>
-        : <p>Your DMs are now end-to-end encrypted: only you and the people you're talking to can read them, not even {S.secretHome().nookara ? 'Nookara' : S.secretHome().name}. Choose how you'll unlock them on a new device.</p>}
+        : <p>With end-to-end encryption, only you and the people you're talking to can read your DMs, not even {S.secretHome().nookara ? 'Nookara' : S.secretHome().name}. Choose how you'll unlock them on a new device.</p>}
       <PasscodeFields {...{ a, setA, b, setB }} />
       {err && <p className="e2-err">{err}</p>}
       <div className="vc-dialog-btns">
         {onCancel && <button type="button" className="btn btn-surface" onClick={onCancel}>Later</button>}
-        {onCancel && !replace && S.secretHome().nookara && <button type="button" className="btn btn-surface" data-tip="DMs go unencrypted. You can set this up any time in Settings." onClick={() => skipE2ee()}>Chat unencrypted</button>}
+
         <span className="grow" />
         <button type="button" className="btn btn-primary" disabled={!ok || busy} onClick={go}>{busy ? 'Setting up...' : 'Continue'}</button>
       </div>
@@ -182,7 +183,7 @@ function NewPasscode({ onDone, intro }) {
   );
 }
 
-// the popup: setting up, or unlocking. Opened by openE2eeGate(), or by itself once per visit (store.js)
+// the popup: setting up, or unlocking. Only ever opened by a click (openE2eeGate)
 export function E2eeGate() {
   const open = useChat(s => s.e2eeGate);
   const status = useChat(s => s.e2eeStatus);
@@ -190,7 +191,7 @@ export function E2eeGate() {
   // new keys were just made: their recovery code stays on screen until Done, whatever else happens meanwhile
   if (recovery) return <Dialog title="Your recovery code" onClose={() => {}}><RecoveryCode code={recovery} onDone={() => { patchState({ e2eeRecovery: null }); closeE2eeGate(); }} /></Dialog>;
   if (!open) return null;
-  if (status === 'loading') return open === 'auto' ? null : <KeysLoading />; // (asked for by a click: say so while the key home answers)
+  if (status === 'loading') return <KeysLoading />; // (say so while the key home answers)
   return <GateDialog first={status === 'none'} />;
 }
 // Unlock was clicked before this device heard from the key home (Nookara's /im/keys, or the homeserver's /social/e2ee): ask it
@@ -222,9 +223,35 @@ function GateDialog({ first }) {
   );
 }
 
-// in place of a conversation until this device can read it
+// the passphrase, right in the DM. Everything else (recovery code, linking, starting again) is in the popup
+function QuickUnlock() {
+  const [v, setV] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const p = S.passcodeInfo();
+  const what = p?.type === 'pin' ? 'PIN' : S.secretHome().nookara ? 'password' : 'passphrase';
+  const submit = async e => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try { await S.unlockPasscode(v); } // (this panel goes away: the DM is open)
+    catch (x) {
+      const left = S.passcodeInfo()?.tries_left;
+      setErr(x.message === 'wrong_passcode' && left != null ? `That is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : say(x));
+      setBusy(false); setV('');
+    }
+  };
+  return (
+    <form className="e2-quick" onSubmit={submit}>
+      <input className="form-input" type="password" inputMode={p?.type === 'pin' ? 'numeric' : undefined} autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={`DM ${what}`} aria-label={`DM ${what}`} />
+      <button type="submit" className="btn btn-primary" disabled={!v || busy}>{busy ? 'Unlocking...' : 'Unlock'}</button>
+      {err && <p className="e2-err">{err}</p>}
+    </form>
+  );
+}
+// in a DM, where the composer would be, until this device is unlocked or I choose to chat unencrypted
 export function E2eeLockedPanel({ canSkip = false }) {
   const status = useChat(s => s.e2eeStatus);
+  const quick = status === 'locked' && !S.passcodeInfo()?.locked;
   // unlocked on this device before: the keys are still being read, not missing
   if (status === 'loading' && S.unlockedBefore()) return (
     <div className="e2-panel e2-decrypting" role="status">
@@ -236,12 +263,14 @@ export function E2eeLockedPanel({ canSkip = false }) {
     <div className="e2-panel">
       <Lock size={22} />
       <div>
-        <b>{status === 'none' ? 'Set up encrypted DMs to reply' : 'Unlock your DMs on this device'}</b>
-        <p>{status === 'none' ? `${S.secretHome().nookara ? "Messages to you aren't encrypted until you do" : "Nobody can message you until you do"}. Once you've set up, only you and the people you talk to can read your DMs, not even ${S.secretHome().nookara ? 'Nookara' : 'your homeserver'}.` : `Your messages are encrypted. This device needs your ${S.secretHome().nookara ? 'PIN, password' : 'passphrase'} or recovery code, or a link from another device.`}</p>
+        <b>{status === 'none' ? (canSkip ? 'Encrypt your DMs?' : 'Set up encrypted DMs to reply') : 'Unlock your DMs on this device'}</b>
+        <p>{status === 'none' ? `${S.secretHome().nookara || canSkip ? "Messages to you aren't encrypted until you do" : "Nobody can message you until you do"}. Once you've set up, only you and the people you talk to can read your DMs, not even ${S.secretHome().nookara ? 'Nookara' : 'your homeserver'}.` : `Your messages are encrypted. This device needs your ${S.secretHome().nookara ? 'PIN, password' : 'passphrase'} or recovery code, or a link from another device.`}</p>
+        {canSkip && <p>{status === 'none' ? `Or chat unencrypted: ${S.secretHome().nookara ? 'Nookara' : 'the homeserver'} can read what you send. You can set this up later.` : `Or chat unencrypted: ${S.secretHome().nookara ? 'Nookara' : 'the homeserver'} can read what you send, and encrypted messages stay locked here until you unlock.`}</p>}
+        {quick && <QuickUnlock />}
       </div>
       <div className="e2-panel-btns">
-        {canSkip && status === 'none' && <button type="button" className="btn btn-surface" onClick={() => skipE2ee()}>Chat unencrypted</button>}
-        <button type="button" className="btn btn-primary" onClick={() => openE2eeGate()}>{status === 'none' ? 'Set up' : 'Unlock'}</button>
+        {canSkip && status !== 'loading' && <button type="button" className="btn btn-surface" onClick={() => skipE2ee()}>Chat unencrypted</button>}
+        <button type="button" className={`btn ${quick ? 'btn-surface' : 'btn-primary'}`} onClick={() => openE2eeGate()}>{status === 'none' ? 'Set up' : quick ? 'Other ways to unlock' : 'Unlock'}</button>
       </div>
     </div>
   );

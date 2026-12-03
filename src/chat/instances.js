@@ -8,7 +8,7 @@ import { apiFetch, getToken } from '../api.js';
 import { K, acctKey, registry, hooks, normOrigin, instOf, loadSessions, loadSessionTags, tokenTag, saveSession, fromInstance, parseK } from './ids.js';
 import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
-import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, catchUp, resumeInstanceView, backoff, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
+import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
 import { isV2, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
 import { locate, currentOrigin, onSignedOut } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
@@ -406,6 +406,12 @@ export function instanceWoke(origin) {
   patchState(s => ({ servers: s.servers.map(x => (x.inst === c.origin ? { ...x, unread: true } : x)) }));
   c.sleepSig = null; // (a look, if one happens, keeps it awake)
 }
+// Nookara passed on that I read something there on another device: if it shows as unread here, look again
+export function instanceRead(origin) {
+  const c = connections.get(normOrigin(origin));
+  if (!c || c.sleep !== 'idle' || !getState().servers.some(x => x.inst === c.origin && (x.unread || x.mentions))) return;
+  clearTimeout(c.peekT); c.peekT = setTimeout(() => { c.peekT = null; peek(c); }, Math.random() * 2000);
+}
 function peek(c) {
   if (connections.get(c.origin) !== c || c.sleep !== 'idle' || held) return;
   c.sleep = null; c.peeking = true;
@@ -554,7 +560,8 @@ export async function loadInstanceData(origin) {
   try {
     const [srv, notify] = await Promise.all([apiFetch('/chat/servers', { inst: origin }), apiFetch('/chat/notify', { inst: origin }).catch(() => null)]);
     c.loaded = true; mirror();
-    patchState(s => ({ servers: [...s.servers.filter(x => x.inst !== origin), ...srv.servers], notify: { ...s.notify, ...(notify?.notify || {}) } }));
+    // (these counts are the newest: what was counted live here before goes, also what I read on another device meanwhile)
+    patchState(s => ({ servers: [...s.servers.filter(x => x.inst !== origin), ...srv.servers], notify: { ...s.notify, ...(notify?.notify || {}) }, ...dropLive(s, new Set(srv.servers.map(x => x.sid).filter(sid => !s.detail[sid] || s.detail[sid].cached))) }));
     loadEmojis();
     for (const [key] of Object.entries(getState().detail)) if (parseK(key).inst === origin && !srv.servers.some(x => x.sid === key)) { forgetServerCache(key); patchState(s => { const detail = { ...s.detail }; delete detail[key]; return { detail }; }); }
     if (srv.servers.length && c.pending) { c.pending = false; mirror(); }

@@ -100,13 +100,14 @@ export function AppDownloadTip({ onOpen }) {
     const place = () => { const r = button()?.getBoundingClientRect(); setBox(r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null); };
     button()?.scrollIntoView({ block: 'nearest' });
     place();
+    addEventListener('animationend', place); // (the rail may still be sliding in)
     const rail = button()?.closest('.vc-rail');
     const pressed = button()?.closest('button'); // pressing the button itself counts as having seen the tip
     const done = () => { markTipSeen(); setShow(false); };
     addEventListener('resize', place);
     rail?.addEventListener('scroll', place);
     pressed?.addEventListener('click', done);
-    return () => { removeEventListener('resize', place); rail?.removeEventListener('scroll', place); pressed?.removeEventListener('click', done); };
+    return () => { removeEventListener('animationend', place); removeEventListener('resize', place); rail?.removeEventListener('scroll', place); pressed?.removeEventListener('click', done); };
   }, [show]);
   if (!show || !box) return null;
   const end = open => { markTipSeen(); setShow(false); if (open) onOpen(); };

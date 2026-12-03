@@ -64,7 +64,7 @@ function GifIcon() {
   );
 }
 import { packActive } from './messageSounds.js';
-import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, dmHostOfDm } from './store.js';
+import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, plainChoiceOk, dmHostOfDm } from './store.js';
 import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
@@ -918,11 +918,11 @@ export function Composer(props) {
   const { view } = props;
   const dm = view.kind === 'dm' && view.username !== 'System';
   const bot = useBotPeer(dm ? view.username : null); // (a bot DM is never encrypted: no unlock needed)
-  // a Nookara DM with encryption skipped (no keys at all): it goes unencrypted, like to someone who hasn't set up
-  // ... or a homeserver DM on a homeserver that lets unencrypted messages in
-  const hsPlain = useChat(s => !!view.dm && plainDmsOk(dmHostOfDm(s.social.dms.find(x => x.id === view.dm))));
-  const plain = status === 'none' && skipped && ((dm && !view.dm) || hsPlain);
-  if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={(dm && !view.dm) || hsPlain} />; // (view.dm: a homeserver DM, sealed like Nookara's)
+  // chose to chat unencrypted (never set up, or this device isn't unlocked): a Nookara DM, or a homeserver DM on a homeserver that takes it
+  const hsPlain = useChat(s => { const host = view.dm ? dmHostOfDm(s.social.dms.find(x => x.id === view.dm)) : null; return !!host && (status === 'locked' ? plainChoiceOk(host) : plainDmsOk(host)); });
+  const canSkip = (dm && !view.dm) || hsPlain;
+  const plain = (status === 'none' || status === 'locked') && skipped && canSkip;
+  if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={canSkip} />; // (view.dm: a homeserver DM, sealed like Nookara's)
   return <><E2eeComposerNotes view={view} /><ComposerBox {...props} /></>;
 }
 // a sticker in a message (an Ember server's, or a personal one = a message that is just its link): bigger than an emoji,

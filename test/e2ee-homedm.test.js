@@ -167,6 +167,23 @@ test('the outbox holds a message while someone has no keys, survives a reload, a
   assert.equal(posted.length, 1);
 });
 
+test('without keys on this device a message goes unencrypted only when I chose that and the homeserver allows it', async () => {
+  const sent = [], gone = [];
+  const deps = (allowed, chose) => ({
+    dmOf: () => GROUP,
+    bundlesFor: async () => { throw new Error('e2ee_locked'); }, // (what session.js does without keys)
+    plainOk: () => allowed, noKeysOfMine: () => chose,
+    postPlain: async (dm, item) => { sent.push(item.wire); }, release: async n => { gone.push(n); },
+    seal: async () => { throw new Error('not reached'); }, post: async () => { throw new Error('not reached'); }, hold: async () => { throw new Error('not reached'); },
+  });
+  const item = { nonce: 'p1', dm: GROUP.id, me: 'v:5@nookara.cc', wire: 'plain' };
+  await assert.rejects(HD.sendOrHold(item, deps(true, false)), /e2ee_locked/);
+  await assert.rejects(HD.sendOrHold(item, deps(false, true)), /e2ee_locked/);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(await HD.sendOrHold(item, deps(true, true)), { sent: true, plain: true });
+  assert.deepEqual([sent, gone], [['plain'], ['p1']]);
+});
+
 test('a report goes to whoever manages the sender, with that one message and its key', async () => {
   const me = { id: 'l:7@a.example' };
   assert.deepEqual(R.reportRoute('v:5@nookara.cc', me), { to: 'nookara', domain: 'nookara.cc', own: false });

@@ -1,7 +1,7 @@
 // Encrypted DMs where they meet the message list and the composer. Separate from Messages.jsx so E2ee.jsx's dialogs stay out of its imports.
 import { useEffect, useRef, useState } from 'react';
 import { Lock, LockOpen, AlertTriangle, Clock, File as FileIcon, Download, Link2, Film, Music, Image as ImageIcon, Play, RefreshCw } from 'lucide-react';
-import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm, skipE2ee, plainDmsOk, dmHostOfDm } from './store.js';
+import { useChat, openE2eeGate, dismissKeyChange, dropFailed, useBotPeer, waitingNames, rewrapDm, skipE2ee, plainDmsOk, dmHostOfDm, isMineMsg } from './store.js';
 import { nameList, memberName } from './e2ee/homedm.js';
 import { LinkEmbeds } from './LinkEmbeds.jsx';
 import { E2eeLockedPanel } from './E2ee.jsx';
@@ -113,25 +113,35 @@ function useUnset(view, bot) {
   return unset;
 }
 
+// do my own messages go unencrypted from this device? (never set up, or not unlocked and I chose to chat unencrypted)
+const useMyPlain = () => useChat(s => s.e2eeStatus === 'none' || (s.e2eeStatus === 'locked' && s.e2eeSkipped));
+// the newest message of someone else here came unencrypted although they have keys: they chose to
+const useTheirPlain = key => useChat(s => { const m = s.msgs[key]?.list.findLast?.(x => !x.system && !x.ephemeral && !x.pending && !isMineMsg(x)); return !!m && !m.sealed && !m.enc && (m.imId == null || m.notEncrypted); });
+const backToLock = () => { skipE2ee(false); openE2eeGate(); };
+function OpenLockBtn({ text }) {
+  return <button type="button" className="e2-head-lock off" onClick={backToLock} aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></button>;
+}
+const OpenLock = ({ text }) => <span className="e2-head-lock off" tabIndex={0} role="img" aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></span>;
+
 // the lock beside the name at the top of a DM / group: hover says how private it is, click (an encrypted DM) compares keys.
 // Not encrypted (they haven't set up, a bot, or a group chat): a yellow open lock.
 export function E2eeHeadLock({ view }) {
   const bot = useBotPeer(view.kind === 'dm' ? view.username : null);
   const unset = useUnset(view, bot);
   const mine = useChat(s => s.e2eeStatus);
+  const myPlain = useMyPlain();
+  const theirPlain = useTheirPlain(`d:${String(view.username || '').toLowerCase()}`);
   if (view.kind !== 'dm' && view.kind !== 'group') return null;
   if (view.kind === 'dm' && view.username === 'System') return null;
-  // I haven't set up (skipped it): the open lock is the one way back to setting up, nothing else reminds me
-  if (view.kind === 'dm' && !bot && mine === 'none') {
-    const text = 'You chose to chat without encryption, so Nookara can read your DMs. Click to set up encrypted DMs.';
-    return <button type="button" className="e2-head-lock off" onClick={() => { skipE2ee(false); openE2eeGate(); }} aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></button>;
-  }
+  // I skipped setting up or unlocking: the open lock is the one way back to it, nothing else reminds me
+  if (view.kind === 'dm' && !bot && myPlain) return <OpenLockBtn text={`What you send here isn't encrypted, so Nookara can read it. Click to ${mine === 'none' ? 'set up encrypted DMs' : 'unlock your DMs'}.`} />;
   if (view.kind === 'group' || unset || bot) {
     const text = view.kind === 'group' ? 'Nookara can read group chats.'
       : bot ? `@${view.username} is a bot. Bots can't use end-to-end encryption, so this chat isn't encrypted: the bot's program, and Nookara, can read it.`
-      : `@${view.username} hasn't set up encrypted DMs yet. They can read this, and have to set up to reply.`;
-    return <span className="e2-head-lock off" tabIndex={0} role="img" aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></span>;
+      : `@${view.username} hasn't set up encrypted DMs, so Nookara can read this chat.`;
+    return <OpenLock text={text} />;
   }
+  if (theirPlain && mine === 'ready') return <OpenLock text={`@${view.username} chose to chat without encryption, so Nookara can read what they send. What you send is still encrypted.`} />;
   return (
     <button type="button" className="e2-head-lock" onClick={() => openSafety(view.username)} aria-label="End-to-end encrypted. Compare keys"
       data-tip="Only you two can read this. Click to compare keys." data-tip-title="End-to-end encrypted" data-tip-kind="ok" data-tip-side="bottom"><Lock size={16} /></button>
@@ -143,6 +153,8 @@ export function SdmHeadLock({ dm }) {
   const one = !dm.group && dm.others?.length === 1 ? dm.others[0] : null;
   const mine = useChat(s => s.e2eeStatus);
   const plainHere = useChat(() => plainDmsOk(dmHostOfDm(dm)));
+  const myPlain = useMyPlain();
+  const theirPlain = useTheirPlain(useChat(s => (s.view.dm === dm.id ? `c:${s.view.cid}` : '')));
   const [missing, setMissing] = useState([]);
   useEffect(() => {
     let live = true;
@@ -150,14 +162,12 @@ export function SdmHeadLock({ dm }) {
     return () => { live = false; };
   }, [dm.id, plainHere, mine]); // eslint-disable-line react-hooks/exhaustive-deps
   // unencrypted here (its homeserver lets that in): I skipped setting up (the lock is the way back to it), or someone hasn't
-  if (plainHere && mine === 'none') {
-    const text = "You chose to chat without encryption, so this conversation's homeserver can read it. Click to set up encrypted DMs.";
-    return <button type="button" className="e2-head-lock off" onClick={() => { skipE2ee(false); openE2eeGate(); }} aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></button>;
-  }
+  if (plainHere && myPlain) return <OpenLockBtn text={`What you send here isn't encrypted, so this conversation's homeserver can read it. Click to ${mine === 'none' ? 'set up encrypted DMs' : 'unlock your DMs'}.`} />;
   if (plainHere && missing.length) {
     const text = `${nameList(missing.map(id => memberName(dm, id))) || 'Someone here'} hasn't set up encrypted DMs, so messages here aren't encrypted and its homeserver can read them.`;
-    return <span className="e2-head-lock off" tabIndex={0} role="img" aria-label={`Not end-to-end encrypted. ${text}`} data-tip={text} data-tip-title="Not end-to-end encrypted" data-tip-kind="warn" data-tip-side="bottom"><LockOpen size={16} /></span>;
+    return <OpenLock text={text} />;
   }
+  if (theirPlain && mine === 'ready') return <OpenLock text="Someone here chose to chat without encryption, so the homeserver can read what they send. What you send is still encrypted." />;
   const tip = dm.group ? 'Only the people in this group can read it, not the homeservers it passes through.' : 'Only you two can read this, not the homeservers it passes through.';
   if (!one) return <span className="e2-head-lock" tabIndex={0} role="img" aria-label={`End-to-end encrypted. ${tip}`} data-tip={tip} data-tip-title="End-to-end encrypted" data-tip-kind="ok" data-tip-side="bottom"><Lock size={16} /></span>;
   return (

@@ -51,4 +51,7 @@ button.e2-head-lock:hover, button.e2-head-lock:focus-visible { color: var(--text
 .e2-ring { display: inline-block; width: 20px; height: 20px; flex: none; border-width: 2.5px; vertical-align: -5px; }
 .e2-ring.sm { width: 11px; height: 11px; border-width: 2px; vertical-align: -1px; }
 html.vc-light .e2-ring { border-color: rgba(0, 0, 0, .14); border-top-color: var(--accent); }
+.e2-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.e2-quick input { flex: 1 1 180px; max-width: 320px; min-width: 0; }
+.e2-quick .e2-err { flex-basis: 100%; margin: 0; opacity: 1; }
 .e2-panel-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }

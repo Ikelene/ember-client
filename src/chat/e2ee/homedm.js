@@ -137,9 +137,12 @@ export function parseOg(html, url) {
 export async function sendOrHold(item, deps, { fresh = false } = {}) {
   const dm = deps.dmOf(item.dm);
   if (!dm) throw new Error('dm_not_found');
-  const { bundles, missing } = await deps.bundlesFor(dm, { fresh });
   // someone has no keys (me too, if I skipped setting up): unencrypted, where the DM's homeserver lets it in; held otherwise
   const plain = async () => { await deps.postPlain(dm, item); await deps.release(item.nonce); return { sent: true, plain: true }; };
+  let got;
+  try { got = await deps.bundlesFor(dm, { fresh }); }
+  catch (e) { if (e.message === 'e2ee_locked' && deps.plainOk?.(dm) && deps.noKeysOfMine?.()) return plain(); throw e; } // (it throws at once without keys of my own)
+  const { bundles, missing } = got;
   if (missing.length) { if (deps.plainOk?.(dm)) return plain(); await deps.hold({ ...item, missing }); return { held: true, missing }; }
   let enc;
   try { enc = await deps.seal({ dm, bundles, text: item.wire, quote: item.quote || null, preview: item.preview || null }); }

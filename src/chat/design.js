@@ -1,6 +1,6 @@
 // The look of Ember: Modern (stored 'rounded', the default) or Classic (stored 'square', the original sharp one). A per-device
 // choice kept in localStorage ('bf_design'); the class on <html> is what the Modern CSS hangs off. index.html sets it before the
-// first paint, and moves anyone still on Classic to Modern once (bf_modern_default: 'notice' until ModernNotice is answered).
+// first paint, and moves anyone still on Classic to Modern once (bf_modern_default: set when that was done).
 import { applyLook } from './look.js';
 const KEY = 'bf_design';
 const subs = new Set();
