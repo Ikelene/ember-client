@@ -144,7 +144,12 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
   const [revealed, setRevealed] = useState(() => new Set());
   // temporary-storage pictures that didn't load: checked, and shown as expired when they are
   const [deadPics, setDeadPics] = useState(() => new Set());
-  const picFailed = a => { if (TEMP_LINK.test(a.url)) tempFileInfo(a.url).then(v => { if (v === 'gone') setDeadPics(x => new Set(x).add(a.url)); }); };
+  // a picture link in the text has replaced its link, so one that doesn't load (Discord's stop working, say) shows as the link again
+  const picFailed = a => {
+    const dead = () => setDeadPics(x => new Set(x).add(a.url));
+    if (TEMP_LINK.test(a.url)) tempFileInfo(a.url).then(v => { if (v === 'gone') dead(); });
+    else if (extra.includes(a.url)) dead();
+  };
   const hidden = a => isSpoiler(a) && !revealed.has(a.url);
   const reveal = a => setRevealed(x => new Set(x).add(a.url));
   // picture links in the text count too (a Klipy link = a GIF; a DM's catbox link carries its name, so its spoiler mark too)
@@ -175,7 +180,7 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
       {gone.map(a => <div key={a.url} className="vc-filecard vc-att-expired"><FileIcon size={18} /><span><b>{a.name || 'File'}</b><small>This file expired and was deleted.</small></span></div>)}
       {pics.length > 0 && (
         <div className={`vc-atts n${Math.min(pics.length, 4)}`}>
-          {pics.map((a, i) => (KLIPY_PAGE.test(a.url) ? <KlipyPageGif key={a.url} url={a.url} /> : deadPics.has(a.url) ? <ExpiredFile key={a.url} name={a.name || nameInLink(a.url)} /> :
+          {pics.map((a, i) => (KLIPY_PAGE.test(a.url) ? <KlipyPageGif key={a.url} url={a.url} /> : deadPics.has(a.url) ? (TEMP_LINK.test(a.url) ? <ExpiredFile key={a.url} name={a.name || nameInLink(a.url)} /> : <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="vc-file">{a.url}</a>) :
             <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" data-media-url={a.url} data-media-name={shownName(a.name)} className={`vc-att${a.type === 'gif' ? ' gif' : ''}${hidden(a) ? ' spoiler' : ''}`}
               onClick={e => { if (hidden(a)) { e.preventDefault(); reveal(a); return; } if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; if (e.target.closest('.vc-star')) return; e.preventDefault(); viewMedia({ items: pics.filter(p => !hidden(p) || p === a), index: pics.filter(p => !hidden(p) || p === a).indexOf(a), author: m?.author, at: m?.created_at }); }}>
               {a.local && up != null ? (
