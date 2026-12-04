@@ -4,6 +4,7 @@ import { timedOutIn, getState, toast, untilText, errorText } from './store.js';
 import { instOf } from './ids.js';
 import { serverOfInst } from './addresses.js';
 import { apiFetch } from '../api.js';
+import { isOc } from './instances.js';
 import { recordReaction } from './reactionUsage.js';
 import { NOOKARA_INST } from '../compat.js';
 import { nameOfChar } from './emojiNames.js';
@@ -23,7 +24,8 @@ export function accountOf(inst) {
 export function customInfo(emoji, sid, groups = getState().emojis) {
   const eid = customId(emoji);
   if (!eid) return null;
-  return (groups || []).filter(s => !sid || s.sid === sid).flatMap(s => s.emojis).find(e => e.eid === eid);
+  const any = !sid || isOc(sid); // (originChats servers take every server's emojis as reactions, and my own)
+  return (groups || []).filter(s => any || s.sid === sid).flatMap(s => s.emojis).find(e => e.eid === eid) || (any ? getState().personalEmojis?.list?.find(e => e.eid === eid) : undefined);
 }
 
 const ERR = { too_many_reactions: 'That message has as many different reactions as it can (20).', unknown_emoji: "That emoji can't be used as a reaction." };

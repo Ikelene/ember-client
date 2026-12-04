@@ -2,9 +2,11 @@
 import { apiFetch, getToken } from '../../api.js';
 import { EMBER_API } from '../../compat.js';
 import { acctKey, normOrigin } from '../ids.js';
-import { addEmojiUrls, isMobileDevice } from '../store.js';
+import { addEmojiUrls, getState, isMobileDevice } from '../store.js';
+import { connections } from '../instances.js';
 import { OcClient, readHandshake } from './client.js';
 import { infoFrom } from './map.js';
+import { linkOf } from './emojiLinks.js';
 
 export { FRESH, REFUSED } from './client.js';
 
@@ -38,8 +40,13 @@ const validator = async k => {
   const d = await apiFetch(`${EMBER_API}/originchats/validator`, { method: 'POST', body: JSON.stringify({ key: k }) });
   return d.validator;
 };
+// which homeservers answer /emojis/<id> (an older one would leave a broken picture there, so it stays :name:)
+const answers = host => [...connections.values()].some(c => c.info?.features?.emoji_links === true && new URL(c.origin).host === host);
+const emojiUrl = eid => getState().emojiUrls[eid];
+const emojiNamed = eid => { const s = getState(); return [...(s.personalEmojis?.list || []), ...(s.emojis || []).flatMap(x => x.emojis || [])].find(e => e.eid === eid)?.name; };
+const emojiLink = (eid, name) => linkOf(eid, emojiNamed(eid) || name, emojiUrl(eid), answers);
 export const makeOc = (origin, onSession) => new OcClient(origin, {
-  WebSocket: globalThis.WebSocket, validator, onSession, onEmojis: addEmojiUrls, device: isMobileDevice() ? 'mobile' : 'computer', via: 'ember',
+  WebSocket: globalThis.WebSocket, validator, onSession, onEmojis: addEmojiUrls, emojiUrl, emojiLink, device: isMobileDevice() ? 'mobile' : 'computer', via: 'ember',
   load: name => read(origin)[name] ?? null,
   save: (name, value) => { const all = read(origin); if (value == null) delete all[name]; else all[name] = value; try { localStorage.setItem(key(origin), JSON.stringify(all)); } catch { /* full */ } },
 });

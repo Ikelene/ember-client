@@ -112,3 +112,39 @@ test('something that is not originChats is not taken for it', async () => {
   class WS { constructor() { queueMicrotask(() => this.onmessage?.({ data: '{"type":"hello"}' })); } close() {} }
   await assert.rejects(readHandshake(ORIGIN, WS), /not_an_instance/);
 });
+
+test("Ember's emojis are written with the homeserver that has them, and come back as the same emoji", async () => {
+  const { linkOf, emberEmoji } = await import('../src/chat/oc/emojiLinks.js');
+  const E = 'e0123456789', yes = () => true, no = () => false;
+  assert.deepEqual(linkOf(E, 'blob_cat', `https://nookara.cc/uploads/emojis/${E}.png`, no), { host: 'nookara.cc', id: `blob_cat-${E}` });
+  assert.deepEqual(linkOf(E, 'x', `https://cdn.nookara.cc/uploads/emojis/${E}.gif`, no), { host: 'nookara.cc', id: `x-${E}` });
+  assert.deepEqual(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, yes), { host: 'chat.example.org', id: `x-${E}` });
+  assert.equal(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, no), null); // (that server is too old to answer)
+  assert.deepEqual(linkOf('eaaaaaaaaaa', 'x', 'https://other.example.com/emojis/12', no), { host: 'other.example.com', id: '12' });
+  assert.equal(linkOf(E, 'x', undefined, yes), null);
+  const urls = { [E]: `https://nookara.cc/uploads/emojis/${E}.png` }, urlOf = x => urls[x];
+  assert.deepEqual(emberEmoji('nookara.cc', `blob-${E}`, urlOf), { name: 'blob', eid: E });
+  assert.deepEqual(emberEmoji('evil.example', `blob-${E}`, urlOf), { name: 'blob', eid: null }); // (not that emoji: another host says it)
+  assert.equal(emberEmoji('nookara.cc', '12', urlOf), null);
+
+  const r = rig(); r.go(); await r.c.whenReady();
+  r.c.env.emojiUrl = urlOf; r.c.env.emojiLink = (eid, name) => linkOf(eid, name, urlOf(eid), no);
+  assert.equal(r.c.out(`hi <:blob:${E}> <:gone:e9999999999>`), `hi <emoji:nookara.cc/blob-${E}> :gone:`);
+  const { servers: [s] } = await (await r.c.request('/chat/servers')).json(), d = await (await r.c.request(`/chat/servers/${s.sid}`)).json();
+  const m = r.c.message({ id: 'u-e', author_id: MIST.id, user: 'mist', content: `<emoji:nookara.cc/blob-${E}> <emoji:evil.example/cat-${E}>`, timestamp: 1796400001, reactions: { [`<emoji:nookara.cc/blob-${E}>`]: ['mist'] } }, d.channels[0].cid);
+  assert.match(m.body, new RegExp(`^<:blob:${E}> <:cat:e(?!0123456789)[0-9a-f]{10}>$`));
+  assert.equal(m.reactions[0].emoji, `<:blob:${E}>`);
+});
+
+test('a GIF from the picker goes out as a picture, not as a file', async () => {
+  const { attachmentOut } = await import('../src/chat/oc/map.js');
+  const name = "Ahoklollmao: Man Explains 'Of C.";
+  assert.equal(attachmentOut({ type: 'gif', name, url: 'https://static.klipy.com/a/b.gif' }, 'x').mime_type, 'image/gif');
+  assert.equal(attachmentOut({ type: 'gif', name, url: 'https://static.klipy.com/a/b.webp?x=1' }, 'x').mime_type, 'image/webp');
+  assert.equal(attachmentOut({ type: 'gif', name, url: 'https://static.klipy.com/a/b' }, 'x').mime_type, 'image/gif');
+  assert.equal(attachmentOut({ type: 'file', name: 'a.blend', url: 'https://x/a.blend' }, 'x').mime_type, 'application/octet-stream');
+  // (the ones Ember already sent as files show as pictures here too)
+  const { attachmentIn } = await import('../src/chat/oc/map.js');
+  assert.equal(attachmentIn({ filename: name, mime_type: 'application/octet-stream', url: 'https://static.klipy.com/a/b.gif' }).type, 'image');
+  assert.equal(attachmentIn({ filename: 'a.blend', mime_type: 'application/octet-stream', url: 'https://x/a.blend' }).type, 'file');
+});

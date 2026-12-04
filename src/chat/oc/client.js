@@ -7,6 +7,7 @@ import {
   NOOKARA_HOST, BASE_PERMS, MessageIds, allows, attachmentIn, attachmentOut, authCode, bitNames, channelBits, cidOf, eidOf, embedIn, infoFrom, keyIsFor, layout, overwriteFor,
   personOf, reactionIn, rolesFrom, sidOf, splitHost, textIn, textOut,
 } from './map.js';
+import { emberEmoji } from './emojiLinks.js';
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
@@ -167,13 +168,19 @@ export class OcClient {
   #sticker(host, id) { return `${this.#web(host)}/stickers/${encodeURIComponent(id)}`; }
   #stickerId(host, id) { return `t${eidOf(host, `sticker:${id}`).slice(1)}`; }
   #emoji(host, id, name, animated) {
-    const eid = eidOf(host, id), old = this.emojiRefs.get(eid);
+    // (one of Ember's own, from one of our homeservers: its name is in the id, and if I have it too it's the same emoji)
+    const ours = host === this.host ? null : emberEmoji(host, id, x => this.env.emojiUrl?.(x));
+    const eid = ours?.eid || eidOf(host, id), old = this.emojiRefs.get(eid);
     if (old && !name) return old;
+    if (ours) name ||= ours.name;
+    if (ours?.eid) { const e = { eid, name: cleanName(name), url: this.env.emojiUrl(eid), animated: false, host, id }; this.emojiRefs.set(eid, e); return e; }
     const e = { eid, name: cleanName(name), url: `${this.#web(host)}/emojis/${encodeURIComponent(id)}`, animated: !!animated, host, id };
     this.emojiRefs.set(eid, e);
     if (host !== this.host) this.env.onEmojis?.({ [eid]: e.url }); // (one from another server: no list here has it)
     return e;
   }
+  // a custom emoji from Ember's picker -> { host, id }: this server's own, one seen in a message, or one of my other servers' (emojiLinks.js)
+  #emojiRef(eid, name) { return this.emojiRefs.get(eid) || this.env.emojiLink?.(eid, name) || null; }
   #tokens() {
     return {
       person: oid => this.person(oid, oid.includes('~') ? oid : null), byName: n => { const u = this.named(n); return u ? this.view(u) : null; },
@@ -184,7 +191,7 @@ export class OcClient {
   out(text) {
     return textOut(text, {
       oidOf: id => this.byEmber.get(id) || null, roleId: rid => this.roles.find(r => r.view.rid === rid)?.oid || null,
-      channelName: cid => this.places.get(cid)?.name || null, emojiRef: eid => this.emojiRefs.get(eid) || null,
+      channelName: cid => this.places.get(cid)?.name || null, emojiRef: (eid, name) => this.#emojiRef(eid, name),
     });
   }
 
@@ -336,7 +343,7 @@ export class OcClient {
   }
   async #react(num, emoji, on) {
     const { uuid, place, raw } = this.#found(num);
-    const eid = /^c:(e[0-9a-f]{10})$/.exec(emoji)?.[1] || /^<a?:[^:]+:(e[0-9a-f]{10})>$/.exec(emoji)?.[1], ref = eid && this.emojiRefs.get(eid);
+    const eid = /^c:(e[0-9a-f]{10})$/.exec(emoji)?.[1] || /^<a?:[^:]+:(e[0-9a-f]{10})>$/.exec(emoji)?.[1], ref = eid && this.#emojiRef(eid);
     if (eid && !ref) throw new OcError('oc_emoji');
     const there = raw && this.#reactions(raw, true).find(x => x.emoji === emoji || (eid && x.emoji.includes(eid))); // (written the way the message has it)
     await this.ask(on ? 'reaction_add' : 'reaction_remove', { ...this.#at(place), id: uuid, emoji: there?.key || (ref ? `<emoji:${ref.host}/${ref.id}>` : emoji) });

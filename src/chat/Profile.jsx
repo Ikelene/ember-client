@@ -30,6 +30,8 @@ import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
 import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
 
+import { homeProfileOf, isRoturPerson, roturPage } from './homeProfiles.js';
+
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', rotur: '#cebfda', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
 function Connection({ c }) {
@@ -214,8 +216,10 @@ function useProfile(username, who, sid) {
     setP(null); setExtra(null);
     if (plainOn(who)) {
       setP({ username, plain: true });
+      // an account that is not on an Ember homeserver (Rotur, or someone on an originChats server): asked where it lives
+      homeProfileOf(who).then(hp => { if (!gone && hp) setP({ ...hp, username, plain: true, server_profile: true, pfp_url: hp.pfp_url || who.pfp || null }); });
       // on a homeserver session: their account's own profile, from their homeserver (bio, pronouns, picture, colour)
-      socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '', flag: sp.flag || null, fields: sp.fields || null }); }).catch(() => {});
+      if (!isRoturPerson(who)) socialProfileOf(who).then(sp => { if (!gone && sp) setP({ username, plain: true, server_profile: true, social: true, handle: sp.handle || null, display_name: sp.display_name || '', pfp_url: sp.avatar_url || who.pfp || null, banner_url: sp.banner_url || null, color: sp.color || null, bio: sp.bio || '', pronouns: sp.pronouns || '', flag: sp.flag || null, fields: sp.fields || null }); }).catch(() => {});
       if (who?.bot) instanceBotInfo(who, username).then(x => !gone && setExtra(x)).catch(() => {});
       return () => { gone = true; };
     }
@@ -317,7 +321,10 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   // always username@domain (Matrix-style): which homeserver someone is on is part of who they are, DM or server
   const handle = fullHandle(plain ? who?.handle || p?.handle || username : p?.username || vname, plain ? who.inst : NOOKARA);
   const serverName = who?.inst && who?.display_name && who.display_name !== who.username ? who.display_name : '';
-  const bigName = (plain ? who?.display_name : serverName || p?.display_name) || handle;
+  const rotur = plain && isRoturPerson(who), roturName = rotur ? p?.account_name || String(who.username || '').replace(/@[^@]*$/, '') : '';
+  // (an originChats server knows no display names: theirs from home, unless they have a nickname there)
+  const homeName = plain && p?.account_name && !who?.nick && String(who?.username || '').split('@')[0] === who?.display_name ? p.display_name : '';
+  const bigName = homeName || (plain ? who?.display_name : serverName || p?.display_name) || handle;
 
   return (
     <div className={`pe-card vc-card${plain ? ' plain' : ''}`} ref={setRef} style={color ? { '--pe-accent': color } : undefined} onContextMenu={e => { if (!e.target.closest('input, textarea')) userMenu(e, username, { sid }); }}>
@@ -337,7 +344,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
       <div className="pe-body">
         <div className="pe-avatar-row">
           <div className="pe-avatar vc-card-av" data-vpb-protect="">
-            <Avatar user={{ username, pfp: plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : null) : p?.pfp_url }} size={80} status={plain ? botSt || undefined : status} />
+            <Avatar user={{ username, pfp: plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url }} size={80} status={plain ? botSt || undefined : status} />
           </div>
           <div className="vc-av-side">
           {!plain && presence?.custom && !isMe && (
@@ -364,6 +371,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
         <HandleLine name={bigName} handle={handle} pronouns={(!plain || p?.server_profile) && !p?.private ? p?.pronouns : ''} />
         {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
         {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
+        {rotur && <div className="vc-bridged-from"><PlatformIcon p="rotur" size={14} /><span>Rotur account</span></div>}
         {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
         {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
         {extra?.bot?.bot && extra.bot.bot.trusted_in != null && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
@@ -385,6 +393,13 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
             {!plain && p?.created_at && <div className="pe-fact vc-fact-classic"><b>Nookara member since</b><span>{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
             <ProfileDates joined={member?.joined_at} since={!plain ? p?.created_at : null} />
           </>
+        )}
+        {rotur && p?.created_at && <div className="pe-fact vc-fact-classic"><b>On Rotur since</b><span>{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
+        {rotur && <p className="vc-bridged-note">{isMe ? 'You are signed in with your Rotur account here. Change your profile on Rotur.' : "They use a Rotur account, the kind originChats uses, not an Ember one. You can talk in servers, but they can't be added as a friend or messaged directly."}</p>}
+        {rotur && roturName && (
+          <div className="vc-card-btns">
+            <a className="pe-msg vc-btn-msg" href={p?.page || roturPage(roturName)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on Rotur</a>
+          </div>
         )}
         {!p && <div className="vc-skel" />}
         {ownAccount && (

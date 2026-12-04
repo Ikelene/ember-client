@@ -1870,7 +1870,7 @@ export const askSendUnsigned = (edit = false) => ask({
 export function signingInfo(sid) {
   const inst = instOf(sid || '');
   const c = inst === NOOKARA ? null : connections.get(inst);
-  const allow = isNookara(c?.info?.accounts_mode) || c?.info?.features?.signing === true;
+  const allow = !c?.info?.oc && (isNookara(c?.info?.accounts_mode) || c?.info?.features?.signing === true); // (an originChats server has no use for a signature)
   return { allow, can: allow && canSign() && !!nookaraId(c.user) };
 }
 // a conversation's pin list changed: an open panel loads it again (a channel by its cid, a DM by d:<name>, a group by g:<room>)

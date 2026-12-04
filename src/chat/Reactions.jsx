@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { instOpt, instOf } from './ids.js';
+import { isOc } from './instances.js';
 import { customEmoji, getState, useChat } from './store.js';
 import { personName, displayNameOf, useDisplayNamesVersion, wantDisplayNames } from './displayNames.js';
 import { frequentReactions } from './reactionUsage.js';
@@ -88,7 +89,7 @@ export function ReactionPickerHost() {
   const style = { left: Math.max(8, Math.min(r.right - W, innerWidth - W - 8)), top: r.top - H - 8 > 8 ? r.top - H - 8 : Math.min(r.bottom + 8, innerHeight - H - 8) };
   return createPortal(
     <div className="vc-react-pop" style={style}>
-      <EmojiPicker reactionSid={at.inst ? communityOf(at.id, at.inst) : undefined} onPick={emoji => { setReaction(at.id, emoji, true, at.inst); setAt(null); }} onClose={() => setAt(null)} />
+      <EmojiPicker reactionSid={at.inst && !isOc(at.inst) ? communityOf(at.id, at.inst) : undefined} onPick={emoji => { setReaction(at.id, emoji, true, at.inst); setAt(null); }} onClose={() => setAt(null)} />
     </div>,
     document.body,
   );

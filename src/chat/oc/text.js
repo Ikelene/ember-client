@@ -15,7 +15,7 @@ const REFUSALS = {
   oc_left: 'You left this server.',
   oc_refused: "The server didn't accept your Nookara account.",
   oc_bad_key: 'The server sent a sign-in key for a different address, so Ember did not sign you in. Its owner has to check the address in its settings.',
-  oc_emoji: "That emoji isn't on this server.",
+  oc_emoji: "That emoji can't be shown on originChats servers: the homeserver it's on needs an update first.",
   oc_unsupported: "That doesn't work on originChats servers.",
 };
 // "oc:<sentence>" is what the server itself said

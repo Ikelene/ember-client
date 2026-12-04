@@ -74,7 +74,8 @@ export function personOf(u, server) {
   if (host === NOOKARA_HOST && /^[1-9]\d{0,15}$/.test(at.id)) { // a Nookara account: the same person as anywhere else in Ember
     return { id: `v:${at.id}`, kind: 'velora', velora_id: Number(at.id), username: plain, display_name: str(u.nickname) || plain, pfp, ...extra };
   }
-  return { id: principal(at.id, host), kind: 'remote', remote: true, domain: host, username: `${plain}@${host}`, handle: `${plain}@${host}`, display_name: str(u.nickname) || plain, pfp, velora_id: null, ...extra };
+  return { id: principal(at.id, host), kind: 'remote', remote: true, domain: host, username: `${plain}@${host}`, handle: `${plain}@${host}`, display_name: str(u.nickname) || plain, velora_id: null,
+    pfp: pfp || (host === ROTUR && !u.bot && /^[0-9a-f-]{36}$/i.test(at.id) ? `https://avatars.rotur.dev/${at.id}` : null), ...(httpUrl(u.profile) && !local ? { profile_url: u.profile } : {}), ...extra };
 }
 
 // ── roles and what they let me do ──
@@ -179,10 +180,10 @@ export function textIn(text, x, pings) {
   }
   return { body: stickers.length ? body.trim() : body, stickers };
 }
-// y: { oidOf(emberId) -> originChats id, roleId(rid), channelName(cid), emojiRef(eid) -> { host, id } | null }
+// y: { oidOf(emberId) -> originChats id, roleId(rid), channelName(cid), emojiRef(eid, name) -> { host, id } | null }
 export function textOut(text, y) {
   return outside(str(text), part => part
-    .replace(/<a?:([A-Za-z0-9_]+):(e[0-9a-f]{10})>/g, (all, name, eid) => { const r = y.emojiRef(eid); return r ? `<emoji:${r.host}/${r.id}>` : `:${name}:`; })
+    .replace(/<a?:([A-Za-z0-9_]+):(e[0-9a-f]{10})>/g, (all, name, eid) => { const r = y.emojiRef(eid, name); return r ? `<emoji:${r.host}/${r.id}>` : `:${name}:`; })
     .replace(/<@&(r[0-9a-f]{10})>/g, (all, rid) => { const id = y.roleId(rid); return id ? `<@&${id}>` : ''; })
     .replace(/<#(c[0-9a-f]{10})>/g, (all, cid) => { const n = y.channelName(cid); return n ? `#${n}` : all; })
     .replace(/<@!?([^&>\s][^>\s]*)>/g, (all, id) => { const oid = y.oidOf(id); return oid ? `<@${oid}>` : all; }));
@@ -194,13 +195,14 @@ export function attachmentIn(a) {
   const url = httpUrl(a?.url);
   if (!url) return null;
   const n = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
-  return { url, type: kindOf(a.mime_type || a.type), name: str(a.filename) || str(a.original_name) || str(a.name) || decodeURIComponentSafe(url.split(/[?#]/)[0].split('/').pop()) || 'attachment', size: n(a.size), width: n(a.width), height: n(a.height) };
+  return { url, type: kindOf(/^(image|video|audio)\//i.test(str(a.mime_type)) ? a.mime_type : MIME[/\.([a-z0-9]{1,5})$/i.exec(url.split(/[?#]/)[0])?.[1]?.toLowerCase()] || a.mime_type || a.type), name: str(a.filename) || str(a.original_name) || str(a.name) || decodeURIComponentSafe(url.split(/[?#]/)[0].split('/').pop()) || 'attachment', size: n(a.size), width: n(a.width), height: n(a.height) };
 }
 const decodeURIComponentSafe = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', pdf: 'application/pdf', txt: 'text/plain', zip: 'application/zip' };
 export function attachmentOut(a, id) {
-  const ext = /\.([a-z0-9]{1,5})$/i.exec(str(a.name) || str(a.url).split(/[?#]/)[0])?.[1]?.toLowerCase();
-  const mime = str(a.mime) || MIME[ext] || { image: 'image/png', video: 'video/mp4', audio: 'audio/mpeg' }[a.type] || 'application/octet-stream';
+  // (a GIF from the picker is called by its title, so the address says what it is)
+  const ext = [str(a.name), str(a.url).split(/[?#]/)[0]].map(x => /\.([a-z0-9]{1,5})$/i.exec(x)?.[1]?.toLowerCase()).find(x => MIME[x]);
+  const mime = str(a.mime) || MIME[ext] || { image: 'image/png', gif: 'image/gif', video: 'video/mp4', audio: 'audio/mpeg' }[a.type] || 'application/octet-stream';
   return { id, filename: a.name || 'attachment', original_name: a.name || 'attachment', mime_type: mime, url: a.url, ...(a.size ? { size: a.size } : {}), ...(a.width ? { width: a.width, height: a.height } : {}) };
 }
 export function embedIn(e) {
