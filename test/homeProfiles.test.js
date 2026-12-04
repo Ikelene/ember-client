@@ -15,6 +15,13 @@ test('where a profile is asked', () => {
   assert.equal(profileSource({ kind: 'velora', id: 'v:1' }), null);
   assert.equal(profileSource({ kind: 'remote', id: 'a@b.example', username: 'a@b.example', profile_url: 'javascript:alert(1)' }), null);
 });
+test('a bio has no big gaps', () => {
+  const bio = b => readProfile({ username: 'x', bio: b }, true).bio;
+  assert.equal(bio('the joke\n\u200e' + '\n'.repeat(10) + '\u200e'), 'the joke');
+  assert.equal(bio('a\n\n\n \u3164\n\u2800\nb\nc\r\n\r\nd'), 'a\n\nb\nc\n\nd');
+  assert.equal(bio('\u{1F469}\u200d\u{1F4BB} hi'), '\u{1F469}\u200d\u{1F4BB} hi'); // (joined emojis stay whole)
+  assert.equal(bio('\u200e\n\u200e'), '');
+});
 test('what an answer may hold', async () => {
   const p = readProfile({ username: 'Mist', display_name: 'Sophie', pfp: 'https://avatars.rotur.dev/x', banner: 'http://plain.example/b.png', bio: ' hi ', created: 1712792411, theme: { accent: '#d0c4ed' }, rank: 'owner' }, true);
   assert.deepEqual(p, { account_name: 'Mist', display_name: 'Sophie', pfp_url: 'https://avatars.rotur.dev/x', banner_url: null, bio: 'hi', pronouns: '', color: '#d0c4ed', created_at: 1712792411000, rotur: true, page: 'https://rotur.dev/@Mist' });

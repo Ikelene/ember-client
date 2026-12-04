@@ -6,6 +6,10 @@ import { ROTUR_DOMAIN } from './rotur.js';
 const ROTUR_USERS = 'https://api.rotur.dev/v3/users/';
 const TTL = 5 * 60 * 1000, MAX = 300, TIMEOUT = 10000;
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// a bio without the big gaps: a line with nothing you can see on it (invisible characters count as nothing) is empty, and of several
+// empty lines in a row one stays
+const BLANK = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
+const bioText = v => str(v, 2000).split(/\r\n?|\n/).map(l => (BLANK.test(l) ? '' : l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 const https = v => { const s = str(v, 2000); try { const u = new URL(s); return u.protocol === 'https:' && !u.username && !u.password ? u.href : null; } catch { return null; } };
 const at = v => { const s = String(v || ''), i = s.lastIndexOf('@'); return i > 0 ? { name: s.slice(0, i), domain: s.slice(i + 1).toLowerCase() } : { name: s, domain: '' }; };
 
@@ -26,7 +30,7 @@ export function readProfile(d, rotur) {
   if (!d || typeof d !== 'object' || Array.isArray(d) || d.error) return null;
   const n = Number(d.created), created = n > 0 && n < 1e14 ? (n < 1e12 ? n * 1000 : n) : null, name = str(d.username, 64), accent = rotur ? str(d.theme?.accent, 9) : '';
   return {
-    account_name: name, display_name: str(d.display_name, 80), pfp_url: https(d.pfp), banner_url: https(d.banner), bio: str(d.bio, 2000), pronouns: str(d.pronouns, 40),
+    account_name: name, display_name: str(d.display_name, 80), pfp_url: https(d.pfp), banner_url: https(d.banner), bio: bioText(d.bio), pronouns: str(d.pronouns, 40),
     color: /^#[0-9a-f]{6}$/i.test(accent) ? accent : null, created_at: created, ...(rotur ? { rotur: true, page: name ? roturPage(name) : 'https://rotur.dev' } : {}),
   };
 }
