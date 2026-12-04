@@ -65,6 +65,7 @@ function GifIcon() {
   );
 }
 import { packActive } from './messageSounds.js';
+import JumpDown from './JumpDown.jsx';
 import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, plainChoiceOk, dmHostOfDm } from './store.js';
 import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
@@ -806,6 +807,18 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     prevH.current = el.scrollHeight;
     if (!frozen && el.scrollTop < 120 && box?.hasMore && !box.loading) loadMessages(view, { older: true });
   }
+  // the button in the corner: glide down (from far up: start close to the end), then stay at the bottom. Scrolling yourself stops it
+  function goDown() {
+    const el = scroller.current;
+    if (!el) return;
+    const land = () => { stop(); if (scroller.current === el) { stick.current = true; el.scrollTop = el.scrollHeight; } };
+    const stop = () => { clearTimeout(t); el.removeEventListener('wheel', stop); el.removeEventListener('touchstart', stop); };
+    const t = setTimeout(land, motionOK(el) ? 600 : 0);
+    if (!motionOK(el)) return;
+    el.addEventListener('wheel', stop, { passive: true }); el.addEventListener('touchstart', stop, { passive: true });
+    el.scrollTop = Math.max(el.scrollTop, el.scrollHeight - el.clientHeight * 3);
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }
   // images loading in push the bottom down: stay stuck
   function onLoadCapture() { if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }
 
@@ -863,6 +876,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
         {box?.error && <div className="vc-empty-note">Couldn't load these messages ({errorText(box.error)}).</div>}
         <ToolsHost.Provider value={toolsEl}>{rows}</ToolsHost.Provider>
       </div></div>
+      <JumpDown key={key} scroller={scroller} list={list} me={me} onGo={goDown} />
     </div>
   );
 }

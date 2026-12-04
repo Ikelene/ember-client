@@ -1649,6 +1649,14 @@ body:has(.vc-rail-ghost) { cursor: grabbing; user-select: none; }
 @keyframes vc-unread-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes vc-unread-in { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
 @keyframes vc-unread-out { to { opacity: 0; transform: translateY(-100%); } }
+/* scrolled up in a conversation: the arrow back to the newest message (JumpDown.jsx). No height of its own, so it moves nothing */
+.vc-down { position: sticky; bottom: 0; z-index: 6; height: 0; }
+.vc-down button { position: absolute; right: 16px; bottom: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 38px; height: 38px; padding: 0 9px; background: var(--surface-3, #1d1d22); border: 1px solid var(--border-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); cursor: pointer; animation: vc-down-in .16s ease both; }
+.vc-down button:hover { border-color: var(--accent); }
+.vc-down button.new { background: var(--accent); border-color: var(--accent); color: #0b0b0d; }
+.vc-down button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes vc-down-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .vc-down button { animation: none; } }
 /* ── starboard channels (Starboard.jsx): a gallery of the server's most-starred messages ── */
 .vc-star-tool.on, .vc-star-tool:hover { color: #f5c542 !important; }
 .vc-stb-watch { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-height: 180px; overflow-y: auto; }
