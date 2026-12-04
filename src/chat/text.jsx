@@ -9,7 +9,8 @@ import { userById, channelById, parseEmberLink } from './tokens.js';
 import { stickerOfBody } from './stickerLink.js';
 import { ocGif } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
-import { openOcPlace } from './instances.js';
+import { joinAndOpen, openOcPlace } from './instances.js';
+import { parseOcInvite } from './oc/text.js';
 import { ask, customEmoji, loadEmojis, useChat, hashFor, fullHandle } from './store.js';
 import { NameText } from './displayNames.js';
 import { Twemoji } from './emoji.jsx';
@@ -383,6 +384,8 @@ export function inAppLink(href, ctx, el) {
   try { u = new URL(href, location.href); } catch { return false; }
   const oc = parseEmberLink(href);
   if (oc?.oc) { openOcPlace(oc); return true; }
+  const inv = parseOcInvite(href); // (an invite to an originChats server)
+  if (inv) { joinAndOpen(inv.origin, inv.invite, undefined, { oc: true }); return true; }
   if (u.host !== location.host) return false;
   if (u.pathname === '/chat' || u.pathname === '/chat/' || (onEmberHost() && u.pathname === '/')) { ctx?.onLink?.(u.hash || '#/home'); return true; }
   const prof = /^\/u\/([^/]+)\/?$/.exec(u.pathname);

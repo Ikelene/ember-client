@@ -97,15 +97,24 @@ function OneEmbed({ url, inst, priv }) {
   if (e.type === 'invite') return <InviteEmbed e={e} />;
   if (e.type === 'profile') return <ProfileEmbed e={e} />;
   if (e.type === 'payment') return <PaymentEmbed e={e} url={url} />;
+  return <LinkCard e={e} />;
+}
+// A page's preview: { site, title, url, description, color, image, large }. Its picture sits small beside the text, and only a wide
+// one goes under it. large: what the server says about it (undefined: it didn't look, so that's seen once the picture is here)
+export function LinkCard({ e }) {
+  const [wide, setWide] = useState(null);
+  const under = wide ?? e.large === true;
+  const look = ev => { const { naturalWidth: w, naturalHeight: h } = ev.currentTarget; if (e.large !== false && w) setWide(w >= 400 && w > h * 1.3); };
+  const pic = e.image && <img className={`${under ? 'vc-embed-image' : 'vc-embed-thumb'} vc-viewable`} src={e.image} alt="" loading="lazy" onLoad={look} onClick={() => viewPicture(e.image)} />;
   return (
     <div className="vc-embed vc-link-embed vl-rise" style={e.color != null ? { '--ec': `#${Number(e.color).toString(16).padStart(6, '0')}` } : undefined}>
       <div className="vc-embed-main">
         {e.site && <div className="vc-embed-site">{e.site}</div>}
         {e.title && <a className="vc-embed-title" href={e.url} target="_blank" rel="noopener noreferrer nofollow">{e.title}</a>}
         {e.description && <div className="vc-embed-desc">{e.description}</div>}
-        {e.image && e.large && <img className="vc-embed-image vc-viewable" src={e.image} alt="" loading="lazy" onClick={() => viewPicture(e.image)} />}
+        {under && pic}
       </div>
-      {e.image && !e.large && <img className="vc-embed-thumb vc-viewable" src={e.image} alt="" loading="lazy" onClick={() => viewPicture(e.image)} />}
+      {!under && pic}
     </div>
   );
 }

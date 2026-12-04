@@ -225,6 +225,10 @@ export function embedIn(e) {
     image: url(e.image) ? { url: url(e.image) } : undefined, thumbnail: url(e.thumbnail) ? { url: url(e.thumbnail) } : undefined,
     fields: (Array.isArray(e.fields) ? e.fields : []).filter(f => str(f?.name) || str(f?.value)).slice(0, 25).map(f => ({ name: str(f.name), value: str(f.value), inline: !!f.inline })),
   };
+  // the preview of a link in the message (their server's, or the sender's): a small card like Ember's own, not a bot's embed
+  if ((e.type === 'link' || e.type === 'article') && out.title && out.url) {
+    out.link = { site: str(e.site_name) || out.footer?.text || out.author?.name, title: out.title, url: out.url, description: out.description, color: c, image: (out.image || out.thumbnail)?.url };
+  }
   return out.title || out.description || out.author || out.image || out.thumbnail || out.fields.length || out.footer ? out : null;
 }
 

@@ -270,3 +270,28 @@ test('statuses on a connection: mine is sent when it differs, theirs reaches the
   assert.equal(last().presence, 'offline'); assert.equal(last().there, null);
   assert.deepEqual(sets().length, 2); // (what others do never sends mine again)
 });
+
+test('invites to originChats servers: the card, from the server or from the invite page', async () => {
+  const { inviteFromInfo, inviteFromPage, ocHosted } = await import('../src/chat/oc/text.js');
+  const { isHiddenInviteLine, embedLabel } = await import('../src/chat/inviteLink.js');
+  const link = 'https://originchats.com/invite/orbit.host.originchats.com';
+  assert.equal(isHiddenInviteLine(link), true);
+  assert.equal(isHiddenInviteLine(`look ${link}`), false);
+  assert.equal(embedLabel(link), 'Server Invite');
+  const O = 'https://orbit.host.originchats.com', info = (icon, stats) => inviteFromInfo({ server: { name: 'orbit', icon, banner: '' }, stats }, O);
+  assert.deepEqual(info('/icon.png', { connected_users: 3, total_users: 7 }), { name: 'orbit', icon: `${O}/icon.png`, banner: null, online: 3, members: 7 });
+  assert.equal(info('https://grabber.example/x.png').icon, null); // (a picture on someone else's site would say who saw the invite)
+  assert.equal(info('http://avatars.rotur.dev/x').icon, null);
+  assert.equal(info('https://avatars.rotur.dev/x').icon, 'https://avatars.rotur.dev/x');
+  assert.equal(inviteFromInfo({}, O), null);
+  assert.deepEqual(inviteFromPage({ title: 'orbit | originChats', description: '3 online · 7 members · 1 channels' }), { name: 'orbit', icon: null, banner: null, online: 3, members: 7 });
+  assert.equal(inviteFromPage({ title: 'originChats' }), null);
+  assert.equal(ocHosted('orbit.host.originchats.com'), true);
+  assert.equal(ocHosted('eviloriginchats.com'), false);
+});
+test("a link's preview from an originChats server is a small card, a bot's embed stays one", async () => {
+  const { embedIn } = await import('../src/chat/oc/map.js');
+  const e = { type: 'link', url: 'https://a.example/p', title: 'Post', description: 'hi', image: { url: 'https://a.example/i.png' }, site_name: 'a', footer: { text: 'a' }, provider: { name: 'a' } };
+  assert.deepEqual(embedIn(e).link, { site: 'a', title: 'Post', url: 'https://a.example/p', description: 'hi', color: null, image: 'https://a.example/i.png' });
+  assert.equal(embedIn({ ...e, type: 'rich' }).link, undefined);
+});
