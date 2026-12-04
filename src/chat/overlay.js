@@ -9,7 +9,8 @@
 // Streams stay opt-in: only the screens you clicked Watch on have frames; others are "X is streaming" chips.
 // Speaking + loudness come from levels.js (one WebAudio meter per mic track, also drives the web UI's rings).
 import { plainText } from './tokens.js';
-import { getState, onOverlayToast } from './store.js';
+import { getState, onOverlayToast, faceOf } from './store.js';
+import { voicePfp } from './voiceFaces.js';
 import { pollLevels, levelOf } from './levels.js';
 import { inviteSummary } from './gameInvite.js';
 import { shownName, shownPfp } from './aliases.js';
@@ -38,7 +39,7 @@ function speaking() {
 // ── the snapshot the overlay draws ──
 function snapshot() {
   const s = getState(), v = s.voice, me = s.me;
-  const pfp = n => abs(s.people?.[n]?.pfp || (me && n === me.username ? me.pfp : ''));
+  const pfp = (n, sid = null) => abs(voicePfp(s, sid, n, faceOf));
   const incoming = (s.incoming || []).map(c => ({ callId: c.callId, from: c.from, pfp: pfp(c.from), where: /^bf_/.test(c.room || '') ? 'wants you in a voice channel' : 'is calling you' }));
   if (!v) return { voice: null, tiles: [], streams: [], incoming };
   const talk = speaking();
@@ -55,7 +56,7 @@ function snapshot() {
     seen.add(key);
     const mine = u.id === v.myId || key === myName;
     users.push({
-      id: u.id, name: u.name, pfp: pfp(u.name), me: mine,
+      id: u.id, name: u.name, pfp: u.ext ? abs(u.ext.avatar) : pfp(u.name, v.info?.sid), me: mine,
       muted: mine ? !!v.muted : !!(u.muted || stateOf(u.name).muted),
       deafened: mine ? !!v.deafened : !!(u.deafened || stateOf(u.name).deafened),
       speaking: talk(u.name) > 0,

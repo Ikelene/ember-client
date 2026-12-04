@@ -3,14 +3,15 @@
 // the mic (input), deafen (output + soundboard) and camera buttons. Speaking rings: data-vlevel (levels.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X } from 'lucide-react';
-import { useChat, getState, go, syncRing, isBlockedName, BLOCKED_NAME } from './store.js';
+import { useChat, getState, go, syncRing, isBlockedName, BLOCKED_NAME, faceOf } from './store.js';
+import { voicePfp } from './voiceFaces.js';
 import { NameText, displayNameOf } from './displayNames.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream } from './voice.js';
 import { levelKey } from './levels.js';
 import { Dialog } from './Dialogs.jsx';
 import { SoundboardButton } from './Soundboard.jsx';
-import { PlatformIcon } from './platforms.jsx';
+import { PlatformIcon } from './platforms.jsx';
 import { PLATFORM_NAMES } from './platformNames.js';
 import { desktopBridge } from '../compat.js';
 import { micMenu, outputMenu, cameraMenu } from './voiceMenus.js';
@@ -21,10 +22,12 @@ const roomOf = cid => `bf_${cid}`;
 // the components below subscribe to `people` so a picture that arrives late still shows
 // in a server's voice channel, somebody I blocked shows as "Blocked User" with the default picture (sid null = a DM call: as is)
 const maskedIn = (sid, name) => !!sid && isBlockedName(sid, name);
-const faceIn = (sid, name) => (maskedIn(sid, name) ? { username: BLOCKED_NAME, pfp: null } : { username: name, pfp: pfpOf(name) });
+const faceIn = (sid, name) => (maskedIn(sid, name) ? { username: BLOCKED_NAME, pfp: null } : { username: name, pfp: pfpOf(name, sid) });
 // the person behind a voice name: the server's member (an Ember server's own name wins) or just the username (displayNames.js)
 const personIn = (sid, name) => (sid && getState().members[sid]?.find(m => m.username === name)) || { username: name };
-const pfpOf = name => { const s = getState(); return s.people[name]?.pfp || (s.me?.username === name ? s.me.pfp : null) || null; };
+const pfpOf = (name, sid = null) => voicePfp(getState(), sid, name, faceOf); // (sid: bots and a server's own accounts only have a picture there)
+// draw again when one of those pictures arrives
+const useVoiceFaces = sid => { useChat(s => s.people); useChat(s => (sid ? s.members[sid] : null)); useChat(s => s.nookaraFaces); };
 // someone bridged in from another platform (a voice channel linked to a Discord one): no account here, so their own name +
 // picture from over there and the platform's mark, never a member card or a block mask
 const extOf = x => (x?.platform ? { platform: x.platform, name: x.name || 'Someone', avatar: x.avatar || null } : null);
@@ -80,7 +83,7 @@ function CameraBtn({ v, big }) {
 
 // under a voice channel in the list: the people in it (speaking ring = how loud they are, while you're in a call)
 export function VoiceChannelUsers({ cid, sid, onUser }) {
-  useChat(s => s.people);
+  useVoiceFaces(sid);
   useChat(s => s.blocks);
   const users = useChat(s => s.voiceStates[cid]);
   if (!users?.length) return null;
@@ -211,13 +214,13 @@ function useScreenShare(v) {
 const Vid = ({ stream, muted = false }) => <video autoPlay playsInline muted={muted} ref={el => { if (el && el.srcObject !== stream) el.srcObject = stream; }} />;
 
 // who is watching a stream (the streamer sees this on their own card)
-function StreamViewers({ watchers, mine, names }) {
-  useChat(s => s.people);
+function StreamViewers({ watchers, mine, names, sid }) {
+  useVoiceFaces(sid);
   if (!watchers?.length) return mine ? <span className="vc-stream-viewers none"><Eye size={13} /> Nobody is watching yet</span> : null;
   return (
     <span className="vc-stream-viewers">
       <Eye size={13} />
-      <span className="vc-stream-avs">{watchers.slice(0, 6).map(w => <span key={w.userId} title={w.username}><Avatar user={{ username: w.username, pfp: pfpOf(w.username) }} size={20} /></span>)}</span>
+      <span className="vc-stream-avs">{watchers.slice(0, 6).map(w => <span key={w.userId} title={w.username}><Avatar user={{ username: w.username, pfp: pfpOf(w.username, sid) }} size={20} /></span>)}</span>
       <span>{names ? watchers.map(w => w.username).join(', ') : `${watchers.length} watching`}</span>
     </span>
   );
@@ -226,7 +229,7 @@ function StreamViewers({ watchers, mine, names }) {
 // Discord-style stage: people as tiles, each screen share is its own "click to watch" card.
 // Watching one pops it into a big focus area with everybody else in a strip below.
 function CallStage({ v, tiles, compact, sid }) {
-  useChat(s => s.people);
+  useVoiceFaces(sid);
   useChat(s => s.blocks);
   const flash = useChat(s => s.boardFlash);
   const p = useChat(s => s.voicePrefs);
@@ -277,9 +280,9 @@ function CallStage({ v, tiles, compact, sid }) {
       return (
         <div key={`s${e.userId}`} className="vc-vtile vc-stream-card mine">
           <span className="vc-stream-live">LIVE</span>
-          <Avatar user={{ username: myName, pfp: pfpOf(myName) }} size={compact ? 44 : 60} />
+          <Avatar user={{ username: myName, pfp: pfpOf(myName, sid) }} size={compact ? 44 : 60} />
           <b>You're streaming</b>
-          <StreamViewers watchers={e.watchers} mine names />
+          <StreamViewers sid={sid} watchers={e.watchers} mine names />
           <span className="vc-stream-actions">
             <button type="button" className="btn btn-sm" onClick={() => setPreview(true)}>Preview</button>
             <button type="button" className="btn btn-danger-solid btn-sm" onClick={() => toggleScreen().catch(() => {})}>Stop</button>
@@ -293,7 +296,7 @@ function CallStage({ v, tiles, compact, sid }) {
         <Avatar user={faceIn(sid, e.name)} size={compact ? 44 : 60} />
         <b>{maskedIn(sid, e.name) ? BLOCKED_NAME : e.name}'s stream</b>
         <span className="vc-stream-cta"><MonitorPlay size={15} /> Click to watch</span>
-        <StreamViewers watchers={e.watchers} />
+        <StreamViewers sid={sid} watchers={e.watchers} />
       </button>
     );
   };
@@ -303,7 +306,7 @@ function CallStage({ v, tiles, compact, sid }) {
     return (
       <div key={t.name} className={`vc-vtile${cam ? ' vc-video vc-vlvl' : ''}${flash && flash.by === t.name ? ' sb-flash' : ''}`} data-vlevel={cam && v ? levelKey(t.name) : undefined}>
         {flash && flash.by === t.name && <span className="vc-vtile-sound" key={flash.at}><AudioLines size={12} /><span>{flash.name}</span></span>}
-        {cam ? <Vid stream={cam.stream} muted={!!cam.mine} /> : <span className="vc-vlvl-av vc-vlvl" data-vlevel={v ? levelKey(t.name) : undefined}><Avatar user={t.ext ? extFace(t.ext) : t.me ? { username: t.name, pfp: pfpOf(t.name) } : faceIn(sid, t.name)} size={compact ? 48 : 72} /></span>}
+        {cam ? <Vid stream={cam.stream} muted={!!cam.mine} /> : <span className="vc-vlvl-av vc-vlvl" data-vlevel={v ? levelKey(t.name) : undefined}><Avatar user={t.ext ? extFace(t.ext) : t.me ? { username: t.name, pfp: pfpOf(t.name, sid) } : faceIn(sid, t.name)} size={compact ? 48 : 72} /></span>}
         {t.ext ? <b className="vc-vtile-name"><ExtName ext={t.ext} size={13} /></b> : !t.me && maskedIn(sid, t.name) ? <b className="vc-vtile-name vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={12} /></b> : <b className="vc-vtile-name"><NameText u={personIn(sid, t.name)} fallback={t.name} />{t.me ? ' (you)' : ''}</b>}
         <span className="vc-vtile-state">{t.deafened ? <HeadphoneOff size={15} /> : t.muted ? <MicOff size={15} /> : null}</span>
         {v && !t.me && (
@@ -323,7 +326,7 @@ function CallStage({ v, tiles, compact, sid }) {
           {focus.stream ? <Vid stream={focus.stream} muted /> : <span className="vc-stream-wait">Connecting to stream...</span>}
           <div className="vc-stage-bar">
             <span className="vc-stage-title"><MonitorPlay size={15} /> <b>{focus.mine ? 'Your stream' : `${focus.name}'s stream`}</b></span>
-            <StreamViewers watchers={focus.watchers} mine={focus.mine} names={focus.mine} />
+            <StreamViewers sid={sid} watchers={focus.watchers} mine={focus.mine} names={focus.mine} />
             <span className="grow" />
             {!focus.mine && <button type="button" className={`vc-stage-btn${focus.quiet ? ' on' : ''}`} title={focus.quiet ? 'Unmute stream' : 'Mute stream (keeps watching)'} onClick={() => muteStream(focus.userId)}>{focus.quiet ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>}
             <button type="button" className="vc-stage-btn" title={isFull ? 'Exit fullscreen' : 'Fullscreen'} onClick={fullscreen}>{isFull ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
