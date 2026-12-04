@@ -141,7 +141,8 @@ export function adminErrorText(e, methods) {
     case 'invalid_deny': return `Blocked entries are a domain, *.domain, an IP range or an account (id@domain), at most ${MAX_DENY.toLocaleString('en')}.`;
     case 'invalid_federation': case 'invalid_remote_invite_bypass': return "The homeserver didn't understand that setting.";
     case 'invalid_remote_min_age_days': return `New homeservers can be made to wait 0 to ${DAYS_MAX} days.`;
-    case 'invalid_hosts_accounts': case 'invalid_accounts': case 'invalid_link_verified_emails': return "The homeserver didn't understand that setting.";
+    case 'invalid_originchats': case 'invalid_hosts_accounts': case 'invalid_accounts': case 'invalid_link_verified_emails': return "The homeserver didn't understand that setting.";
+    case 'invalid_originchats_host': return 'That address has to be a name with {slug} in its first part, like oc-{slug}.example.org.';
     case 'invalid_ember_clients': return 'One of the client addresses is not a web address.';
     case 'local_admin_required': return 'Make an admin account on this homeserver first: after the switch somebody has to be able to sign in.';
     case 'managed_setting': return "Nookara hosts this homeserver, so that setting can't be changed.";

@@ -22,6 +22,8 @@ import { useUnsaved } from './useUnsaved.js';
 import { JoinInvites, UploadsTab } from './Community.jsx';
 import { SERVER_REMOTE_MODES, DAYS_MAX, clampDays, effectiveDays, domainRules, domainRuleIssue } from './federation.js';
 import { fmtBytes } from './fmtBytes.js';
+import { OcIcon } from './oc/OcMark.jsx';
+import { OcAddress } from './oc/OcAddress.jsx';
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -197,6 +199,7 @@ export function JoiningPage({ sid, onDirty, goTo, instAdmin }) {
   const clean = d => (d.join && 'remote_min_age_days' in d.join && r.s ? { ...d, join: { ...d.join, remote_min_age_days: clampDays(d.join.remote_min_age_days, r.s.remote_min_age_floor_days) } } : d);
   const r = useRules(sid, onDirty, ['join_policy', 'join'], { changed: !!pass, body: () => (pass ? { join_password: pass } : {}), reset: () => setPass(''), clean });
   const people = useChat(s => s.members[sid]);
+  const oc = useChat(s => s.detail[sid]?.server.originchats?.address);
   useEffect(() => { loadMembers(sid); }, [sid]);
   if (r.failed) return <div className="bf-ss-page"><JoinInvites sid={sid} /></div>;
   if (r.loading) return <div className="bf-ss-page"><Loading /></div>;
@@ -236,6 +239,7 @@ export function JoiningPage({ sid, onDirty, goTo, instAdmin }) {
         {instAdmin && <div className="cs-row"><div className="cs-text"><b>Sign-in methods</b><span>Nookara accounts, this server's own accounts and who can register.</span></div><button type="button" className="btn btn-surface" onClick={() => openHomeserverSettings(instOf(sid), 'accounts')}><KeyRound size={14} /> Accounts</button></div>}
       </Card>
       {j.remote_accounts && <RemoteJoin j={j} floor={s.remote_min_age_floor_days || 0} set={(k, v) => set('join', k, v)} host={host} setHost={setHost} />}
+      {oc && <Card title="originChats" icon={OcIcon}><OcAddress address={oc} label={false} /></Card>}
       <Card title="Requests & invites" icon={Link2}><JoinInvites sid={sid} requestsOnly /></Card>
       {r.ui}
     </div>

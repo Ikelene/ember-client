@@ -119,23 +119,25 @@ test('something that is not originChats is not taken for it', async () => {
 
 test("Ember's emojis are written with the homeserver that has them, and come back as the same emoji", async () => {
   const { linkOf, emberEmoji } = await import('../src/chat/oc/emojiLinks.js');
-  const E = 'e0123456789', yes = () => true, no = () => false;
-  assert.deepEqual(linkOf(E, 'blob_cat', `https://nookara.cc/uploads/emojis/${E}.png`, no), { host: 'nookara.cc', id: `blob_cat-${E}` });
-  assert.deepEqual(linkOf(E, 'x', `https://cdn.nookara.cc/uploads/emojis/${E}.gif`, no), { host: 'nookara.cc', id: `x-${E}` });
-  assert.deepEqual(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, yes), { host: 'chat.example.org', id: `x-${E}` });
-  assert.equal(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, no), null); // (that server is too old to answer)
-  assert.deepEqual(linkOf('eaaaaaaaaaa', 'x', 'https://other.example.com/emojis/12', no), { host: 'other.example.com', id: '12' });
-  assert.equal(linkOf(E, 'x', undefined, yes), null);
+  const E = 'e0123456789', N = String(0x0123456789), yes = () => true, no = () => false;
+  assert.deepEqual(linkOf(E, `https://nookara.cc/uploads/emojis/${E}.png`, no), { host: 'nookara.cc', id: N });
+  assert.deepEqual(linkOf(E, `https://cdn.nookara.cc/uploads/emojis/${E}.gif`, no), { host: 'nookara.cc', id: N });
+  assert.deepEqual(linkOf(E, `https://chat.example.org/uploads/emojis/${E}.png`, yes), { host: 'chat.example.org', id: N });
+  assert.equal(linkOf(E, `https://chat.example.org/uploads/emojis/${E}.png`, no), null); // (that server is too old to answer)
+  assert.deepEqual(linkOf('eaaaaaaaaaa', 'https://other.example.com/emojis/12', no), { host: 'other.example.com', id: '12' });
+  assert.equal(linkOf(E, undefined, yes), null);
   const urls = { [E]: `https://nookara.cc/uploads/emojis/${E}.png` }, urlOf = x => urls[x];
   assert.deepEqual(emberEmoji('nookara.cc', `blob-${E}`, urlOf), { name: 'blob', eid: E });
   assert.deepEqual(emberEmoji('evil.example', `blob-${E}`, urlOf), { name: 'blob', eid: null }); // (not that emoji: another host says it)
+  assert.deepEqual(emberEmoji('nookara.cc', N, urlOf), { name: null, eid: E });
+  assert.equal(emberEmoji('evil.example', N, urlOf), null);
   assert.equal(emberEmoji('nookara.cc', '12', urlOf), null);
 
   const r = rig(); r.go(); await r.c.whenReady();
-  r.c.env.emojiUrl = urlOf; r.c.env.emojiLink = (eid, name) => linkOf(eid, name, urlOf(eid), no);
-  assert.equal(r.c.out(`hi <:blob:${E}> <:gone:e9999999999>`), `hi <emoji:nookara.cc/blob-${E}> :gone:`);
+  r.c.env.emojiUrl = urlOf; r.c.env.emojiLink = eid => linkOf(eid, urlOf(eid), no); r.c.env.emojiName = () => 'blob';
+  assert.equal(r.c.out(`hi <:blob:${E}> <:gone:e9999999999>`), `hi <emoji:nookara.cc/${N}> :gone:`);
   const { servers: [s] } = await (await r.c.request('/chat/servers')).json(), d = await (await r.c.request(`/chat/servers/${s.sid}`)).json();
-  const m = r.c.message({ id: 'u-e', author_id: MIST.id, user: 'mist', content: `<emoji:nookara.cc/blob-${E}> <emoji:evil.example/cat-${E}>`, timestamp: 1796400001, reactions: { [`<emoji:nookara.cc/blob-${E}>`]: ['mist'] } }, d.channels[0].cid);
+  const m = r.c.message({ id: 'u-e', author_id: MIST.id, user: 'mist', content: `<emoji:nookara.cc/${N}> <emoji:evil.example/cat-${E}>`, timestamp: 1796400001, reactions: { [`<emoji:nookara.cc/blob-${E}>`]: ['mist'] } }, d.channels[0].cid);
   assert.match(m.body, new RegExp(`^<:blob:${E}> <:cat:e(?!0123456789)[0-9a-f]{10}>$`));
   assert.equal(m.reactions[0].emoji, `<:blob:${E}>`);
 });

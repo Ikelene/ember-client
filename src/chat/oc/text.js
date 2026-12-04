@@ -46,6 +46,9 @@ export function parseOcInvite(input) {
   return { origin: `https://${host.toLowerCase()}`, invite: code ? decodeURIComponent(code) : null };
 }
 export const ocInviteLink = origin => `https://originchats.com/invite/${String(origin).replace(/^https?:\/\//, '')}`;
+// what to give people for a server that originChats' app reaches at this address (a link only knows a bare host; an address with a
+// path is typed into their app's window for adding a server)
+export const ocShare = address => (address.includes('/') ? address : ocInviteLink(address));
 // servers originChats runs itself: their owners don't see who visits
 export const ocHosted = host => /(^|\.)originchats\.com$/i.test(String(host));
 // What an invite's card shows -> { name, icon, banner, online, members } or null. From the server's own /info:

@@ -14,6 +14,7 @@ import { useHiddenServers, showServers } from '../hiddenRail.js';
 import { RegistrationQueue, ServerRequestsQueue } from './HomeQueues.jsx';
 import { SettingsPage, SCard, SRow, Switch } from './ui.jsx';
 import { LoginMethods } from './LoginMethods.jsx';
+import { OriginChatsCard } from './OriginChatsCard.jsx';
 import { ask, toast, useChat } from '../store.js';
 import { Avatar } from '../Profile.jsx';
 import { HomeserverIcon, HomeserverLogin } from '../HomeserverLogin.jsx';
@@ -659,6 +660,8 @@ function FederationTab({ hs, onDirty }) {
         )}
         {r.mode !== 'none' && <small className="vc-hint hsx-foot">Each server can narrow this further in its own Joining settings.</small>}
       </SCard>
+
+      <OriginChatsCard hs={hs} />
 
       <SCard title="Shared deny lists" sub="Signed lists of homeservers, networks and accounts to keep out, kept by someone you trust. Checked every five minutes.">
         {r.mode === 'none' && <p className="vc-note"><TriangleAlert size={14} /> Lists are only fetched while accounts from other homeservers are let in.</p>}
