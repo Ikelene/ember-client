@@ -858,7 +858,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   for (const m of list) {
     const day = new Date(m.created_at).toDateString();
     if (!prev || new Date(prev.created_at).toDateString() !== day) rows.push(<div className="vc-day" key={`d${day}`}><span>{dayOf(m.created_at)}</span></div>);
-    const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || m.reply || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
+    const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
     if (newFrom && m.id === newFrom) rows.push(<div className="vc-new-line" key="new-line"><span>New</span></div>);
     rows.push(<Message key={m.nonce || m.id} fresh={isFresh(m)} m={m} head={head} ctx={ctx} canMod={canMod} onReply={onReply} onUser={onUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
     prev = m;
