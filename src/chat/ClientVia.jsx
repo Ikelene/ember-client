@@ -7,16 +7,17 @@ import { BadgeCheck, Plug, Globe, Monitor, Smartphone, Clock, Bot, ChevronDown }
 import { viaTitle, sessionShort, sessionDetails, sessionKind, sessionIsIdle, mergeSessions, STATE_SHORT } from './clientViaText.js';
 import { describeVia, loadApp } from './appClients.js';
 import { useApps } from './clientVia.js';
+import { OcIcon } from './oc/OcMark.jsx';
 
 // the chip: [icon] name [verified badge]. Unknown clients: a globe (or plug for a token) + their domain / token name
 const KIND_ICON = { mobile: Smartphone, desktop: Monitor, browser: Globe, bot: Bot };
 function Chip({ via, list, tip, Icon, iconOnly, inst }) {
   const d = describeVia(via, list, !!inst);
   useEffect(() => { if (d.app && list(d.app) === undefined) loadApp(d.app); }, [d.app]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tipData = tip ? JSON.stringify({ name: d.name, domain: d.domain, verified: d.verified, known: d.known, registered: !!d.registered, text: viaTitle(via, list, !!inst), icon: d.icon || null }) : undefined;
+  const tipData = tip ? JSON.stringify({ name: d.name, domain: d.domain, verified: d.verified, known: d.known, registered: !!d.registered, text: viaTitle(via, list, !!inst), icon: d.icon || null, oc: !!d.oc }) : undefined;
   return (
     <span className={`vc-via${d.verified ? ' official' : ''}${iconOnly ? ' icon-only' : ''}`} data-tip-via={tipData} aria-label={viaTitle(via, list, !!inst)}>
-      {d.icon ? <img className="vc-via-icon" src={d.icon} alt="" /> : Icon ? <Icon size={13} aria-hidden="true" /> : iconOnly ? <Globe size={13} /> : !d.verified && (via.token ? <Plug size={12} /> : <Globe size={12} />)}
+      {d.icon ? <img className="vc-via-icon" src={d.icon} alt="" /> : d.oc ? <OcIcon size={13} /> : Icon ? <Icon size={13} aria-hidden="true" /> : iconOnly ? <Globe size={13} /> : !d.verified && (via.token ? <Plug size={12} /> : <Globe size={12} />)}
       {!iconOnly && <span className="vc-via-name">{d.name}</span>}
       {!iconOnly && d.verified && <BadgeCheck size={12} className="vc-via-check" aria-hidden="true" />}
     </span>
@@ -36,7 +37,7 @@ export function ViaTip({ t }) {
   const line = t.verified ? `A verified Nookara app.${domain ? ` ${domain}` : ''}` : t.known ? domain : 'Not sent with a Nookara app.';
   return (
     <div className={`vc-tip-card vc-tip-via${line ? ' two' : ''}`}>
-      {t.icon ? <img className="vc-tip-via-ico" src={t.icon} alt="" /> : <Globe size={line ? 28 : 17} />}
+      {t.icon ? <img className="vc-tip-via-ico" src={t.icon} alt="" /> : t.oc ? <OcIcon size={28} /> : <Globe size={line ? 28 : 17} />}
       <div>
         <b>{t.known ? <>Sent from {t.name}</> : t.text}{t.verified && <BadgeCheck size={13} className="vc-via-check" aria-label="Verified client" />}</b>
         {line && <span>{line}</span>}

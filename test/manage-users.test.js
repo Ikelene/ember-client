@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LEGACY_MENTION } from '../src/chat/linkPatterns.js';
 import { viaLabel, viaTitle, sessionLine, sessionShort, sessionDetails, sessionKind, sessionIsIdle, mergeSessions } from '../src/chat/clientViaText.js';
 
 // the client is the Nookara App that sent it (appClients.js): its registry name, logo and verified mark
@@ -10,6 +11,17 @@ test('Ember is just Ember, on every device, verified from the registry', () => {
   assert.equal(viaLabel({ official: true, kind: 'desktop', app: EMBER }, lookup), 'Ember');
   assert.equal(viaTitle({ official: true, kind: 'android', app: EMBER }, lookup), 'Sent from Ember (verified)');
   assert.equal(viaLabel({ official: true, kind: 'desktop', app: 'Ember (desktop app)' }, lookup), 'Ember'); // older messages: the project name
+});
+test('the app of originChats is called that, without a verified mark', () => {
+  assert.equal(viaTitle({ url: 'https://originchats.com' }, lookup, true), 'Sent from originChats');
+  assert.equal(viaTitle({ url: 'https://originchats.com.evil.example' }, lookup, true), 'Sent from https://originchats.com.evil.example');
+});
+test('a typed out name with a home server is one mention', () => {
+  const at = s => LEGACY_MENTION.exec(s)?.[1];
+  assert.equal(at('Everyone say hi to @ikelene_x2@rotur.dev!'), 'ikelene_x2@rotur.dev');
+  assert.equal(at('Welcome, @Jake.b@chat.example.org. Make yourself at home.'), 'Jake.b@chat.example.org');
+  assert.equal(at('@olive just showed up!'), 'olive');
+  assert.equal(at('mail me@example.org'), undefined);
 });
 test('a registered app shows its registry name, not the token name', () => {
   assert.equal(viaLabel({ app: SC, token: 'something else', url: 'https://ikelene.net' }, lookup), 'ScratchCord V2');
