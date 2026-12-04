@@ -4,14 +4,14 @@
 // messages it has seen). It lives as long as the connection does, so ids and messages survive a reconnect.
 // Nothing of the app is imported: env brings what it needs (index.js), which is also how the node tests drive it.
 import {
-  NOOKARA_HOST, BASE_PERMS, MessageIds, allows, attachmentIn, attachmentOut, authCode, bitNames, channelBits, cidOf, eidOf, embedIn, infoFrom, keyIsFor, layout, overwriteFor,
+  NOOKARA_HOST, BASE_PERMS, MessageIds, allows, attachmentIn, attachmentOut, authCode, bitNames, channelBits, cidOf, eidOf, embedIn, infoFrom, keyIsFor, layout, overwriteFor, threadTags,
   personOf, reactionIn, rolesFrom, sidOf, splitHost, textIn, textOut,
 } from './map.js';
 import { emberEmoji } from './emojiLinks.js';
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
-const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100;
+const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
 // the events this understands (the server sends the older names without it)
 const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
   'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'server_update', 'channels_get', 'mention_tokens_v1'];
@@ -37,7 +37,8 @@ export class OcClient {
     this.origin = origin; this.env = env; this.host = new URL(origin).host; this.sid = sidOf(this.host);
     this.hs = null; this.me = null; this.ws = null; this.sock = null; this.ready = false; this.refusal = null; this.waiting = new Set();
     this.asks = new Map(); this.n = 0;
-    this.raw = []; this.channels = []; this.places = new Map(); this.categories = []; // cid -> place
+    this.raw = []; this.channels = []; this.places = new Map(); // cid -> place
+    this.wanted = new Map(); this.hasMore = new Set(); this.extra = new Map(); // forums: name -> how many posts to list / names of those with older ones / posts that aren't in the list, by id
     this.users = new Map(); this.byName = new Map(); this.byEmber = new Map(); // originChats id -> user / lower username -> id / Ember id -> id
     this.roles = []; this.unreads = {}; this.emojis = []; this.stickers = []; this.emojiRefs = new Map();
     this.ids = new MessageIds(); this.msgs = new Map(); // uuid -> { raw, cid }
@@ -196,31 +197,71 @@ export class OcClient {
     });
   }
 
-  // the channel list only has the forum posts I'm part of: the rest are asked for
+  // the channel list only has the forum posts I'm part of: the rest are asked for, as many as were asked to be shown
   async #withThreads(list) {
     if (!Array.isArray(list)) return list;
     return Promise.all(list.map(async c => {
       if (c?.type !== 'forum') return c;
-      const d = await this.ask('threads_get', { channel: c.name, limit: 50 }, 6000).catch(() => null);
-      return Array.isArray(d?.val) ? { ...c, threads: d.val } : c;
+      const want = this.wanted.get(c.name) || POSTS, rows = new Map();
+      let cursor = '', got = null;
+      while (rows.size < want) {
+        got = await this.ask('threads_get', { channel: c.name, limit: Math.min(100, want - rows.size), ...(cursor ? { cursor } : {}) }, 6000).catch(() => null);
+        if (!Array.isArray(got?.val)) break;
+        const before = rows.size;
+        for (const t of got.val) if (t?.id) rows.set(String(t.id), t);
+        cursor = typeof got.next_cursor === 'string' && got.has_more !== false ? got.next_cursor : '';
+        if (!cursor || rows.size === before) break;
+      }
+      if (!rows.size && !got) return c;
+      if (cursor) this.hasMore.add(c.name); else if (got) this.hasMore.delete(c.name);
+      return { ...c, threads: [...rows.values()] };
     }));
   }
   #setChannels(list) {
     if (Array.isArray(list)) this.raw = list;
-    const l = layout(this.raw);
-    this.categories = l.categories; this.channels = l.list;
-    this.places = new Map(l.list.map(c => [c.cid, c]));
+    // (a post a link led to, or that I just made, stays when it's too old for the list)
+    this.channels = layout((this.raw || []).map(c => {
+      const more = c?.type === 'forum' ? [...this.extra.values()].filter(t => t.parent_channel === c.name && !(c.threads || []).some(x => String(x?.id) === String(t.id))) : [];
+      return more.length ? { ...c, threads: [...(c.threads || []), ...more] } : c;
+    }));
+    this.places = new Map(this.channels.map(c => [c.cid, c]));
+  }
+  #addPost(t, channel) { if (t?.id) { this.extra.set(String(t.id), { ...t, parent_channel: t.parent_channel || channel }); this.#setChannels(); this.#channelsChanged(); } }
+  async #newPost(p, { name, message, tags }) {
+    if (p.type !== 'forum') throw new OcError('oc_unsupported', 404);
+    const d = await this.ask('thread_create', { channel: p.channel, name: String(name || '').trim(), ...(Array.isArray(tags) && tags.length ? { tags } : {}) });
+    if (!d.thread?.id) throw new OcError(said(d.val || d.reason));
+    this.#addPost(d.thread, p.channel);
+    const cid = cidOf(p.channel, d.thread.id);
+    // (the post is there by now: a first message that didn't go through is told apart, so nobody makes the post twice)
+    let failed = null;
+    if (String(message || '').trim()) await this.#post(cid, { message }).catch(e => { failed = e.message; });
+    return { cid, failed };
   }
   #channelView(c, i) {
-    const bits = channelBits(c.permissions, this.myRoles, c), u = this.unreads[c.thread || c.channel];
+    const bits = channelBits(c.permissions, this.myRoles, c), u = this.#unreadOf(c), n = Number(u?.unread_count) || 0;
     const last = c.last && c.lastAt ? this.ids.add(c.last, c.lastAt, { cid: c.cid }) : null;
     return {
-      cid: c.cid, server: this.sid, name: c.name, topic: c.topic || '', category: c.category, position: i, locked: c.locked || !allows(c.permissions?.send, ['user']), icon: c.icon || null,
-      last_message_id: last, type: c.type === 'link' ? 'link' : 'text', config: c.type === 'link' ? { url: c.url } : {}, private: !allows(c.permissions?.view, ['user']),
+      cid: c.cid, server: this.sid, name: c.name, topic: c.topic || '', category: '', position: i, locked: c.locked || !allows(c.permissions?.send, ['user']), icon: c.icon || null,
+      last_message_id: last, type: ['link', 'forum'].includes(c.type) ? c.type : 'text', config: c.type === 'link' ? { url: c.url } : {}, private: !allows(c.permissions?.view, ['user']),
       overwrites: [], permission_overwrites: overwriteFor(this.view(this.me).id, bits), perms_synced: false,
-      unread: Number(u?.unread_count) > 0, last_read_id: u?.last_viewed ? String(ms(u.last_viewed) * 1000 + 999) : last || '0', mentions: Number(u?.ping_count) || 0, unread_count: Number(u?.unread_count) || 0,
+      unread: n > 0, last_read_id: u?.last_viewed ? String(ms(u.last_viewed) * 1000 + 999) : last || '0', mentions: Number(u?.ping_count) || 0, unread_count: n,
       can_post: c.type === 'text' && (bits & 1) !== 0,
+      ...(c.type === 'forum' ? { can_create: allows(c.permissions?.create_thread, this.myRoles), tags: threadTags(this.hs?.server?.thread_tags), more: this.hasMore.has(c.channel) } : {}),
+      ...(c.forum ? { forum: c.forum, post: this.#postView(c) } : {}),
     };
+  }
+  // (a post's is under "thread/<id>", its id alone on older servers). One I never opened, wrote in or was named in isn't unread: a server
+  // counts every post it ever had, so somebody new would have all of them waiting
+  #unreadOf(c) {
+    if (!c.thread) return this.unreads[c.channel];
+    const u = this.unreads[`thread/${c.thread}`] || this.unreads[c.thread];
+    return u && !u.last_viewed && !(Number(u.ping_count) > 0) && !c.post.people.includes(this.me?.username) ? { ...u, unread_count: 0 } : u;
+  }
+  #postView(c) {
+    const { people, by, at, ...post } = c.post, me = this.me?.username, known = threadTags(this.hs?.server?.thread_tags);
+    const who = by ? this.person(null, by) || { username: by, display_name: splitHost(by).id, name_only: true } : null;
+    return { ...post, tags: post.tags.map(t => known.find(k => k.id === t.id) || t), /* (a post only has their ids) */ by: who && { id: who.id, username: who.username, display_name: who.display_name, pfp: who.pfp || null, velora_id: who.velora_id || null }, created_at: ms(at), joined: !!me && people.includes(me) };
   }
   // (voice channels are left out: their calls run over something Ember can't join)
   channelViews() { return this.channels.filter(c => c.type !== 'voice').map((c, i) => this.#channelView(c, i)); }
@@ -301,8 +342,13 @@ export class OcClient {
   // a link to a place here -> { cid, mid }: cid is null when it doesn't show in Ember, mid when the message isn't there (any more)
   async placeOf({ channel, thread, message }) {
     await this.whenReady();
-    const p = channel && this.places.get(cidOf(channel, thread));
-    if (!p || p.type !== 'text') return { cid: null, mid: null };
+    let p = channel && this.places.get(cidOf(channel, thread));
+    if (!p && channel && thread) { // (a post too old for the list)
+      const d = await this.ask('thread_get', { thread_id: thread }, 6000).catch(() => null);
+      if (d?.thread?.parent_channel === channel) { this.#addPost(d.thread, channel); p = this.places.get(cidOf(channel, thread)); }
+    }
+    if (!p || !['text', 'forum'].includes(p.type)) return { cid: null, mid: null };
+    if (p.type === 'forum') return { cid: p.cid, mid: null };
     if (message && !this.ids.num(message)) {
       const d = await this.ask('messages_batch', { ...this.#at(p), ids: [message] }, 6000).catch(() => null);
       for (const m of d?.messages || []) if (m?.id && m.timestamp) this.#keep(m, p.cid);
@@ -350,8 +396,13 @@ export class OcClient {
     const to = reply && this.ids.get(reply)?.uuid;
     const d = await this.ask('message_new', { ...this.#at(place), content, ...(files.length ? { attachments: files } : {}), ...(to ? { reply_to: to, ping: true } : {}) }, 20000);
     if (d.cmd !== 'message_new' || !d.message) throw new OcError(said(d.val || d.reason));
-    place.last = d.message.id; place.lastAt = d.message.timestamp;
+    this.#newest(place, d.message);
     return this.message(d.message, cid);
+  }
+  #newest(p, m) {
+    if (p.last === m.id) return;
+    p.last = m.id; p.lastAt = m.timestamp;
+    if (p.raw) { p.post.count++; Object.assign(p.raw, { last_message_id: m.id, last_message: m.timestamp, message_count: p.post.count }); }
   }
   async #react(num, emoji, on) {
     const { uuid, place, raw } = this.#found(num);
@@ -466,7 +517,7 @@ export class OcClient {
       case 'message_new':
         if (!m.message?.id) return;
         if (!at) { if (m.thread_id) this.#refreshChannels(); return; } // (an old post somebody wrote in again: it's back on the list)
-        at.last = m.message.id; at.lastAt = m.message.timestamp;
+        this.#newest(at, m.message);
         this.emit({ type: 'chat_message', message: this.message(m.message, at.cid) });
         return;
       case 'message_edit': {
@@ -507,7 +558,7 @@ export class OcClient {
         return;
       }
       case 'unreads_update': case 'unreads_ack': {
-        const key = m.thread_id || m.channel;
+        const key = m.thread_id ? `thread/${m.thread_id}` : m.channel;
         if (!key) return;
         this.unreads[key] = { ...(this.unreads[key] || {}), last_viewed: m.last_viewed, unread_count: 0, ping_count: 0 };
         if (at && m.cmd === 'unreads_update') this.emit({ type: 'chat_read_sync', sid: this.sid, channel: at.cid, id: String(ms(m.last_viewed) * 1000 + 999) });
@@ -539,13 +590,16 @@ export class OcClient {
         return;
       }
       case 'server_update': {
-        this.hs = { ...this.hs, server: { ...this.hs?.server, ...Object.fromEntries(['name', 'icon', 'banner'].filter(k => k in m).map(k => [k, m[k]])) } };
+        this.hs = { ...this.hs, server: { ...this.hs?.server, ...Object.fromEntries(['name', 'icon', 'banner', 'thread_tags'].filter(k => k in m).map(k => [k, m[k]])) } };
         const { role: _r, perms: _p, invite: _i, ...server } = this.serverView(), i = this.info;
         this.emit({ type: 'instance_update', settings: { name: i.name, icon_url: i.icon_url, community: i.community } });
         this.emit({ type: 'chat_server_update', server });
+        if ('thread_tags' in m) this.#refreshChannels();
         return;
       }
       case 'channels_get': this.#refreshChannels(); return;
+      case 'thread_delete': this.extra.delete(String(m.thread_id || m.id)); this.#refreshChannels(); return;
+      case 'thread_update': if (m.thread?.id && this.extra.has(String(m.thread.id))) this.extra.set(String(m.thread.id), { ...this.extra.get(String(m.thread.id)), ...m.thread }); this.#refreshChannels(); return;
       default:
         if (/^(channel|threads?)_/.test(m.cmd)) this.#refreshChannels();
         else if (/^(roles?_|user_roles?_|self_role)/.test(m.cmd)) this.#refreshRoles();
@@ -557,7 +611,7 @@ export class OcClient {
     }
   }
   stickerViews() { return this.stickers.map(({ oid: _, ...s }) => s); }
-  #channelsChanged() { this.emit({ type: 'chat_channels_update', server: this.sid, categories: this.categories, channels: this.channelViews() }); }
+  #channelsChanged() { this.emit({ type: 'chat_channels_update', server: this.sid, categories: [], channels: this.channelViews() }); }
   #refreshChannels() { this.#soon('channels', async () => { const d = await this.ask('channels_get'); await this.#counts(); this.#setChannels(await this.#withThreads(d.val)); this.#channelsChanged(); }); }
   #refreshRoles() {
     this.#soon('roles', async () => {
@@ -591,7 +645,7 @@ export class OcClient {
     if (a === 'servers' && !b && get) { await this.#counts(); return { servers: [this.serverView()] }; }
     if (a === 'servers' && b) {
       if (b !== this.sid) throw new OcError('server_not_found', 404);
-      if (!c && get) { await this.#counts(); return { server: this.serverView(), categories: this.categories, roles: this.roleViews(), voice: {}, channels: this.channelViews() }; }
+      if (!c && get) { await this.#counts(); return { server: this.serverView(), categories: [], roles: this.roleViews(), voice: {}, channels: this.channelViews() }; }
       if (c === 'join') return { server: this.serverView() }; // (signed in is joined)
       if (c === 'leave') { await this.ask('user_leave'); this.env.onSession?.(null); this.setPassword(null); this.emit({ type: 'chat_server_removed', server: this.sid, reason: 'left' }); this.#end(REFUSED, 'oc_left'); return { ok: true }; }
       if (get && c === 'search') return this.#search(this.channels.filter(x => x.type === 'text'), q.get('q'));
@@ -608,7 +662,14 @@ export class OcClient {
       if (c === 'messages' && method === 'POST') { const message = await this.#post(b, data); this.emit({ type: 'chat_message', message }); return { message }; }
       if (c === 'read') { await this.#read(b, data.id); return { ok: true }; }
       if (c === 'pins' && get) { const r = await this.ask('messages_pinned', this.#at(p)); return { messages: (await this.#page(r.messages || r.val, p)).map(m => ({ ...m, pinned: true })).reverse() }; }
-      if (c === 'search' && get) return this.#search([p], q.get('q'));
+      if (c === 'search' && get) return this.#search(p.type === 'forum' ? this.channels.filter(x => x.forum === p.cid) : [p], q.get('q'));
+      if (c === 'posts' && method === 'POST') return this.#newPost(p, data);
+      if (c === 'posts' && get && p.type === 'forum') { // the next ones down
+        this.wanted.set(p.channel, (this.wanted.get(p.channel) || POSTS) + POSTS);
+        this.#setChannels(await this.#withThreads(this.raw));
+        this.#channelsChanged();
+        return { more: this.hasMore.has(p.channel) };
+      }
       if (c === 'viewers' && get) {
         const sees = this.#views(p);
         return sees.length === this.users.size ? { all: true } : { all: false, ids: sees.map(x => this.view(x).id) };

@@ -1,4 +1,5 @@
 // originChats servers behind Ember's own frames (src/chat/oc): the door, ids, messages, and which servers Discover lists
+import { SIDE_MAX, listPosts, sidePosts } from '../src/chat/oc/posts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcClient, FRESH, REFUSED, readHandshake } from '../src/chat/oc/client.js';
@@ -50,7 +51,9 @@ test('signing in: the validator goes with nookara.cc, the session is kept', asyn
   const { servers: [s] } = await (await r.c.request('/chat/servers')).json();
   assert.equal(s.name, 'Cove');
   const d = await (await r.c.request(`/chat/servers/${s.sid}`)).json();
-  assert.deepEqual(d.channels.map(x => [x.category, x.name]), [['', 'general'], ['help', 'First post'], ['help', 'Not mine']]); // (no voice, a forum is a category of its posts)
+  const help = d.channels.find(x => x.type === 'forum').cid;
+  assert.deepEqual(d.channels.map(x => [x.type, x.name, x.forum]), [['text', 'general', undefined], ['forum', 'help', undefined], ['text', 'First post', help], ['text', 'Not mine', help]]); // (no voice, a forum is a channel and its posts say which one they're in)
+  assert.deepEqual(d.categories, []);
 });
 
 test('a refusal says why and asks for the right thing', async () => {
@@ -175,7 +178,64 @@ test('a channel link in a message is the channel here, and goes out as their lin
 });
 
 test('channel icons: their picture, else the one its name gets there', () => {
-  const ch = (name, icon) => layout([{ name, type: 'text', icon }]).list[0].icon;
+  const ch = (name, icon) => layout([{ name, type: 'text', icon }])[0].icon;
   assert.equal(ch('rules', 'https://a.b/i.png'), 'https://a.b/i.png'); assert.equal(ch('rules', 'javascript:1'), 'scroll-text');
   assert.equal(ch('general'), null); assert.equal(iconOfName('announcements'), 'megaphone'); assert.equal(iconOfName('bot-commands'), null);
+});
+
+test('forums: more posts, an old one by its link, making one', async () => {
+  const all = Array.from({ length: 120 }, (_, i) => ({ id: `p${i}`, name: `Post ${i}`, parent_channel: 'help', created_by: 'mist', created_at: 1796400000 - i, message_count: 3, last_message_id: `m${i}`, last_message: 1796400000 - i, participants: i ? ['mist'] : ['mist', ME.username], tags: ['pl', 'old'] }));
+  const r = rig({ hs: hello({ server: { name: 'Cove', url: ORIGIN, thread_tags: [{ id: 'pl', name: 'planned', color: '#00ff00' }] } }) }); const WS = r.c.env.WebSocket, plain = WS.prototype.send;
+  let made = null;
+  WS.prototype.send = function (t) {
+    const m = JSON.parse(t), say = x => queueMicrotask(() => this.say({ ...x, listener: m.listener }));
+    if (m.cmd === 'threads_get') { const at = Number(m.cursor || 0), val = all.slice(at, at + m.limit); r.sent.push(m); say({ cmd: 'threads_get', val, has_more: at + m.limit < all.length, ...(at + m.limit < all.length ? { next_cursor: String(at + m.limit) } : {}) }); return; }
+    if (m.cmd === 'thread_get') { say(m.thread_id === 'p119' ? { cmd: 'thread_get', thread: all[119] } : { cmd: 'error', val: 'Thread not found' }); return; }
+    if (m.cmd === 'thread_create') { made = m; say({ cmd: 'thread_create', channel: 'help', thread: { id: 'mine', name: m.name, parent_channel: 'help', created_by: ME.username, created_at: 1796400002, message_count: 0, participants: [ME.username], tags: [] } }); return; }
+    plain.call(this, t);
+  };
+  r.go(); await r.c.whenReady();
+  const posts = () => r.c.channelViews().filter(c => c.forum), forum = r.c.channelViews().find(c => c.type === 'forum');
+  assert.equal(posts().length, 50); assert.equal(forum.more, true); assert.equal(forum.can_create, true); assert.equal(forum.can_post, false);
+  assert.equal(posts()[0].post.joined, true); assert.equal(posts()[1].post.joined, false);
+  assert.equal(posts()[0].post.by.display_name, 'mist'); assert.deepEqual(posts()[0].post.tags.map(t => t.name), ['planned', 'old']);
+  assert.deepEqual(await (await r.c.request(`/chat/channels/${forum.cid}/posts`)).json(), { more: true });
+  assert.equal(posts().length, 100);
+  assert.deepEqual(await (await r.c.request(`/chat/channels/${forum.cid}/posts`)).json(), { more: false });
+  assert.equal(posts().length, 120);
+  r.c.wanted.clear(); r.c.extra.clear();
+  // unread: kept under thread/<id>; a post I had nothing to do with isn't, unless it names me
+  r.c.unreads = { 'thread/p0': { unread_count: 2 }, 'thread/p1': { unread_count: 3 }, 'thread/p2': { unread_count: 1, ping_count: 1 }, 'thread/p3': { unread_count: 4, last_viewed: 1796300000 } };
+  assert.deepEqual(posts().slice(0, 5).map(c => [c.unread, c.unread_count, c.mentions]), [[true, 2, 0], [false, 0, 0], [true, 1, 1], [true, 4, 0], [false, 0, 0]]);
+  r.say({ cmd: 'unreads_update', channel: 'help', thread_id: 'p3', last_viewed: 1796400000 }); assert.equal(posts()[3].unread, false);
+  // a link to the forum, to a post that's too old for the list, to one that's gone
+  assert.equal((await r.c.placeOf({ channel: 'help' })).cid, forum.cid);
+  const back = rig(); // (a fresh client only knows the first 50)
+  back.c.env.WebSocket.prototype.send = WS.prototype.send; back.go(); await back.c.whenReady();
+  const old = await back.c.placeOf({ channel: 'help', thread: 'p119' });
+  assert.ok(old.cid); assert.equal(back.c.channelViews().find(c => c.cid === old.cid).name, 'Post 119'); assert.equal(back.frames.at(-1).type, 'chat_channels_update');
+  assert.equal((await back.c.placeOf({ channel: 'help', thread: 'nope' })).cid, null);
+  // making one: it's there at once, with its first message in it
+  const d = await (await r.c.request(`/chat/channels/${forum.cid}/posts`, { method: 'POST', body: JSON.stringify({ name: ' New idea ', message: 'hello', tags: ['planned'] }) })).json();
+  assert.deepEqual([made.channel, made.name, made.tags], ['help', 'New idea', ['planned']]);
+  const sent = r.sent.findLast(m => m.cmd === 'message_new');
+  assert.deepEqual([sent.channel, sent.thread_id, sent.content, d.failed], ['help', 'mine', 'hello', null]);
+  const mine = r.c.channelViews().find(c => c.cid === d.cid);
+  assert.equal(mine.name, 'New idea'); assert.equal(mine.post.count, 1);
+  r.say({ cmd: 'thread_delete', channel: 'help', thread_id: 'mine' });
+  assert.equal(r.c.extra.size, 0);
+});
+
+test('which posts show under a forum, and their order in it', () => {
+  const p = (cid, o = {}) => ({ cid, name: o.name || cid, last_message_id: String((o.at || 1) * 1000), post: { created_at: o.made || 1, joined: !!o.joined, pinned: !!o.pinned, tags: o.tags || [] }, un: o.un, pings: o.pings || 0 });
+  const show = (list, open) => sidePosts(list, { open, unread: c => !!c.un, pings: c => c.pings }).map(c => c.cid);
+  const list = [p('a'), p('b', { un: true }), p('c', { un: true, joined: true, made: 3 }), p('d', { pings: 2, made: 2 }), p('e', { joined: true })];
+  assert.deepEqual(show(list, null), ['d', 'c']);
+  assert.deepEqual(show(list, 'a'), ['a', 'd', 'c']);
+  const many = Array.from({ length: 20 }, (_, i) => p(`x${i}`, { un: true, joined: true, at: i + 1 }));
+  assert.equal(show(many, 'x0').length, SIDE_MAX); assert.ok(show(many, 'x0').includes('x0')); assert.ok(show(many, 'x0').includes('x19'));
+  const posts = [p('one', { at: 1, made: 9 }), p('two', { at: 5, made: 2, tags: [{ id: 't' }] }), p('pin', { at: 0, made: 1, pinned: true })];
+  const order = o => listPosts(posts, o).map(c => c.cid);
+  assert.deepEqual(order(), ['pin', 'two', 'one']); assert.deepEqual(order({ sort: 'new' }), ['pin', 'one', 'two']);
+  assert.deepEqual(order({ q: 'TW' }), ['two']); assert.deepEqual(order({ tag: 't' }), ['two']);
 });

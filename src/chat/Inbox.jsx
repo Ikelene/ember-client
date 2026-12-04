@@ -24,7 +24,7 @@ export function Inbox() {
   const unreadRows = useUnreadRows();
   const servers = useNotifyingServers();
   // Mark all read also covers new messages that didn't notify, so they don't have to be listed here
-  const quiet = useChat(s => s.servers.filter(v => !isMuted(v.sid) && serverUnreadCount(v, { channels: s.detail[v.sid]?.channels, unread: s.unread, unreadN: s.unreadN, muted: cid => isMuted(cid) })).map(v => v.sid).join(' '));
+  const quiet = useChat(s => s.servers.filter(v => !isMuted(v.sid) && serverUnreadCount(v, { channels: s.detail[v.sid]?.channels, unread: s.unread, unreadN: s.unreadN, muted: cid => effectiveNotify(cid, v.sid).muted })).map(v => v.sid).join(' '));
   const anyUnread = useChat(s => s.notifUnread > 0) || servers.length > 0 || !!quiet;
   const markAll = () => { readNotifs('all'); new Set([...servers.map(s => s.sid), ...quiet.split(' ').filter(Boolean)]).forEach(sid => markServerRead(sid)); };
   return (

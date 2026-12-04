@@ -8,6 +8,7 @@ import DiscoverPage, { DiscoverSidebar } from '../chat/DiscoverPage.jsx';
 
 import { TooltipHost } from '../chat/Tooltip.jsx';
 import { OcAbout, OcInvite, OcJoin } from '../chat/oc/OcDialogs.jsx';
+import { ForumCrumb, OcForum } from '../chat/oc/OcForum.jsx';
 import { RoturAskHost } from '../chat/RoturSignIn.jsx';
 import { isOc } from '../chat/instances.js';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
@@ -591,7 +592,7 @@ function ChatPage() {
   const sdm = view.kind === 'channel' && view.dm ? view.dm : null; // a DM on a homeserver: a one-channel server underneath
   // a homeserver DM's name: who it is with (username@domain), from the DM list; the host's own name for it until that's there
   const sdmName = useChat(s => { if (!sdm) return null; const d = s.social.dms.find(x => x.id === sdm); return (d && dmTitle(d, socialAccount(s)?.domain || '')) || s.detail[view.sid]?.server?.name || null; });
-  useEffect(() => { document.title = `${unreadCount ? `(${unreadCount > 999 ? '999+' : unreadCount}) ` : ''}${sdm ? sdmName || 'Conversation' : channel ? `#${channel.name} - ${detail.server.name}` : view.kind === 'instance' ? gateName || 'Server' : view.kind === 'dm' ? displayNameOf(view.username) || view.username : view.kind === 'notes' ? 'Personal Notes' : group ? group.name : 'Home'} | Ember`; }, [unreadCount, channel, detail, view, group, gateName, sdmName]);
+  useEffect(() => { document.title = `${unreadCount ? `(${unreadCount > 999 ? '999+' : unreadCount}) ` : ''}${sdm ? sdmName || 'Conversation' : channel ? `${channel.forum || channel.type === 'forum' ? '' : '#'}${channel.name} - ${detail.server.name}` : view.kind === 'instance' ? gateName || 'Server' : view.kind === 'dm' ? displayNameOf(view.username) || view.username : view.kind === 'notes' ? 'Personal Notes' : group ? group.name : 'Home'} | Ember`; }, [unreadCount, channel, detail, view, group, gateName, sdmName]);
   const locked = useChat(s => s.locked); // staff switched Ember and DMs off for the account (store.js lockAccount)
   const waking = view.kind === 'channel' && !!detail?.cached; // its kept channel list: still connecting
   const wakeStatus = useChat(s => { if (!waking || !isInst(view.sid)) return null; const i = s.instances.find(x => x.origin === instOf(view.sid)); return i && ['insufficient_scope', 'unauthorized', 'invalid_session'].includes(i.error) ? 'error' : i?.status; });
@@ -626,7 +627,7 @@ function ChatPage() {
   const title = sdm
     ? { icon: <AtSign size={34} />, big: sdmName || 'Conversation', sub: 'This is the start of the conversation. The lock at the top shows if it is end-to-end encrypted.' }
     : isServer
-    ? { icon: <ChIcon size={34} />, big: `Welcome to #${channel?.name || ''}`, sub: channel?.topic || `This is the start of the #${channel?.name} channel.` }
+    ? channel?.forum ? { icon: <ChIcon size={34} />, big: channel.name, sub: channel.post?.by ? `A post by ${channel.post.by.display_name || channel.post.by.username}` : 'This is the start of the post.' } : { icon: <ChIcon size={34} />, big: `Welcome to #${channel?.name || ''}`, sub: channel?.topic || `This is the start of the #${channel?.name} channel.` }
     : modView
       ? { icon: <ShieldCheck size={34} />, big: view.username ? `Moderator chat with ${view.username}` : 'Nookara Moderator Chat', sub: view.username ? `They see these as "Nookara Administrator" - never who sent them. Only Nookara staff see the names.` : "Messages from Nookara's admins. You can't reply here - if you need to answer, use nookara.cc/support." }
     : notesView
@@ -695,7 +696,7 @@ function ChatPage() {
               <button type="button" className="vc-ico-btn vc-burger" onClick={openDrawer} title="Menu"><Menu size={19} /><DrawerBadge /></button>
               <button type="button" className="vc-ico-btn vc-back" onClick={openDrawer} title="Back to your chats" aria-label="Back to your chats"><ChevronLeft size={22} /><DrawerBadge /></button>
               {sdm && <SocialDmHead id={sdm} />}
-              {isServer && <><ChIcon size={20} className="vc-head-ico" /><b className="vc-head-name">{channel?.name || ''}</b>{(channel?.bridges || (channel?.bridged ? [channel.bridged] : [])).map(link => <span key={link.platform} className="vc-bridge-tag" title={link.platform === 'matrix' ? `Bridged with the Matrix room ${link.name}` : `Bridged with #${link.name} in the linked ${link.platform === 'discord' ? 'Discord' : 'Fluxer'} community`}><PlatformIcon p={link.platform} size={14} /> {link.platform === 'matrix' ? '' : '#'}{link.name}</span>)}{channel?.type === 'logs' && channel.config?.mode === 'cloudlink' && <span className="vc-bridge-tag" title={`Bridged with CloudLink (${channel.config.url}${channel.config.room ? `, room ${channel.config.room}` : ''}) - messages go both ways. Type !online to see who's there.`}><PlatformIcon p="cloudlink" size={14} /> CloudLink</span>}{channel?.topic && <span className="vc-head-topic" title={channel.topic}>{channel.topic}</span>}</>}
+              {isServer && <>{channel?.forum ? <ForumCrumb sid={view.sid} forum={channel.forum} /> : <ChIcon size={20} className="vc-head-ico" />}<b className="vc-head-name">{channel?.name || ''}</b>{(channel?.bridges || (channel?.bridged ? [channel.bridged] : [])).map(link => <span key={link.platform} className="vc-bridge-tag" title={link.platform === 'matrix' ? `Bridged with the Matrix room ${link.name}` : `Bridged with #${link.name} in the linked ${link.platform === 'discord' ? 'Discord' : 'Fluxer'} community`}><PlatformIcon p={link.platform} size={14} /> {link.platform === 'matrix' ? '' : '#'}{link.name}</span>)}{channel?.type === 'logs' && channel.config?.mode === 'cloudlink' && <span className="vc-bridge-tag" title={`Bridged with CloudLink (${channel.config.url}${channel.config.room ? `, room ${channel.config.room}` : ''}) - messages go both ways. Type !online to see who's there.`}><PlatformIcon p="cloudlink" size={14} /> CloudLink</span>}{channel?.topic && <span className="vc-head-topic" title={channel.topic}>{channel.topic}</span>}</>}
               {sysDM && <><b className="vc-head-name">Nookara</b><span className="vc-head-topic">Notices about your account</span></>}
               {modView && <><ShieldCheck size={20} className="vc-head-ico" /><b className="vc-head-name">{view.username ? `Moderator chat: ${view.username}` : 'Nookara Moderator Chat'}</b><span className="vc-head-topic">{view.username ? 'You write as Nookara Administrator' : 'From Nookara\'s admins - read only'}</span></>}
               {view.kind === 'dm' && !sysDM && (
@@ -722,7 +723,7 @@ function ChatPage() {
                 {view.kind === 'dm' && !sysDM && <DmCallBar username={view.username} />}
                 {sdm && <DmFlagBanner id={sdm} />}
                 {view.kind === 'dm' && !sysDM && view.username && <NookaraDmFlagBanner username={view.username} />}
-                {wakeGate ? <InstanceGate origin={instOf(view.sid)} /> : !waking && channel?.type === 'game' && !(channel.config?.setup && channel.config?.purpose === 'chat') ? <GameChannel channel={channel} sid={view.sid} /> : !waking && channel?.type === 'voice' ? <VoiceView channel={channel} sid={view.sid} /> : !waking && channel?.type === 'roles' ? <RoleShop channel={channel} /> : !waking && channel?.type === 'starboard' ? <Starboard channel={channel} sid={view.sid} /> : !waking && channel?.type === 'link' ? (
+                {wakeGate ? <InstanceGate origin={instOf(view.sid)} /> : !waking && channel?.type === 'game' && !(channel.config?.setup && channel.config?.purpose === 'chat') ? <GameChannel channel={channel} sid={view.sid} /> : !waking && channel?.type === 'voice' ? <VoiceView channel={channel} sid={view.sid} /> : !waking && channel?.type === 'roles' ? <RoleShop channel={channel} /> : !waking && channel?.type === 'starboard' ? <Starboard channel={channel} sid={view.sid} /> : !waking && channel?.type === 'forum' ? <OcForum channel={channel} sid={view.sid} /> : !waking && channel?.type === 'link' ? (
                   <div className="vc-linkch">
                     <ExternalLink size={34} />
                     <h2>#{channel.name}</h2>
@@ -738,7 +739,7 @@ function ChatPage() {
                 {!waking && channel?.type === 'game' && <GameOfflineNote channel={channel} />}
                 <Composer view={view} sendOff={waking} locked={!waking && ((isServer && !canPost) || sysDM || (modView && !view.username))} lockedText={sysDM ? "These are Nookara's own notices - there's no one to reply to here." : modView ? "This is a message from Nookara's admins - you can't reply here." : detail?.server?.read_only ? 'This server is read-only.' : lockedTextFor(channel)}
  replyTo={replyTo} setReplyTo={setReplyTo}
-                  placeholder={waking ? 'Connecting to the chat server...' : modView ? `Message ${view.username} as Nookara Administrator` : notesView ? 'Write a note to yourself' : sdm ? `Message ${sdmName || ''}` : isServer ? `Message #${channel?.name || ''}${channel?.type === 'game' ? ' (also shows in Minecraft)' : ''}` : view.kind === 'dm' ? `Message @${view.username}` : `Message ${group?.name || 'the group'}`} /></>}
+                  placeholder={waking ? 'Connecting to the chat server...' : modView ? `Message ${view.username} as Nookara Administrator` : notesView ? 'Write a note to yourself' : sdm ? `Message ${sdmName || ''}` : isServer && channel?.forum ? 'Reply to this post' : isServer ? `Message #${channel?.name || ''}${channel?.type === 'game' ? ' (also shows in Minecraft)' : ''}` : view.kind === 'dm' ? `Message @${view.username}` : `Message ${group?.name || 'the group'}`} /></>}
               </div>
             </div>
             </div>

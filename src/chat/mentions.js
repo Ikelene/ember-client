@@ -63,8 +63,8 @@ function useChannelItems(view, q) {
   return useMemo(() => {
     if (q == null || !list) return [];
     const t = q.toLowerCase();
-    return list.filter(c => c.name.includes(t)).sort((a, b) => (b.name.startsWith(t) - a.name.startsWith(t)) || a.position - b.position).slice(0, 10)
-      .map(c => ({ kind: 'channel', key: c.cid, label: c.name, token: channelToken(c.cid), channel: c, hint: c.category || '' }));
+    return list.filter(c => c.name.toLowerCase().includes(t)).sort((a, b) => !!a.forum - !!b.forum || (b.name.toLowerCase().startsWith(t) - a.name.toLowerCase().startsWith(t)) || a.position - b.position).slice(0, 10)
+      .map(c => ({ kind: 'channel', key: c.cid, label: c.name, token: channelToken(c.cid), channel: c, hint: c.category || (c.forum && list.find(x => x.cid === c.forum)?.name) || '' }));
   }, [q, list]);
 }
 

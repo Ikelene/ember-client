@@ -24,14 +24,14 @@ export const ocText = code => (String(code).startsWith('oc:') ? String(code).sli
 // what the server asks for at the door -> the field the join dialog shows
 export const ocAsks = code => ({ oc_password_required: 'password', oc_password_incorrect: 'password', oc_application_required: 'application', oc_not_whitelisted: 'application', oc_invite_required: 'invite', oc_invite_invalid: 'invite' })[code] || null;
 
-export const OC_WORKS = 'Reading and sending messages, replies, edits, reactions, pins, emoji, stickers, mentions, search, posts in forums and who is online.';
+export const OC_WORKS = 'Reading and sending messages, replies, edits, reactions, pins, emoji, stickers, mentions, search, forums and their posts, and who is online.';
 export const OC_LIMITS = [
   ['Files', 'What you send is stored on Nookara, not on their server: in your account storage or in temporary storage, like in DMs. Pick one when you send a file, or set it for good in Settings.'],
   ['Notifications', "Nothing is pushed to you while Ember is closed. Mute settings stay on this device."],
   ['Direct messages', "You can't message people there privately yet."],
   ['Voice', "Voice channels don't show. Their calls can't be joined from Ember."],
   ['Signed messages and encryption', "Messages can't be signed or verified there."],
-  ['Server tools', "Settings, roles, paid roles, polls, slash commands, nicknames and new forum posts don't work from Ember."],
+  ['Server tools', "Settings, roles, paid roles, polls, slash commands, nicknames, and renaming, locking or deleting forum posts don't work from Ember."],
   ['Search', 'Searching the whole server looks through the 20 channels used last.'],
 ];
 

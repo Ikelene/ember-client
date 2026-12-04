@@ -18,6 +18,7 @@ import { inviteLinkFor, fullHandle, nookaraDomain } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
 import { OcChip, OcIcon } from './oc/OcMark.jsx';
 import { OcStrip } from './oc/OcDialogs.jsx';
+import { sidePosts } from './oc/posts.js';
 import { useServerHome } from './serverHome.js';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
 import { nookaraDmRows } from './social.js';
@@ -364,7 +365,20 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const cats = d.categories || [];
   // uncategorised channels first, then each category in its order (empty ones too)
   const groups = [{ name: '', list: [] }, ...cats.map(name => ({ name, list: [] }))];
-  for (const c of d.channels) (groups.find(g => g.name === (c.category || '')) || groups[0]).list.push(c);
+  // (a forum's posts are in the forum: only the few that matter now sit under it here, the others just mark it)
+  const isUnread = c => !!(c.unread || unread[`c:${c.cid}`]) && !effectiveNotify(c.cid, sid).muted;
+  const pingsOf = c => (effectiveNotify(c.cid, sid).muted ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0));
+  const hidden = {}; // forum cid -> { unread, pings } of the posts that don't show
+  for (const c of d.channels) {
+    if (c.forum) continue;
+    const { list } = groups.find(g => g.name === (c.category || '')) || groups[0];
+    list.push(c);
+    if (c.type !== 'forum') continue;
+    const posts = d.channels.filter(x => x.forum === c.cid), shown = sidePosts(posts, { open: view.cid, unread: isUnread, pings: pingsOf });
+    const rest = posts.filter(x => !shown.includes(x));
+    hidden[c.cid] = { unread: rest.some(isUnread), pings: rest.reduce((n, x) => n + pingsOf(x), 0) };
+    list.push(...shown);
+  }
   const toggle = n => setClosed(s => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
 
   // ── rearranging (Manage channels): drag channels between / within categories, drag categories around ──
@@ -486,11 +500,11 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
               {g.list.map((c, i) => {
                 const on = view.cid === c.cid;
                 const muted = effectiveNotify(c.cid, sid).muted;
-                const un = !on && !muted && (c.unread || unread[`c:${c.cid}`]);
-                const pings = on ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0);
+                const un = !on && !muted && (c.unread || unread[`c:${c.cid}`] || hidden[c.cid]?.unread);
+                const pings = on ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0) + (hidden[c.cid]?.pings || 0);
                 return (
                   <Fragment key={c.cid}>
-                  <div className={`vc-ch${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}`} style={{ '--i': i }}
+                  <div className={`vc-ch${c.forum ? ' post' : ''}${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}`} style={{ '--i': i }}
                     draggable={canChannels} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.cid); setTimeout(() => setDrag({ kind: 'channel', id: c.cid }), 0); }}
                     onDragOver={e => { if (drag?.kind !== 'channel' || drag.id === c.cid) return; e.preventDefault(); setDropAt(c.cid); }}
                     onDrop={e => { e.preventDefault(); if (drag?.kind === 'channel') dropChannel(c.category || '', c.cid); }}
@@ -504,7 +518,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                       },
                     })}>
                     <button type="button" className="vc-ch-btn" onClick={() => { if (c.type === 'link') { openLinkChannel(c); return; } if (c.type === 'voice') joinVoice(`bf_${c.cid}`, { kind: 'channel', sid, cid: c.cid }); go({ kind: 'channel', sid, cid: c.cid }); }} title={c.type === 'link' ? c.config?.url : (c.topic || c.name)}>
-                      <ChannelIcon c={c} /> <span>{c.name}</span>{c.type === 'game' && !c.config?.setup && <i className="vc-game-setup-dot" title="Needs setup (only admins see it)" />}
+                      <ChannelIcon c={c} size={c.forum ? 15 : 17} /> <span>{c.name}</span>{c.type === 'game' && !c.config?.setup && <i className="vc-game-setup-dot" title="Needs setup (only admins see it)" />}
                     </button>
                     {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} />}
                     {c.type !== 'voice' && <RecentPosters cid={c.cid} base={c.recent} />}

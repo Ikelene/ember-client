@@ -115,29 +115,31 @@ export const bitNames = bits => Object.keys(NAMES).filter(n => (bits & NAMES[n])
 export const overwriteFor = (myId, bits) => [{ type: 'member', id: myId, allow: bits & ALL, deny: ALL & ~bits }];
 
 // ── channels ──
-// -> [{ cid, name, channel, thread, type, category, permissions, locked, ... }] in the server's order, and the categories
-// A forum is a category with its recent posts as channels; a separator starts nothing (it has no name) and is left out.
-export const MAX_THREADS = 50;
+// -> [{ cid, name, channel, thread, type, permissions, locked, ... }] in the server's order
+// A forum is a channel of its own, followed by its posts: those are channels too, with `forum` = the cid of the one they're in, so Ember
+// can leave them out of the channel list and list them in the forum instead (OcForum.jsx). A separator (it has no name) is left out.
+export const threadTags = list => (Array.isArray(list) ? list : []).map(t => (typeof t === 'string' ? { id: t, name: t } : { id: str(t?.id) || str(t?.name), name: str(t?.name), color: colorOf(t?.color), icon: httpUrl(t?.icon) })).filter(t => t.name);
 export function layout(channels) {
-  const out = [], categories = [];
-  const uniq = (name, used) => { let n = name, i = 2; while (used.has(n)) n = `${name} ${i++}`; used.add(n); return n; };
-  const cats = new Set();
+  const out = [];
   for (const c of channels || []) {
     const name = str(c?.name);
     if (!name || c.type === 'separator') continue;
     if (c.type === 'forum') {
-      const category = uniq(str(c.display_name) || name, cats); categories.push(category);
-      for (const t of (Array.isArray(c.threads) ? c.threads : []).slice(0, MAX_THREADS)) {
+      const forum = cidOf(name);
+      out.push({ cid: forum, name: str(c.display_name) || name, channel: name, thread: null, type: 'forum', icon: httpUrl(c.icon) || iconOfName(name), topic: str(c.description) || str(c.topic), permissions: c.permissions, locked: false });
+      for (const t of Array.isArray(c.threads) ? c.threads : []) {
         if (!t?.id) continue;
-        out.push({ cid: cidOf(name, t.id), name: str(t.name) || 'post', channel: name, thread: String(t.id), type: 'text', category, icon: 'message-circle', topic: '', permissions: c.permissions, locked: !!t.locked || !!t.archived, last: t.last_message_id, lastAt: t.last_message, forum: true });
+        out.push({
+          cid: cidOf(name, t.id), name: str(t.name) || 'post', channel: name, thread: String(t.id), forum, type: 'text', icon: 'message-circle', topic: '', permissions: c.permissions, locked: !!t.locked || !!t.archived, last: t.last_message_id, lastAt: t.last_message,
+          post: { by: str(t.created_by), at: Number(t.created_at) || 0, count: Number(t.message_count) || 0, pinned: !!t.pinned, archived: !!t.archived, locked: !!t.locked, tags: threadTags(t.tags), people: Array.isArray(t.participants) ? t.participants.map(String) : [] }, raw: t,
+        });
       }
       continue;
     }
     const type = c.type === 'voice' ? 'voice' : c.type === 'link' ? 'link' : 'text';
-    out.push({ cid: cidOf(name), name: str(c.display_name) || name, channel: name, thread: null, type, category: '', icon: httpUrl(c.icon) || (type === 'text' ? iconOfName(name) : null), topic: str(c.description) || str(c.topic), permissions: c.permissions, locked: false, last: c.last_message_id, lastAt: c.last_message, url: httpUrl(c.url) || httpUrl(c.link) });
+    out.push({ cid: cidOf(name), name: str(c.display_name) || name, channel: name, thread: null, type, icon: httpUrl(c.icon) || (type === 'text' ? iconOfName(name) : null), topic: str(c.description) || str(c.topic), permissions: c.permissions, locked: false, last: c.last_message_id, lastAt: c.last_message, url: httpUrl(c.url) || httpUrl(c.link) });
   }
-  // uncategorised channels come first in Ember; ones after a forum would jump above it, which is only a matter of looks
-  return { list: out, categories };
+  return out;
 }
 
 // ── message ids ──

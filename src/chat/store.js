@@ -539,7 +539,9 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'chat_message':
       if (m.message?.enc) { openSdm(m.message).then(o => addMessage(`c:${o.channel}`, o)); break; } // a homeserver DM: opened here first
-      addMessage(`c:${m.message.channel}`, m.message); notePoster(m.message); break;
+      addMessage(`c:${m.message.channel}`, m.message); notePoster(m.message);
+      if (inst !== NOOKARA && forumOf(m.message.server, m.message.channel)) set(s => ({ detail: upd(s.detail, m.message.server, d => d && { ...d, channels: d.channels.map(c => (c.cid === m.message.channel && c.last_message_id !== m.message.id ? { ...c, last_message_id: m.message.id, post: { ...c.post, count: (c.post?.count || 0) + 1 } } : c)) }) })); // (the forum's list: moves up)
+      break;
     // Nookara: somebody I can see changed their profile (picture, colour, name, bio ...): patch every cache that holds them, refresh any open
     // profile card, and ask the instances they are on to re-read it too (instances otherwise pick it up on their own 10-15 min schedule)
     case 'user_update':
@@ -2252,7 +2254,7 @@ export function topChannel(d) {
   const cats = d?.categories || [];
   const rank = c => { const i = cats.indexOf(c.category || ''); return c.category && i >= 0 ? i + 1 : 0; };
   const ordered = (d?.channels || []).map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([c]) => c);
-  return ordered.find(c => !['voice', 'link'].includes(c.type)) || ordered[0] || null;
+  return ordered.find(c => !['voice', 'link', 'forum'].includes(c.type) && !c.forum) || ordered[0] || null;
 }
 // ── a small page of each server channel's messages kept in this browser (msgCache.js), shown greyed while that server connects ──
 const savedSig = new Map(); // key -> what was last written (so a socket event that changes nothing writes nothing)
@@ -2304,8 +2306,19 @@ async function wakeServer(sid, tries = 0) {
 export async function refreshServer(sid) {
   if (state.detail[sid]?.server?.dm) return state.detail[sid]; // a DM: what the DM list says is all there is (seedDm)
   const d = await apiFetch(`/chat/servers/${sid}`).catch(e => { refreshFail.set(sid, e?.status || 0); return null; });
-  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)) }));
+  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
   return d;
+}
+// the mentions it counted have the ones counted live in them: those go (they'd be counted twice). Only where the server says its total
+// too (originChats), or the badge on the rail would no longer add up
+function freshMentions(s, sid, d) {
+  const n = d.server?.mentions;
+  if (typeof n !== 'number') return {};
+  const has = new Set((d.channels || []).map(c => c.cid));
+  return {
+    mentions: Object.fromEntries(Object.entries(s.mentions).filter(([cid]) => !has.has(cid))), srvMentions: Object.fromEntries(Object.entries(s.srvMentions).filter(([x]) => x !== sid)),
+    servers: s.servers.map(x => (x.sid === sid ? { ...x, mentions: n } : x)),
+  };
 }
 export async function loadMembers(sid) {
   if (state.detail[sid]?.server?.dm) return;
@@ -3588,10 +3601,19 @@ export async function setNotify(target, patch) {
   } catch (e) { toast(errorText(e.message)); }
 }
 // the channel's setting, else its server's, else "only @mentions"
+const forums = new WeakMap(); // a server's channel list -> post cid -> forum cid (originChats, oc/map.js)
+function forumOf(sid, cid) {
+  const list = cid && isInst(cid) && state.detail[sid]?.channels;
+  if (!list) return null;
+  let m = forums.get(list);
+  if (!m) forums.set(list, m = new Map(list.filter(c => c.forum).map(c => [c.cid, c.forum])));
+  return m.get(cid) || null;
+}
 export function effectiveNotify(cid, sid) {
   const now = Date.now();
-  const ch = state.notify[cid] || {}, sv = state.notify[sid] || {};
-  const muted = !!((ch.muted_until && ch.muted_until > now) || (sv.muted_until && sv.muted_until > now));
+  const up = forumOf(sid, cid), own = state.notify[cid] || {}, fo = (up && state.notify[up]) || {}, sv = state.notify[sid] || {}; // (a post in a forum follows the forum)
+  const ch = own.level && own.level !== 'default' ? own : { ...own, level: fo.level };
+  const muted = !!((ch.muted_until && ch.muted_until > now) || (fo.muted_until && fo.muted_until > now) || (sv.muted_until && sv.muted_until > now));
   const level = ch.level && ch.level !== 'default' ? ch.level : (sv.level && sv.level !== 'default' ? sv.level : 'mentions');
   return { muted, level };
 }
@@ -3636,6 +3658,8 @@ export function setDetailLayout(sid, categories, order) {
 // sending that one left what came in since unread everywhere else)
 const readAll = cid => apiFetch(`/chat/channels/${cid}/read`, { method: 'POST', body: '{}' }).catch(() => {});
 export async function markChannelRead(cid, sid) {
+  const posts = (state.detail[sid]?.channels || []).filter(c => c.forum === cid && (c.unread || c.mentions || state.unread[`c:${c.cid}`])); // (a forum: what's unread in it)
+  if (posts.length) { await Promise.all(posts.map(c => markChannelRead(c.cid, sid))); return; }
   clearMentions(sid, [cid]);
   await readAll(cid);
   channelSeen(sid, cid);

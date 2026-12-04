@@ -40,6 +40,7 @@ export function shopGroups(d) {
 // locked composer wording for each type
 export function lockedTextFor(channel) {
   if (!channel) return null;
+  if (channel.post && (channel.post.locked || channel.post.archived)) return channel.post.locked ? 'This post is locked.' : 'This post is archived.';
   if (channel.type === 'logs' && channel.config?.mode === 'cloudlink') return "You can't send messages in this CloudLink channel.";
   if (channel.type === 'logs') return 'This is a logs channel - only webhooks (and admins) post here.';
   if (channel.type === 'welcome') return 'Join and leave messages show up here.';
