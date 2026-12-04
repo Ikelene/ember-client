@@ -85,10 +85,11 @@ export function StatusSq({ status, username }) {
   return <i title={ghost ? 'Invisible' : undefined} className={`vc-st-sq ${status === 'invisible' ? 'offline' : status}${consoleOn ? ' console' : mobile ? ' mobile' : ''}${ghost ? ' ghost' : ''}`}>{consoleOn ? <ConsoleMark /> : mobile && <PhoneMark sq />}</i>;
 }
 // `ghost`: pass it when the presence is not stored under user.username (an instance's Nookara members); otherwise it is looked up
-export function Avatar({ user, size = 32, status, className = '', ghost: ghostProp }) {
+// `marks`: the same for the phone / console marks: the presence that has them
+export function Avatar({ user, size = 32, status, className = '', ghost: ghostProp, marks }) {
   const [bad, setBad] = useState(false);
-  const consoleOn = useChat(s => !!s.presence[user?.username]?.console) && PHONE_OK.has(status);
-  const mobile = useChat(s => !!s.presence[user?.username]?.mobile) && PHONE_OK.has(status) && !consoleOn;
+  const consoleOn = useChat(s => !!(marks || s.presence[user?.username])?.console) && PHONE_OK.has(status);
+  const mobile = useChat(s => !!(marks || s.presence[user?.username])?.mobile) && PHONE_OK.has(status) && !consoleOn;
   const looked = useChat(s => !!s.presence[user?.username]?.invisible);
   const ghost = ghostProp ?? looked;
   const pfp = user?.pfp;
@@ -307,6 +308,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const ownAccount = useChat(s => plain && isMe && !who?.bot && hasAccountProfile(s.instances?.find(i => i?.origin === who.inst))); // my account on a server with its own: its profile is edited there
   const color = (!plain || p?.server_profile) && isHex(p?.color) ? p.color : '';
   const botSt = plain && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null; // an instance bot: its presence comes with the member row
+  const there = plain ? member?.there || null : null; // somebody on an originChats server: the status that server says
   const status = botSt || presence?.status || 'offline';
   const sub = subtitle(presence);
   const subShown = typeof sub === 'string' && !!presence?.custom && sub === presence.custom ? '' : sub; // (the bubble by the avatar already says it)
@@ -344,9 +346,10 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
       <div className="pe-body">
         <div className="pe-avatar-row">
           <div className="pe-avatar vc-card-av" data-vpb-protect="">
-            <Avatar user={{ username, pfp: plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url }} size={80} status={plain ? botSt || undefined : status} />
+            <Avatar user={{ username, pfp: plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url }} size={80} status={plain ? botSt || (member && 'there' in member ? there?.status || 'offline' : undefined) : status} marks={there || undefined} />
           </div>
           <div className="vc-av-side">
+          {there?.custom && <span className="vc-bubble-wrap"><div className="vc-bubble" title={there.custom}>{there.custom}</div></span>}
           {!plain && presence?.custom && !isMe && (
             <span className="vc-bubble-wrap">
               <div className="vc-bubble" title={presence.custom}>{presence.custom}</div>

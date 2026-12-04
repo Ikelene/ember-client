@@ -5,7 +5,7 @@
 // Nothing of the app is imported: env brings what it needs (index.js), which is also how the node tests drive it.
 import {
   NOOKARA_HOST, BASE_PERMS, MessageIds, allows, attachmentIn, attachmentOut, authCode, bitNames, channelBits, cidOf, eidOf, embedIn, infoFrom, keyIsFor, layout, overwriteFor, threadTags,
-  personOf, reactionIn, rolesFrom, sidOf, splitHost, textIn, textOut,
+  personOf, reactionIn, rolesFrom, sidOf, splitHost, statusIn, textIn, textOut,
 } from './map.js';
 import { emberEmoji } from './emojiLinks.js';
 
@@ -14,7 +14,7 @@ export const REFUSED = 4020; // the virtual socket's close code for "it won't le
 const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
 // the events this understands (the server sends the older names without it)
 const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
-  'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'server_update', 'channels_get', 'mention_tokens_v1'];
+  'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1'];
 // answers to my own commands that are news as well (the rest only answer the question)
 const NEWS = /^(message_(edit|delete|pin|unpin)|reaction_(add|remove)|unreads_ack)$/;
 
@@ -27,7 +27,7 @@ const answer = (status, data) => {
 };
 const ms = t => { const n = Number(t) || 0; return n > 1e11 ? Math.round(n) : Math.round(n * 1000); };
 const cleanName = n => String(n || 'emoji').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^A-Za-z0-9_]/g, '_').slice(0, 32) || 'emoji';
-const isOn = u => !!u?.status && !['offline', 'invisible'].includes(u.status.status || 'offline');
+const isOn = u => !!statusIn(u);
 const isHttp = u => /^https?:/i.test(u || '');
 
 export class OcClient {
@@ -44,6 +44,7 @@ export class OcClient {
     this.ids = new MessageIds(); this.msgs = new Map(); // uuid -> { raw, cid }
     this.timers = new Map();
     this.password = env.load?.('password') || null; this.invite = null; this.application = null; // what to say at the door
+    this.status = null; // my status as it should be there ({ status, text }, index.js), null = leave it alone
   }
   get info() { return this.hs ? infoFrom(this.hs, this.origin) : null; }
   get myRoles() { return this.me?.roles?.length ? this.me.roles : ['user']; }
@@ -126,12 +127,24 @@ export class OcClient {
     this.invite = null; this.application = null;
     this.me = m.user; this.unreads = m.unreads || {};
     this.#put({ cmd: 'capabilities', val: CAPABILITIES });
+    this.#sendStatus(); // (first: it remembers the one from last time, and I may be invisible now)
     await Promise.all([this.#withThreads(m.channels).then(l => this.#setChannels(l)), this.#loadUsers(), this.#loadRoles(), this.#loadEmojis()].map(p => p.catch(() => {})));
     if (this.ws !== ws) return;
     if (!this.users.has(m.user?.id)) this.#user(m.user);
     this.ready = true;
     this.emit({ type: 'auth_success', user: this.view(this.me), instance_admin: false, instance_owner: false });
     for (const w of [...this.waiting]) w();
+  }
+
+  // ── my status there ── (follows my Ember one and never the other way round: two devices would keep changing it back)
+  setStatus(want) {
+    this.status = want;
+    if (this.ready) this.#soon('status', async () => this.#sendStatus(), want?.status === 'invisible' ? 0 : 400);
+  }
+  #sendStatus() {
+    const want = this.status, now = this.me?.status;
+    if (!want || (now?.status === want.status && (now.text || '') === want.text)) return;
+    this.ask('status_set', want).then(d => { if (d.cmd === 'status_set' && this.me) this.me = { ...this.me, status: d.status || want }; }, () => {}); // (timed out there: the next change tries again)
   }
 
   // ── what it knows ──
@@ -279,7 +292,7 @@ export class OcClient {
   memberView(u) {
     const roles = (u.roles || []).map(n => this.roles.find(r => r.key === n)).filter(Boolean);
     const top = roles.filter(r => r.view.color && !r.view.is_default).sort((a, b) => b.view.position - a.view.position)[0];
-    return { ...this.view(u), nick: u.nickname || null, color: top?.view.color || (/^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : null), role: (u.roles || []).includes('owner') ? 'owner' : 'member', roles: roles.filter(r => !r.view.is_default).map(r => r.view.rid), presence: isOn(u) ? 'online' : 'offline', joined_at: null, timeout_until: null };
+    return { ...this.view(u), nick: u.nickname || null, color: top?.view.color || (/^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : null), role: (u.roles || []).includes('owner') ? 'owner' : 'member', roles: roles.filter(r => !r.view.is_default).map(r => r.view.rid), presence: isOn(u) ? 'online' : 'offline', there: statusIn(u), joined_at: null, timeout_until: null };
   }
 
   // ── messages ──
@@ -508,7 +521,7 @@ export class OcClient {
 
   #soon(key, f, wait = 800) { clearTimeout(this.timers.get(key)); this.timers.set(key, setTimeout(() => { this.timers.delete(key); if (this.ready) f().catch(() => {}); }, wait)); }
   #member(u, change = 'role') { this.emit({ type: 'chat_member_update', server: this.sid, member: this.memberView(u), user_id: this.view(u).id, change, member_count: this.users.size }); }
-  #presence(u) { this.emit({ type: 'chat_presence', server: this.sid, user_id: this.view(u).id, presence: isOn(u) ? 'online' : 'offline' }); }
+  #presence(u) { this.emit({ type: 'chat_presence', server: this.sid, user_id: this.view(u).id, presence: isOn(u) ? 'online' : 'offline', there: statusIn(u) }); }
   // a message I have: changed, then shown again
   #changed(uuid, f) { const k = this.msgs.get(uuid); if (k) k.raw = f(k.raw); return k || null; }
   #event(m) {
@@ -580,6 +593,11 @@ export class OcClient {
       case 'status_get': {
         const u = this.named(m.username);
         if (u && m.status) this.#presence(this.#user({ ...u, status: m.status }));
+        return;
+      }
+      case 'user_clients': { // somebody is on another device now
+        const u = this.named(m.username);
+        if (u) this.#presence(this.#user({ ...u, clients: m.clients, devices: m.devices }));
         return;
       }
       case 'nickname_update': case 'nickname_remove': case 'user_update': {

@@ -134,7 +134,7 @@ function set(patch) {
   state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) };
   subs.forEach(f => f());
 }
-const subscribe = f => { subs.add(f); return () => subs.delete(f); };
+export const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 // the homeservers this device uses: their invite links (by address) show as invite cards (inviteLink.js addressInviteRef)
 let homesOf = null;
 subs.add(() => {
@@ -756,7 +756,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'chat_presence': // someone on an Ember server (a bot, or a person on servers with member_presence) connected / left it. Matched by server (instance-namespaced) + principal id
       if (inst === NOOKARA || (m.presence !== 'online' && m.presence !== 'offline') || m.user_id == null) break;
       set(s => ({
-        members: upd(s.members, m.server, list => (list ? list.map(x => (String(x.id) === String(m.user_id) ? { ...x, presence: m.presence } : x)) : list)),
+        members: upd(s.members, m.server, list => (list ? list.map(x => (String(x.id) === String(m.user_id) ? { ...x, presence: m.presence, ...('there' in m ? { there: m.there } : {}) } : x)) : list)),
         commands: s.commands[m.server] ? { ...s.commands, [m.server]: { ...s.commands[m.server], bots: s.commands[m.server].bots.map(b => (String(b.id) === String(m.user_id) ? { ...b, online: m.presence === 'online' } : b)) } } : s.commands,
       }));
       break;
@@ -2397,6 +2397,7 @@ export const closeInteractionModal = () => set({ interactionModal: null });
 export const botPresenceOf = m => (m?.kind === 'bot' && (m.presence === 'online' || m.presence === 'offline') ? m.presence : null);
 // on an Ember server that says who is connected to it (member `presence` 'online' / 'offline' for people, features.member_presence):
 // online only while they're connected there. A Nookara account then shows its Nookara status (idle, dnd, invisible = offline)
+// (an originChats server also says which status: member `there`, oc/map.js statusIn. For a Nookara account the Nookara one comes first)
 const hereConnected = m => (m.presence === 'online' ? true : m.presence === 'offline' ? false : null);
 export function statusOf(sid, m, s = state) {
   if (!isInst(sid)) return s.presence[m.username]?.status || m.presence?.status || 'offline';
@@ -2406,9 +2407,9 @@ export function statusOf(sid, m, s = state) {
   // me: I'm here, whatever the server says (it may not list my own presence, e.g. in a homeserver DM)
   const mine = connections.get(instOf(sid))?.user;
   if (here === null && mine && String(mine.id) === String(m.id)) { const p = s.presence[s.me?.username]?.status; return p && p !== 'invisible' ? p : p === 'invisible' ? 'offline' : 'online'; }
-  if (!isNookara(m.kind) || !s.signedIn) return here ? 'online' : null;
+  if (!isNookara(m.kind) || !s.signedIn) return here ? m.there?.status || 'online' : null;
   const p = s.presence[s.nookaraNames[nookaraId(m)] || m.username];
-  if (here) return p && p.status !== 'offline' ? p.status : p ? 'offline' : 'online'; // (offline on Nookara while connected here = invisible)
+  if (here) return p && p.status !== 'offline' ? p.status : p ? 'offline' : m.there?.status || 'online'; // (offline on Nookara while connected here = invisible)
   return p?.status || 'offline';
 }
 export const presenceFor = (sid, m, s = state) => {
@@ -2419,7 +2420,7 @@ export const presenceFor = (sid, m, s = state) => {
   const mine = connections.get(instOf(sid))?.user;
   if (here === null && mine && String(mine.id) === String(m.id)) return s.presence[s.me?.username] || { status: 'online' }; // (me)
   const p = isNookara(m.kind) && s.signedIn ? s.presence[s.nookaraNames[nookaraId(m)] || m.username] : null;
-  if (here && (!p || p.status === 'offline')) return p ? { status: 'offline' } : { status: 'online' };
+  if (here && (!p || p.status === 'offline')) return p ? { status: 'offline' } : m.there || { status: 'online' };
   return p || null;
 };
 function loadMembersOf(inst) { Object.keys(state.members).filter(k => instOf(k) === inst).forEach(loadMembers); }

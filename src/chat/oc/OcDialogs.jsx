@@ -86,7 +86,7 @@ export function OcJoin({ origin, info: known, invite, then, onClose }) {
           {!closed && (
             <>
               <details className="oc-sum"><summary>What's limited on originChats servers</summary><Limits /></details>
-              <p className="oc-works">The server sees your Nookara username and profile picture. It keeps what you write there, and its own staff and rules apply.</p>
+              <p className="oc-works">The server sees your Nookara username, profile picture and status. It keeps what you write there, and its own staff and rules apply.</p>
               {FIELDS[asks] && <label className="vc-field"><span>{FIELDS[asks][0]}</span><input className="form-input" autoFocus type={FIELDS[asks][1]} autoComplete="off" value={value} onChange={e => setValue(e.target.value)} /></label>}
               {asks === 'application' && <label className="vc-field"><span>Why you'd like to join</span><textarea className="form-input" autoFocus rows={4} maxLength={1000} value={value} onChange={e => setValue(e.target.value)} /></label>}
             </>

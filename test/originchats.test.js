@@ -3,7 +3,7 @@ import { SIDE_MAX, listPosts, sidePosts } from '../src/chat/oc/posts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcClient, FRESH, REFUSED, readHandshake } from '../src/chat/oc/client.js';
-import { keyIsFor, federates, infoFrom, layout, personOf, FEDERATION_COMMANDS } from '../src/chat/oc/map.js';
+import { keyIsFor, federates, infoFrom, layout, personOf, FEDERATION_COMMANDS, statusIn, statusOut } from '../src/chat/oc/map.js';
 import { ocText, ocAsks, parseOcInvite, ocInviteLink } from '../src/chat/oc/text.js';
 import { iconOfName, ocPlaceLink, parseOcLink } from '../src/chat/oc/links.js';
 import { loadOcDirectory, filterOc, forgetOcDirectory } from '../src/chat/oc/directory.js';
@@ -238,4 +238,35 @@ test('which posts show under a forum, and their order in it', () => {
   const order = o => listPosts(posts, o).map(c => c.cid);
   assert.deepEqual(order(), ['pin', 'two', 'one']); assert.deepEqual(order({ sort: 'new' }), ['pin', 'one', 'two']);
   assert.deepEqual(order({ q: 'TW' }), ['two']); assert.deepEqual(order({ tag: 't' }), ['two']);
+});
+
+test('statuses: what goes there and what comes from there', () => {
+  assert.deepEqual(statusOut({ status: 'blue', custom: ' hi ' }), { status: 'online', text: 'hi' });
+  assert.deepEqual(statusOut({ status: 'idle' }), { status: 'idle', text: '' });
+  assert.deepEqual(statusOut({ status: 'invisible', custom: 'secret' }), { status: 'invisible', text: '' });
+  assert.equal(statusOut({ status: 'online', custom: 'x'.repeat(140) }).text.length, 100);
+  for (const p of [null, {}, { status: 'offline' }, { status: 'constructor' }]) assert.equal(statusOut(p), null);
+  assert.deepEqual(statusIn({ status: { status: 'dnd', text: 'busy <emoji:a/b>' }, devices: ['mobile'] }), { status: 'dnd', custom: 'busy', mobile: true, console: false });
+  assert.equal(statusIn({ status: { status: 'online' }, devices: ['mobile', 'computer'] }).mobile, false);
+  for (const u of [{}, { status: { status: 'offline' } }, { status: { status: 'invisible' } }]) assert.equal(statusIn(u), null);
+});
+
+test('statuses on a connection: mine is sent when it differs, theirs reaches the member list', async () => {
+  const r = rig(), sets = () => r.sent.filter(m => m.cmd === 'status_set').map(m => [m.status, m.text]);
+  r.c.setStatus({ status: 'invisible', text: '' });
+  r.go(); await r.c.whenReady();
+  assert.deepEqual(sets(), [['invisible', '']]);
+  const { listener } = r.sent.find(m => m.cmd === 'status_set');
+  r.say({ cmd: 'status_set', status: { status: 'invisible', text: '' }, listener }); await tick();
+  r.c.setStatus({ status: 'dnd', text: 'a' }); r.c.setStatus({ status: 'idle', text: 'b' });
+  await new Promise(y => setTimeout(y, 450));
+  assert.deepEqual(sets(), [['invisible', ''], ['idle', 'b']]); // (one after another: only the last)
+  const last = () => r.frames.filter(f => f.type === 'chat_presence').at(-1);
+  r.say({ cmd: 'status_get', username: 'mist', status: { status: 'dnd', text: 'busy' } }); await tick();
+  assert.equal(last().presence, 'online'); assert.equal(last().there.status, 'dnd'); assert.equal(last().there.custom, 'busy');
+  r.say({ cmd: 'user_clients', username: 'mist', clients: [], devices: ['mobile'] }); await tick();
+  assert.equal(last().there.mobile, true); assert.equal(last().there.status, 'dnd');
+  r.say({ cmd: 'user_disconnect', user: { ...MIST, status: { status: 'offline' } } }); await tick();
+  assert.equal(last().presence, 'offline'); assert.equal(last().there, null);
+  assert.deepEqual(sets().length, 2); // (what others do never sends mine again)
 });

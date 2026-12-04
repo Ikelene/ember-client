@@ -1,11 +1,11 @@
 // originChats servers in Ember: the app's side of client.js (tokens, what is kept on this device, where pictures are registered).
-import { apiFetch, getToken } from '../../api.js';
+import { api, apiFetch, getToken } from '../../api.js';
 import { EMBER_API } from '../../compat.js';
 import { acctKey, normOrigin } from '../ids.js';
-import { addEmojiUrls, getState, isMobileDevice } from '../store.js';
+import { addEmojiUrls, getState, isMobileDevice, subscribe } from '../store.js';
 import { connections } from '../instances.js';
 import { OcClient, readHandshake } from './client.js';
-import { infoFrom } from './map.js';
+import { infoFrom, statusOut } from './map.js';
 import { linkOf } from './emojiLinks.js';
 
 export { FRESH, REFUSED } from './client.js';
@@ -45,7 +45,31 @@ const answers = host => [...connections.values()].some(c => c.info?.features?.em
 const emojiUrl = eid => getState().emojiUrls[eid];
 const emojiNamed = eid => { const s = getState(); return [...(s.personalEmojis?.list || []), ...(s.emojis || []).flatMap(x => x.emojis || [])].find(e => e.eid === eid)?.name; };
 const emojiLink = (eid, name) => linkOf(eid, emojiNamed(eid) || name, emojiUrl(eid), answers);
-export const makeOc = (origin, onSession) => new OcClient(origin, {
+
+// my status goes along to every originChats server I'm connected to. Its text only when my profile is public: with a friends-only
+// one Nookara shows it to friends alone, and over there everybody would read it
+const VIS_FOR = 30000; // (it may have been changed on the website or another device)
+let vis = null, shown = null, turn = 0, watching = false;
+const isPublic = () => {
+  const t = getToken();
+  if (!vis || vis.t !== t || Date.now() - vis.at > VIS_FOR) vis = { t, at: Date.now(), p: api.getMe().then(d => d?.profile?.visibility === 'public').catch(() => { vis = null; return false; }) };
+  return vis.p;
+};
+const myPresence = () => { const s = getState(); return (getToken() && s.me && s.presence[s.me.username]) || null; };
+const tell = async () => {
+  const n = ++turn, want = statusOut(myPresence());
+  if (!want) return;
+  if (want.text && !(await isPublic())) want.text = '';
+  if (n === turn) for (const c of connections.values()) c.oc?.setStatus(want);
+};
+const watch = () => {
+  if (watching) return;
+  watching = true;
+  subscribe(() => { const p = myPresence(); if (p !== shown) { shown = p; tell(); } });
+  addEventListener('ember-profile-visibility', () => { vis = null; tell(); }); // (ProfileEditor.jsx)
+};
+export function makeOc(origin, onSession) { watch(); queueMicrotask(tell); return newClient(origin, onSession); }
+const newClient = (origin, onSession) => new OcClient(origin, {
   WebSocket: globalThis.WebSocket, validator, onSession, onEmojis: addEmojiUrls, emojiUrl, emojiLink, device: isMobileDevice() ? 'mobile' : 'computer', via: 'ember',
   load: name => read(origin)[name] ?? null,
   save: (name, value) => { const all = read(origin); if (value == null) delete all[name]; else all[name] = value; try { localStorage.setItem(key(origin), JSON.stringify(all)); } catch { /* full */ } },

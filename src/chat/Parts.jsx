@@ -811,7 +811,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
             return (
               <button type="button" key={m.username} className={`vc-member vl-rise${p?.status === 'offline' ? ' off' : ''}`} onClick={e => onUser(m.username, e.currentTarget, 'left', isInst(sid) ? m : undefined)}
                 onContextMenu={e => { const el = e.currentTarget; userMenu(e, m.username, { sid, onProfile: () => onUser(m.username, el, 'left', isInst(sid) ? m : undefined) }); }}>
-                <MemberAvatar m={m} status={statusOf(sid, m) || undefined} ghost={!!p?.invisible} blocked={blocked} />
+                <MemberAvatar m={m} status={statusOf(sid, m) || undefined} ghost={!!p?.invisible} blocked={blocked} marks={isInst(sid) ? p : undefined} />
                 <span className="vc-member-txt">
                   {blocked ? <b className="vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={12} /></b> : <MemberName sid={sid} m={m} />}
                   {sub && <small>{sub}</small>}
@@ -998,7 +998,7 @@ function CustomStatus({ current, onClose }) {
 }
 
 // a member list name: their colour (accent or role), role icon, owner crown
-function MemberAvatar({ m, status, ghost, blocked }) { const f = useFace(m); return <Avatar user={blocked ? blockedFace(f) : f} size={34} status={status} ghost={ghost} />; }
+function MemberAvatar({ m, status, ghost, blocked, marks }) { const f = useFace(m); return <Avatar user={blocked ? blockedFace(f) : f} size={34} status={status} ghost={ghost} marks={marks} />; }
 function MemberName({ sid, m: raw }) {
   const m = useFace(raw);
   const key = useNameStyle(sid, m);

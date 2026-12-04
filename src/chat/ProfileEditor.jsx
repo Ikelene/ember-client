@@ -238,7 +238,7 @@ function Editor({ user, reload, presence, onDirty }) {
   async function saveVisibility(v) {
     const prev = visibility;
     setVisibility(v); setVisMsg(null);
-    try { await api.updateMe({ profile_visibility: v }); setVisMsg({ type: 'success', text: 'Saved.' }); }
+    try { await api.updateMe({ profile_visibility: v }); dispatchEvent(new Event('ember-profile-visibility')); setVisMsg({ type: 'success', text: 'Saved.' }); }
     catch { setVisibility(prev); setVisMsg({ type: 'error', text: "Couldn't save that - try again." }); }
   }
 

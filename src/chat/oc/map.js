@@ -242,3 +242,19 @@ export const authCode = m => (({
   banned: 'oc_banned', not_whitelisted: 'oc_not_whitelisted', password_required: 'oc_password_required', password_incorrect: 'oc_password_incorrect', application_required: 'oc_application_required', application_pending: 'oc_application_pending',
   invite_required: 'oc_invite_required', invite_expired: 'oc_invite_invalid', invite_invalid: 'oc_invite_invalid', forbidden: 'oc_forbidden', session_expired: 'oc_session_expired', kicked: 'oc_kicked', deleted: 'oc_deleted',
 })[m?.reason] || 'oc_refused');
+
+// ── statuses ──
+// my Ember presence -> what is said there (no blue over there: that's online). null = nothing to say (signed out, connection lost)
+const STATUS_OUT = { online: 'online', blue: 'online', idle: 'idle', dnd: 'dnd', invisible: 'invisible' };
+export function statusOut(p) {
+  const status = Object.hasOwn(STATUS_OUT, p?.status || '') ? STATUS_OUT[p.status] : null;
+  return status && { status, text: status === 'invisible' ? '' : [...String(p.custom || '').trim()].slice(0, 100).join('') };
+}
+// somebody's there -> a presence like Ember's, null when they're away. One kind of device and it's a phone (or a console): that mark
+export function statusIn(u) {
+  const st = u?.status?.status || 'offline';
+  if (st === 'offline' || st === 'invisible') return null;
+  const on = Array.isArray(u.devices) && u.devices.length ? new Set(u.devices) : null, only = k => on?.size === 1 && on.has(k);
+  const text = String(u.status.text || '').replace(/<emoji:[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  return { status: ['idle', 'dnd'].includes(st) ? st : 'online', custom: text, mobile: only('mobile'), console: only('console') };
+}
