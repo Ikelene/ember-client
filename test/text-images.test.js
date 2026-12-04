@@ -118,3 +118,11 @@ test('originChats links are pills, brackets and all; other <links> keep theirs',
   for (const body of [url, `<${url}>`, `see <${url}> ok`]) { const r = renderBody(body, {}), t = JSON.stringify(r.nodes); assert.ok(t.includes('"href":"' + url), body); assert.ok(!/&lt;|"<"|>"/.test(t), t); assert.deepEqual(r.links, []); }
   assert.deepEqual(renderBody('<https://example.com/a>', {}).links, []);
 });
+
+test('an originChats emoji shows in any message, its picture through Nookara', () => {
+  const r = renderBody('<emoji:chats.mistium.com/65>', {}), find = n => (Array.isArray(n) ? n.map(find).find(Boolean) : n?.props?.host ? n.props : n?.props ? find(n.props.children) : null);
+  assert.equal(r.jumbo, true);
+  const e = find(r.nodes);
+  assert.deepEqual([e.host, e.id], ['chats.mistium.com', '65']);
+  for (const no of ['`<emoji:chats.mistium.com/65>`', '<emoji:localhost/65>', '<emoji:192.168.1.1/65>', '<emoji:chats.mistium.com/../x>']) assert.equal(find(renderBody(no, {}).nodes), undefined, no);
+});

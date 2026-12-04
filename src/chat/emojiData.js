@@ -1,4 +1,5 @@
 // the standard emoji list (loaded once) and recently used emoji, for the picker and the text renderer
+import { ocEmojiToken } from './oc/emojiLinks.js';
 import { customEmoji } from './store.js';
 
 export let dataSync = null;
@@ -11,6 +12,7 @@ export const loadEmojiData = loadData;
 export const emojiDataSync = () => dataSync;
 
 export const emojiToken = e => `<${e.animated ? 'a' : ''}:${e.name}:${e.eid}>`;
+export const textToken = e => ocEmojiToken(e) || emojiToken(e); // in a message (a reaction takes the one above)
 
 export const emojiUrl = customEmoji;
 

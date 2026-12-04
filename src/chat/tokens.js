@@ -9,6 +9,7 @@ import { EMBER_HOST } from './hosts.js';
 import { routeAddress } from './addresses.js';
 import { parseOcLink } from './oc/links.js';
 import { cidOf, sidOf } from './oc/map.js';
+import { OC_EMOJI, emberEmoji, ocEmojiPicture } from './oc/emojiLinks.js';
 import { personName, displayNameOf } from './displayNames.js';
 
 export const nameOf = u => personName(u, displayNameOf(u.username)) || u.username;
@@ -71,9 +72,15 @@ export function channelById(cid, inst = NOOKARA) {
   return null;
 }
 
+// what an originChats emoji is called: its name when one of my servers has it, or the one written in its id (emojiLinks.js)
+export function ocEmojiName(host, id) {
+  const url = ocEmojiPicture(host, id);
+  return (getState().emojis || []).flatMap(s => s.emojis || []).find(e => e.url === url)?.name || emberEmoji(host, id, () => null)?.name || 'emoji';
+}
 // message text -> plain text for one-line previews (notifications, inbox rows, the overlay)
 export function plainText(body, inst = NOOKARA, sid = null) {
   return String(body || '')
+    .replace(new RegExp(OC_EMOJI.source, 'gi'), (_, host, id) => `:${ocEmojiName(host, id)}:`)
     .replace(/<@!?((?:[vlb]:)?\d{1,20}(?:@[a-z0-9.-]{1,253})?|[A-Za-z0-9][A-Za-z0-9._:-]{0,63}@[a-z0-9.-]{1,253})>/g, (_, id) => { const u = userById(id, inst, sid); return `@${u ? nameOf(u) : 'unknown-user'}`; })
     .replace(/<#(c[0-9a-f]{10})>/g, (_, cid) => `#${channelById(cid, inst)?.channel.name || 'unknown'}`);
 }

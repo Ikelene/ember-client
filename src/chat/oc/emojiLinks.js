@@ -6,6 +6,13 @@ const hostOf = u => { try { const x = new URL(u); return /^https?:$/.test(x.prot
 const NOOKARA = /^(?:www\.|cdn\.|ember\.)?nookara\.cc$/; // (its pictures are on the CDN too, its /emojis/ only answers on nookara.cc)
 const home = host => (host && NOOKARA.test(host) ? 'nookara.cc' : host);
 
+// <emoji:host/id> as it stands in a message, outside originChats servers too (there textIn already made it one of Ember's). Public names
+// only: the picture loads through Nookara (mediaProxy.js), which takes nothing else
+export const OC_EMOJI = /<emoji:((?:[a-z0-9-]+\.)+[a-z]{2,})\/([A-Za-z0-9_-]{1,64})>/i;
+export const ocEmojiPicture = (host, id) => `https://${host.toLowerCase()}/emojis/${id}`;
+// how an originChats server's emoji is written in text: everyone can load it from that, not only who is on that server too
+export const ocEmojiToken = e => { const m = /^https:\/\/([^/]+)\/emojis\/([A-Za-z0-9_-]+)$/.exec(e?.url || ''), t = m && `<emoji:${m[1]}/${m[2]}>`; return t && OC_EMOJI.test(t) ? t : null; };
+
 // where an emoji Ember knows is on originChats -> { host, id } | null
 // url: its picture; answers(host): does that homeserver answer /emojis/<id>? (features.emoji_links)
 export function linkOf(eid, name, url, answers) {

@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { instOf } from './ids.js';
 import { userToken, channelToken } from './tokens.js';
 import { has, P } from './perms.js';
-import { emojiDataSync, loadEmojiData, emojiToken } from './emojiData.js';
+import { emojiDataSync, loadEmojiData, textToken } from './emojiData.js';
 import { loadPersonalEmojis } from './personal.js';
 import { allNames, shortName } from './emojiNames.js';
 
@@ -47,7 +47,7 @@ function useEmojiItems(q) {
     const cus = [...(personal || []).map(e => ({ ...e, server: 'Personal emoji' })), ...(custom || []).flatMap(s => s.emojis.map(e => ({ ...e, server: s.name })))]
       .filter(e => e.name.toLowerCase().includes(t) && !seen.has(e.eid) && seen.add(e.eid))
       .sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase())).slice(0, 6)
-      .map(e => ({ kind: 'emoji', key: e.eid, label: `:${e.name}:`, token: emojiToken(e), img: e.url, hint: e.server }));
+      .map(e => ({ kind: 'emoji', key: e.eid, label: `:${e.name}:`, token: textToken(e), img: e.url, hint: e.server }));
     const words = t.replace(/_/g, ' ');
     // Discord-style names first (:sob:), then the long names and tags
     const best = e => Math.min(...allNames(e).map(n => (n === t ? 0 : n.startsWith(t) ? 1 : n.includes(t) ? 2 : 9)), e[1].startsWith(words) ? 3 : e[1].includes(words) ? 4 : 9);

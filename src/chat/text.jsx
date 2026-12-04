@@ -5,7 +5,9 @@ import { Hash, MessageSquare, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { NOOKARA, instOf } from './ids.js';
 import { ServerIcon } from './ServerIcon.jsx';
-import { userById, channelById, parseEmberLink } from './tokens.js';
+import { userById, channelById, parseEmberLink, ocEmojiName } from './tokens.js';
+import { OC_EMOJI, emberEmoji, ocEmojiPicture } from './oc/emojiLinks.js';
+import { viaProxy } from './mediaProxy.js';
 import { stickerOfBody } from './stickerLink.js';
 import { ocGif } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
@@ -57,8 +59,8 @@ function wholeLink(text, at) {
   }
 }
 // a message that's only emoji (up to 27) shows them big
-const EMOJI_ONE = /<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
-const JUMBO = /^\s*(?:(?:<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*)\s*)+$/u;
+const EMOJI_ONE = /<emoji:(?:[a-z0-9-]+\.)+[a-z]{2,}\/[A-Za-z0-9_-]{1,64}>|<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
+const JUMBO = /^\s*(?:(?:<emoji:(?:[a-z0-9-]+\.)+[a-z]{2,}\/[A-Za-z0-9_-]{1,64}>|<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*)\s*)+$/u;
 const URL_RE = /https?:\/\/[^\s<>"')\]]+[^\s<>"'.,;:!?)\]]/g;
 
 function Spoiler({ children }) {
@@ -114,6 +116,12 @@ function CustomEmojiImg({ eid, animated, name, inst }) {
   if (tries > 3) return <span className="vc-cemoji-gone" title="This emoji was deleted">:{name}:</span>;
   return <img className="vc-cemoji" src={tries ? `${src}${src.includes('?') ? '&' : '?'}r=${tries}` : src} onError={retry} alt={`:${name}:`} title={`:${name}:`} draggable={false}
     data-eid={eid} data-name={name} data-animated={animated ? '1' : '0'} onClick={e => emojiInfo(e, { eid, name, animated: !!animated, inst })} />;
+}
+function OcEmoji({ host, id, inst }) {
+  const [gone, setGone] = useState(false), ours = emberEmoji(host, id, customEmoji), name = ocEmojiName(host, id);
+  if (ours?.eid) return <CustomEmojiImg eid={ours.eid} name={name} inst={inst} />;
+  if (gone) return <span className="vc-cemoji-gone" title={`This emoji isn't on ${host} any more`}>:{name}:</span>;
+  return <img className="vc-cemoji" src={viaProxy(ocEmojiPicture(host, id))} onError={() => setGone(true)} alt={`:${name}:`} title={`:${name}: from ${host}`} draggable={false} />;
 }
 const ctxInst = ctx => ctx?.inst || (ctx?.sid ? instOf(ctx.sid) : NOOKARA);
 const hashOfChannel = (sid, cid) => hashFor({ kind: 'channel', sid, cid }).slice(1); // (by address for a server on a homeserver)
@@ -182,6 +190,8 @@ const RULES = [
   [/<(a?):([A-Za-z0-9_]{1,32}):(e[0-9a-f]{10})>/, (m, ctx, k) => (
     <CustomEmojiImg key={k} eid={m[3]} animated={m[1]} name={m[2]} inst={ctxInst(ctx)} />
   )],
+  // an originChats emoji: <emoji:chats.mistium.com/65>
+  [OC_EMOJI, (m, ctx, k) => <OcEmoji key={k} host={m[1].toLowerCase()} id={m[2]} inst={ctxInst(ctx)} />],
   // standard emojis show as Twemoji (Discord's look); click one for its name
   [UNI_EMOJI, (m, ctx, k) => {
     const name = nameOfChar(m[0], emojiDataSync());

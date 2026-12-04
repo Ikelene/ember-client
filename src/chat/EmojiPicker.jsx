@@ -15,7 +15,7 @@ import { loadPersonalEmojis, loadStickers, loadPersonalStickers } from './person
 import { openMenu } from './menus.js';
 import { CloneSetting } from './PersonalPages.jsx';
 import { pictureAccept } from './accept.js';
-import { recents, dataSync, loadData, emojiToken } from './emojiData.js';
+import { recents, dataSync, loadData, emojiToken, textToken } from './emojiData.js';
 
 const GROUPS = [
   [0, 'Smileys', Smile], [1, 'People', Users], [3, 'Animals and nature', Cat], [4, 'Food and drink', Apple],
@@ -83,7 +83,7 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   }, [t, data, custom, personal]);
   const groups = useMemo(() => (data ? GROUPS.map(([g, label, Icon]) => [g, label, Icon, data.filter(e => e[2] === g)]) : []), [data]);
   function pickUni(e) { addRecent({ k: e[0], u: e[0], label: e[1], n: shortName(e) }); onPick(e[0]); }
-  function pickCustom(e) { addRecent({ k: e.eid, c: e }); onPick(emojiToken(e)); }
+  function pickCustom(e) { addRecent({ k: e.eid, c: e }); onPick(reactionSid === undefined ? textToken(e) : emojiToken(e)); }
   const jump = id => scroller.current?.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' });
   // a custom emoji that's gone (deleted from your personal emojis, or from its server) isn't shown in Recent once both lists
   // have loaded (it would only be a broken picture). Only hidden, not forgotten: a server that's just disconnected comes back

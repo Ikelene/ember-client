@@ -3,25 +3,28 @@
 // People and channels are <@id> / <#cid> tokens (tokens.js): only a picked suggestion (or a name typed in full and
 // followed by a space) becomes one, so pasted text like "@yell at me" stays plain text and pings nobody.
 import { getState, customEmoji } from './store.js';
-import { emojiDataSync } from './emojiData.js';
-import { userById, channelById, userToken, channelToken, nameOf } from './tokens.js';
+import { emojiDataSync, textToken } from './emojiData.js';
+import { userById, channelById, userToken, channelToken, nameOf, ocEmojiName } from './tokens.js';
 import { NOOKARA, instOf } from './ids.js';
+import { OC_EMOJI, ocEmojiPicture } from './oc/emojiLinks.js';
+import { viaProxy } from './mediaProxy.js';
 
 const EMOJI_TOKEN = /^<(a?):([A-Za-z0-9_]{1,32}):(e[0-9a-f]{10})>$/;
 const ROLE_TOKEN = /^<@&(r[0-9a-f]{10})>$/;
 const USER_TOKEN = /^<@!?((?:[vlb]:)?\d{1,20}(?:@[a-z0-9.-]{1,253})?|[A-Za-z0-9][A-Za-z0-9._:-]{0,63}@[a-z0-9.-]{1,253})>$/; // (someone from another homeserver: v:2@nookara.cc)
 const CHAN_TOKEN = /^<#(c[0-9a-f]{10})>$/;
-const SPLIT_RE = /(<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|<@&r[0-9a-f]{10}>|<@!?(?:(?:[vlb]:)?\d{1,20}(?:@[a-z0-9.-]{1,253})?|[A-Za-z0-9][A-Za-z0-9._:-]{0,63}@[a-z0-9.-]{1,253})>|<#c[0-9a-f]{10}>)/;
+const SPLIT_RE = /(<emoji:(?:[a-z0-9-]+\.)+[a-z]{2,}\/[A-Za-z0-9_-]{1,64}>|<a?:[A-Za-z0-9_]{1,32}:e[0-9a-f]{10}>|<@&r[0-9a-f]{10}>|<@!?(?:(?:[vlb]:)?\d{1,20}(?:@[a-z0-9.-]{1,253})?|[A-Za-z0-9][A-Za-z0-9._:-]{0,63}@[a-z0-9.-]{1,253})>|<#c[0-9a-f]{10}>)/;
 const instOfSid = sid => (sid ? instOf(sid) : NOOKARA);
 
 // the element for one token (or null if it isn't one we style)
 export function pillNode(token, sid) {
   let m;
-  if ((m = EMOJI_TOKEN.exec(token))) {
+  const oc = OC_EMOJI.exec(token);
+  if (oc || (m = EMOJI_TOKEN.exec(token))) {
     const img = document.createElement('img');
     img.className = 'vc-cemoji vc-in-emoji';
-    img.src = customEmoji(m[3], m[1]);
-    img.alt = img.title = `:${m[2]}:`;
+    img.src = oc ? viaProxy(ocEmojiPicture(oc[1], oc[2])) : customEmoji(m[3], m[1]);
+    img.alt = img.title = `:${oc ? ocEmojiName(oc[1], oc[2]) : m[2]}:`;
     img.draggable = false;
     img.contentEditable = 'false';
     img.dataset.token = token;
@@ -60,7 +63,7 @@ export function resolveWord(word, view) {
   const sid = view.kind === 'channel' ? view.sid : null;
   if (word[0] === ':') {
     const name = word.slice(1, -1).toLowerCase();
-    for (const s of st.emojis || []) { const e = s.emojis.find(x => x.name.toLowerCase() === name); if (e) return `<${e.animated ? 'a' : ''}:${e.name}:${e.eid}>`; }
+    for (const s of st.emojis || []) { const e = s.emojis.find(x => x.name.toLowerCase() === name); if (e) return textToken(e); }
     const label = name.replace(/_/g, ' ');
     const data = emojiDataSync();
     return data?.find(e => Array.isArray(e[4]) && e[4].includes(name))?.[0] || data?.find(e => e[1] === label)?.[0] || data?.find(e => String(e[1]).replace(/[^a-z0-9]+/g, ' ').trim() === label.replace(/[^a-z0-9]+/g, ' ').trim())?.[0] || null;
