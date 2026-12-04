@@ -473,7 +473,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
 const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
-const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE, 'web_build']); // (what still matters while locked)
+const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE]); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
 // with the channels (recent); this adds what arrives live.
 function notePoster(msg) {
@@ -620,13 +620,10 @@ function onEvent(m, inst = NOOKARA) {
     case 'im_reactions': // a reaction in a DM (m.with = the other person)
       set(s => ({ msgs: upd(s.msgs, `d:${String(m.with).toLowerCase()}`, b => b && { ...b, list: b.list.map(x => (x.imId === m.id ? { ...x, reactions: m.reactions.length ? m.reactions : undefined } : x)) }) }));
       break;
-    // Nookara says something new is out: the desktop app checks + downloads now, the website offers a reload
+    // Nookara says a new desktop app is out: it checks + downloads now
     case 'ember_update':
     case OLD_EMBER_UPDATE: // (servers that haven't moved yet)
       desktopBridge()?.checkForUpdates?.();
-      break;
-    case 'web_build':
-      dispatchEvent(new CustomEvent('vc-web-build', { detail: m.build }));
       break;
     case 'chat_reactions':
       set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, reactions: m.reactions.length ? m.reactions : undefined } : x)) }) }));

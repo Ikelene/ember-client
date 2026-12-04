@@ -1,4 +1,4 @@
-// Which build this is, which one GitHub says is newest, and which one the host (Nookara) is serving right now.
+// Which build this is, and what GitHub says about its repository.
 // __EMBER_COMMIT__ / __EMBER_REPO__ are injected by vite.config.js at build time.
 export const REPO = __EMBER_REPO__;
 export const COMMIT = __EMBER_COMMIT__;
@@ -7,30 +7,7 @@ export const isRelease = COMMIT !== 'dev';
 export const repoUrl = `https://github.com/${REPO}`;
 export const commitUrl = c => `${repoUrl}/commit/${c}`;
 
-// short and full hashes of the same commit compare equal
-export const sameCommit = (a, b) => !!a && !!b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
-
 const timeout = ms => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined);
-
-// newest commit on the repo's main branch, or null when GitHub can't be reached (offline, rate limited)
-export async function latestCommit() {
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: 'application/vnd.github.sha' }, cache: 'no-store', signal: timeout(8000) });
-    if (!r.ok) return null;
-    const sha = (await r.text()).trim();
-    return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
-  } catch { return null; }
-}
-
-// the commit the site is serving right now (version.json sits next to the bundle), or null when it can't be read
-export async function servedCommit() {
-  try {
-    const r = await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: 'no-store', signal: timeout(8000) });
-    if (!r.ok) return null;
-    const c = (await r.json())?.commit;
-    return typeof c === 'string' && c !== 'dev' ? c : null;
-  } catch { return null; }
-}
 
 const INFO_KEY = 'ember_repo_info_v2';
 const INFO_TTL = 24 * 60 * 60 * 1000;
