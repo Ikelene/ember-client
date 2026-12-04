@@ -20,7 +20,7 @@ import './dashboard.css';
 import './home.css';
 
 const hourWord = h => (h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
-const statusText = p => subtitle(p) || (!p || p.status === 'offline' ? 'Offline' : p.status === 'dnd' ? 'Do not disturb' : p.status === 'idle' ? 'Idle' : 'Online');
+const statusText = p => subtitle(p) || (!p || p.status === 'offline' ? 'Offline' : p.status === 'dnd' ? 'Do not disturb' : p.status === 'idle' ? 'Idle' : p.status === 'blue' ? 'blue' : 'Online');
 
 export default function Home({ onUser }) {
   const me = useChat(s => s.me);

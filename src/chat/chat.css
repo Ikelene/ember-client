@@ -1,6 +1,6 @@
 /* Nookara Chat (/chat). Nookara's look: dark, thin borders, top-lit gradient boxes, square corners. */
 html.vc-page, html.vc-page body { height: 100%; overflow: hidden; }
-.vc { --st-online: #5bb37a; --st-idle: #d6a64c; --st-dnd: #d45c5c; --st-offline: #6b6b75; --box: linear-gradient(180deg, #1a1a1d, #151517); --panel: linear-gradient(180deg, #141416, #111113);
+.vc { --st-online: #5bb37a; --st-idle: #d6a64c; --st-dnd: #d45c5c; --st-blue: #4a8ff0; --st-offline: #6b6b75; --box: linear-gradient(180deg, #1a1a1d, #151517); --panel: linear-gradient(180deg, #141416, #111113);
   display: flex; height: 100vh; height: 100dvh; height: var(--vc-vh, 100dvh); background: var(--bg); color: var(--text); overflow: hidden; }
 .vc button { font-family: inherit; }
 .vc .grow, .vc-dialog .grow { flex: 1; }
@@ -113,11 +113,11 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-st { position: absolute; right: -3px; bottom: -3px; width: 42%; height: 42%; min-width: 13px; min-height: 13px; max-width: 24px; max-height: 24px; border: 3px solid #111113; --st-cut: #111113; color: var(--st-offline); background: var(--st-offline); transition: background .25s; }
 .vc-st.online, .vc-st-sq.online { background: var(--st-online, #5bb37a); }
 .vc-st.idle, .vc-st-sq.idle { background: var(--st-idle); }
-.vc-st.dnd, .vc-st-sq.dnd { background: var(--st-dnd); }
+.vc-st.dnd, .vc-st-sq.dnd { background: var(--st-dnd); } .vc-st.blue, .vc-st-sq.blue { background: var(--st-blue); }
 .vc-st.offline, .vc-st-sq.offline { background: var(--st-offline); }
 .vc-st-sq { display: inline-block; width: 12px; height: 12px; flex: none; }
 /* mobile: the dot becomes a phone in the same colour (the cut-out is the svg stroke in --st-cut) */
-.vc-st.online { color: var(--st-online, #5bb37a); } .vc-st.idle { color: var(--st-idle); } .vc-st.dnd { color: var(--st-dnd); }
+.vc-st.online { color: var(--st-online, #5bb37a); } .vc-st.idle { color: var(--st-idle); } .vc-st.dnd { color: var(--st-dnd); } .vc-st.blue { color: var(--st-blue); }
 .vc-st.mobile, .vc-st-sq.mobile { background: none; }
 .vc-st.mobile { border: 0; width: 42%; height: 45%; min-width: 14px; min-height: 16px; max-width: 26px; max-height: 28px; right: -4px; bottom: -4px; }
 .vc-st-sq.mobile { width: 7px; height: 11px; }
@@ -127,7 +127,7 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-st.console { border: 0; width: 56%; height: 42%; min-width: 19px; min-height: 14px; max-width: 32px; max-height: 24px; right: -4px; bottom: -4px; }
 .vc-st-sq.console { width: 14px; height: 11px; }
 .vc-st.console svg, .vc-st-sq.console svg { display: block; width: 100%; height: 100%; }
-.vc-st-sq.online { color: var(--st-online, #5bb37a); } .vc-st-sq.idle { color: var(--st-idle); } .vc-st-sq.dnd { color: var(--st-dnd); }
+.vc-st-sq.online { color: var(--st-online, #5bb37a); } .vc-st-sq.idle { color: var(--st-idle); } .vc-st-sq.dnd { color: var(--st-dnd); } .vc-st-sq.blue { color: var(--st-blue); }
 /* seen by Manage users: invisible, but really online. A hollow dot in the status colour (not the grey of offline) */
 .vc-st-sq.ghost { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 /* the ring is the dot's own border, so it stays hollow on the small dots of the member list (the cut-out gap moves outside) */
@@ -674,7 +674,7 @@ a.vc-chip.vc-conn:hover { border-color: var(--cc, var(--accent)); background: #1
 .vc-bubble-x:hover { color: #f0a5a5; border-color: var(--red); }
 
 /* pop-ups (profiles, dialogs) render outside .vc, so the colours live on the page itself */
-html.vc-page { --st-online: #5bb37a; --st-idle: #d6a64c; --st-dnd: #d45c5c; --st-offline: #6b6b75; --box: linear-gradient(180deg, #1a1a1d, #151517); --panel: linear-gradient(180deg, #141416, #111113); }
+html.vc-page { --st-online: #5bb37a; --st-idle: #d6a64c; --st-dnd: #d45c5c; --st-blue: #4a8ff0; --st-offline: #6b6b75; --box: linear-gradient(180deg, #1a1a1d, #151517); --panel: linear-gradient(180deg, #141416, #111113); }
 
 /* the in-app confirm box */
 .vc-ask { width: min(420px, 100%); }

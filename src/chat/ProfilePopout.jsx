@@ -102,6 +102,7 @@ const STATUS_ITEMS = [
   ['online', Circle, 'Online'],
   ['idle', Moon, 'Idle'],
   ['dnd', MinusCircle, 'Do not disturb', "You won't get notifications."],
+  ['blue', Circle, 'blue'],
   ['invisible', EyeOff, 'Invisible', "You'll look offline, but can still use Nookara."],
 ];
 

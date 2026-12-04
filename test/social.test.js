@@ -282,7 +282,7 @@ test('a Nookara session: one DM list, the conversations Nookara has and the poin
 });
 
 test('a friends list seeds presence: friends[].presence.status by id, invisible as offline, junk left out', () => {
-  assert.deepEqual(so.listPresence([{ id: 'l:2@b.example', presence: { status: 'online' } }, { id: 'v:3@nookara.cc', presence: { status: 'invisible' } }, { id: 'x', presence: { status: 'weird' } }, { id: 'y' }, null]),
-    { 'l:2@b.example': 'online', 'v:3@nookara.cc': 'offline' });
+  assert.deepEqual(so.listPresence([{ id: 'l:2@b.example', presence: { status: 'online' } }, { id: 'v:3@nookara.cc', presence: { status: 'invisible' } }, { id: 'l:4@b.example', presence: { status: 'blue' } }, { id: 'x', presence: { status: 'weird' } }, { id: 'y' }, null]),
+    { 'l:2@b.example': 'online', 'v:3@nookara.cc': 'offline', 'l:4@b.example': 'blue' });
   assert.deepEqual(so.listPresence(null), {});
 });

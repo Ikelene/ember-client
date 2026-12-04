@@ -7,7 +7,7 @@ import { useChat, getState } from './store.js';
 // target: which profile to open on (accountProfileCore.js accountTarget: your account on a server with its own accounts)
 export const openProfileEditor = target => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'chat-settings', page: 'profile', ...(typeof target === 'string' ? { target } : {}) } }));
 
-export const STATUS_LABEL = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', invisible: 'Invisible', offline: 'Offline' };
+export const STATUS_LABEL = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', blue: 'blue', invisible: 'Invisible', offline: 'Offline' };
 
 export const VERB = { playing: 'Playing', listening: 'Listening to', watching: 'Watching', competing: 'Competing in', streaming: 'Streaming', custom: '' };
 

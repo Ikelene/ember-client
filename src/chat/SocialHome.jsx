@@ -19,7 +19,7 @@ import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { FieldFacts } from './ProfileFields.jsx';
 import { flagMenuItems, flagOriginFor, editAccountFlag, removeAccountFlag } from './flagActions.js';
 
-const STATUS = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+const STATUS = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', blue: 'blue', offline: 'Offline' };
 const hourWord = h => (h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
 
 // someone's card: what their homeserver says about them (GET /social/profile/:id), and what I can do

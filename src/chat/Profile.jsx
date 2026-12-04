@@ -44,8 +44,8 @@ function Connection({ c }) {
 
 const ACT_ICON = { playing: Gamepad2, listening: Music, watching: Tv, competing: Trophy, streaming: Radio, custom: Gamepad2 };
 
-// the shared status mark: a square dot, or (online / idle / dnd on a phone) a small phone in the same colour
-const PHONE_OK = new Set(['online', 'idle', 'dnd']);
+// the shared status mark: a square dot, or (online / idle / dnd / blue on a phone) a small phone in the same colour
+const PHONE_OK = new Set(['online', 'idle', 'dnd', 'blue']);
 export function PhoneMark({ sq }) {
   return sq ? (
     <svg viewBox="0 0 12 18" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="12" height="18" fill="currentColor" /></svg>
