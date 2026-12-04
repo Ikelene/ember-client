@@ -30,7 +30,7 @@ import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
 import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
 
-const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', spotify: '#1DB954' };
+const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', rotur: '#cebfda', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
 function Connection({ c }) {
   const label = PLATFORM_NAMES[c.provider] || c.provider;
