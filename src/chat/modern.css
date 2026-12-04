@@ -279,6 +279,11 @@ html.vc-rounded .vc-vtiles { gap: 16px; padding: 28px; grid-template-columns: re
 html.vc-rounded .vc-vtile { border: 0; border-radius: calc(12px * var(--rk, 1)); background: var(--m-raised); box-shadow: 0 0 0 1px var(--m-line); --av-k: 1.2; }
 html.vc-rounded .vc-vtile.speaking { box-shadow: 0 0 0 3px #6fcf8f, 0 0 30px rgba(111, 207, 143, .2); }
 html.vc-rounded .vc-vtile b { font-size: 15.5px; }
+@media (max-width: 760px) { /* two square tiles a row on a phone */
+  .vc-vtiles, html.vc-rounded .vc-vtiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 12px; }
+  .vc-vtile { aspect-ratio: 1; }
+  html.vc-rounded .vc-vtile b { font-size: 13.5px; }
+}
 html.vc-rounded .vc-vview-foot { gap: 12px; padding: 18px; border-top: 0; }
 html.vc-rounded .vc-vbig { width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--m-on); }
 html.vc-rounded .vc-vbig:hover { background: #36363d; }
