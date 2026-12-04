@@ -3,13 +3,14 @@ import { BotTag } from './Bots.jsx';
 import { Handle } from './Handle.jsx';
 import { StatusLink } from './StatusLink.jsx';
 import { isDesktopApp } from './emberLogo.js';
+import { EmberLogo } from './EmberLogo.jsx';
 import { VoiceChannelUsers, QuickVoiceBtns } from './VoiceParts.jsx';
 import { joinVoice } from './voice.js';
 import { openLinkChannel } from './channelTypes.js';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Share2, Hash, Lock, Plus, Compass, ChevronDown, Settings, UserPlus, LogOut, House, MessageCircle, Home,
+  Share2, Hash, Lock, Plus, Compass, ChevronDown, Settings, UserPlus, LogOut, House, Home,
   Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound } from 'lucide-react';
 
 import { RetryIn } from './RetryIn.jsx';
@@ -279,8 +280,9 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
   };
   return (
     <nav className="vc-rail" aria-label="Servers">
+      <RailMe />
       <RailItem active={home && !discoverOn} unread={(homeUnread || homeRequests > 0) && !home} badge={homeRequests} title={homeRequests ? `Home - ${homeRequests} request${homeRequests === 1 ? '' : 's'} waiting` : 'Home - friends and direct messages'} onClick={() => go(home && !discoverOn ? { kind: 'home' } : lastHomeView())}>
-        <span className="vc-srv-ico vc-rail-dm"><MessageCircle size={24} /></span>
+        <span className="vc-srv-ico vc-rail-dm"><EmberLogo size={30} /></span>
       </RailItem>
       {newDMs.map(c => (
         <RailItem key={`dm-${c.username}`} unread badge={c.unread} onContextMenu={e => userMenu(e, c.username)} title={`${c.username === 'System' ? 'Nookara' : displayNameOf(c.username) || c.username} - ${c.unread} new`} onClick={() => go({ kind: 'dm', username: c.username })}>
@@ -303,6 +305,40 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
         <RailItem title="Get the Ember app" onClick={() => dialog('app-download')}><span className="vc-srv-ico act" data-app-download><Download size={20} /></span></RailItem>
       )}
     </nav>
+  );
+}
+// who I am in what I'm looking at: my Nookara account (nk), an account of that server (u), my homeserver account (home), or nobody
+function useWhoHere() {
+  const signedIn = useChat(s => s.signedIn);
+  const view = useChat(s => s.view);
+  const here = useChat(s => { const o = view.inst || (view.sid && isInst(view.sid) ? instOf(view.sid) : null); return o ? s.instances.find(i => i.origin === o) : null; });
+  const home = useHomeSession(); // signed in on a homeserver (v2), shown while there's no Nookara account to show
+  const nk = signedIn && here?.user?.kind !== 'local'; // (a server with its own accounts: that's who I am there)
+  const u = nk || (home && here && (here.origin === normOrigin(home.origin) || here.user?.kind !== 'local')) ? null : here?.user; // (my homeserver account, wherever it signed me in: shown as itself)
+  return { nk, here, home, u };
+}
+// you, at the top of the rail (like Canopy): your picture and status. It opens what your name at the bottom left opens, which
+// UserPanel does (it knows who you are here: your Nookara account, one on a homeserver, or one of this server's own).
+function RailMe() {
+  const me = useChat(s => s.me);
+  const p = useChat(s => s.presence[s.me?.username]);
+  const conn = useChat(s => s.conn);
+  const connected = useChat(s => s.connected);
+  const lost = useConnLost();
+  const { nk, here, home, u } = useWhoHere();
+  if (nk && !me) return null;
+  const status = conn !== 'open' && (lost || !connected) ? 'offline' : p?.status || 'online';
+  const tip = u ? `${u.display_name || u.username} on ${here.host}` : nk ? 'Your profile and status' : home ? home.account.handle : 'Not signed in';
+  const open = e => { const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect(); dispatchEvent(new CustomEvent('vc-open-me', { detail: { left, right, top, bottom, side: 'right' } })); };
+  return (
+    <div className="vc-rail-item vc-rail-me">
+      <button type="button" onClick={open} data-tip={tip} data-tip-side="right" aria-label={tip}>
+        {u ? <Avatar user={u} size={44} />
+          : nk ? <Avatar user={me} size={44} status={status} />
+          : home ? <Avatar user={{ username: home.account.username, pfp: me?.pfp ?? home.account.avatar_url ?? null }} size={44} />
+          : <span className="vc-av vc-sys-av" style={{ width: 44, height: 44 }}><UserRound size={22} /></span>}
+      </button>
+    </div>
   );
 }
 // the homeserver badge on a rail icon: its icon, else the first letters of its domain on a color of its own
@@ -919,30 +955,37 @@ function HomeWho({ home, me }) {
 export function UserPanel({ onSettings, onEditProfile, onFields }) {
   const me = useChat(s => s.me);
   const gear = <button type="button" className={`vc-ico-btn${useChat(s => s.fieldsTip) ? ' pf-flash' : ''}`} onClick={onSettings} title="Settings"><Settings size={17} /></button>;
-  const signedIn = useChat(s => s.signedIn);
   const p = useChat(s => s.presence[s.me?.username]);
   const conn = useChat(s => s.conn);
   const connected = useChat(s => s.connected);
   const lost = useConnLost();
   const showConn = conn !== 'open' && (lost || !connected); // a short drop keeps your status showing
-  // the account of the server I'm looking at, when it's one of that server's own (not a Nookara one): that's who I am there
-  const view = useChat(s => s.view);
-  const here = useChat(s => { const o = view.inst || (view.sid && isInst(view.sid) ? instOf(view.sid) : null); return o ? s.instances.find(i => i.origin === o) : null; });
-  const home = useHomeSession(); // signed in on a homeserver (v2), shown while there's no Nookara account to show
+  const { nk, here, home, u } = useWhoHere();
   const [pop, setPop] = useState(null); // the panel's rect while the pop-out is open
   const [custom, setCustomOpen] = useState(false);
   const ref = useRef(null);
+  const settings = useRef(onSettings); settings.current = onSettings;
+  // your picture at the top of the rail: the same as clicking your name here, beside the picture
+  useEffect(() => {
+    const open = e => {
+      const at = e.detail, who = ref.current?.querySelector('.vc-me-who');
+      if (ref.current?.dataset.pop) setPop(x => (x ? null : at));
+      else if (who?.tagName !== 'BUTTON') settings.current(); // (an account with no profile of its own here)
+      else who.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: at.right + 8, clientY: at.top }));
+    };
+    addEventListener('vc-open-me', open);
+    return () => removeEventListener('vc-open-me', open);
+  }, []);
   useEffect(() => {
     const open = () => setCustomOpen(true);
     addEventListener('vc-custom-status', open);
     return () => removeEventListener('vc-custom-status', open);
   }, []);
-  if (!signedIn || (here?.user && here.user.kind === 'local')) { // signed out of Nookara, or on a server with its own accounts: no Nookara pop-out
-    const u = home && here && (here.origin === normOrigin(home.origin) || here.user?.kind !== 'local') ? null : here?.user; // (my homeserver account, wherever it signed me in: shown as itself below)
+  if (!nk) { // signed out of Nookara, or on a server with its own accounts: no Nookara pop-out
     const editable = hasAccountProfile(here); // its own accounts keep a profile: the name opens it (Settings > Profile, on this server)
     const who = u && <><Avatar user={u} size={36} /><span className="vc-me-txt"><b>{u.display_name || u.username}</b><small>{here.host}</small></span></>;
     return (
-      <div className="vc-me">
+      <div className="vc-me" ref={ref}>
         {u ? (editable ? <button type="button" className="vc-me-who" title="Edit your profile on this server" onClick={() => openProfileEditor(accountTarget(here.origin))}>{who}</button> : <div className="vc-me-who">{who}</div>)
           : home ? <HomeWho home={home} me={me} />
           : <button type="button" className="vc-me-who" onClick={() => go({ kind: 'home' })} title="Sign in on Home"><span className="vc-av vc-sys-av" style={{ width: 36, height: 36 }}><UserRound size={19} /></span><span className="vc-me-txt"><b>Not signed in</b><small>Sign in on Home</small></span></button>}
@@ -955,7 +998,7 @@ export function UserPanel({ onSettings, onEditProfile, onFields }) {
   if (!me) return null;
   const status = p?.status || 'online';
   return (
-    <div className="vc-me" ref={ref}>
+    <div className="vc-me" ref={ref} data-pop="1">
       <button type="button" className={`vc-me-who${pop ? ' on' : ''}`} aria-expanded={!!pop} onClick={() => setPop(x => (x ? null : ref.current.getBoundingClientRect()))} title="Your profile and status">
         <Avatar user={me} size={36} status={showConn ? 'offline' : status} />
         <span className="vc-me-txt">
