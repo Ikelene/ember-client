@@ -16,7 +16,7 @@
 }
 
 
-/* the logo picture: the Ember bubble over the waterfall, breathing very gently while Ember starts */
+/* the logo picture: the Ember bubble and flame on a dark square, breathing very gently while Ember starts */
 .vc-boot-logo { display: block; width: 112px; height: 112px; object-fit: cover; border-radius: 0; animation: vc-boot-breathe 2.6s ease-in-out infinite; animation-delay: var(--boot-t, 0ms); }
 html.vc-rounded .vc-boot-logo { border-radius: 18px; }
 @keyframes vc-boot-breathe { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.04); opacity: 1; } }
