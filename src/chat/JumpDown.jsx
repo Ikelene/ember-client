@@ -6,7 +6,7 @@ import { ArrowDown } from 'lucide-react';
 const FAR = 300; // px from the bottom before it shows without anything new
 const idOf = m => m?.nonce || m?.id || null;
 
-export default function JumpDown({ scroller, list, me, onGo }) {
+export default function JumpDown({ scroller, list, me, onGo, away = false }) {
   const [far, setFar] = useState(false);
   const [from, setFrom] = useState(null); // the newest message when I left the bottom (null = I'm there)
   const last = useRef(null);
@@ -26,7 +26,7 @@ export default function JumpDown({ scroller, list, me, onGo }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const at = from ? list.findIndex(m => idOf(m) === from) : -1;
   const count = at < 0 ? 0 : list.slice(at + 1).filter(m => m.author?.username !== me).length;
-  if (!from || (!far && !count)) return null;
+  if (!away && (!from || (!far && !count))) return null; // (away: older messages are on screen, the newest aren't loaded)
   const label = count ? `Jump to bottom, ${count} new message${count === 1 ? '' : 's'}` : 'Jump to bottom';
   return (
     <div className="vc-down">

@@ -229,6 +229,7 @@ export function embedIn(e) {
   if ((e.type === 'link' || e.type === 'article') && out.title && out.url) {
     out.link = { site: str(e.site_name) || out.footer?.text || out.author?.name, title: out.title, url: out.url, description: out.description, color: c, image: (out.image || out.thumbnail)?.url };
   }
+  if (e.generated && e.type === 'image' && out.image) out.direct = out.image.url; // (a link straight to a picture: Ember may show it from the text already)
   return out.title || out.description || out.author || out.image || out.thumbnail || out.fields.length || out.footer ? out : null;
 }
 

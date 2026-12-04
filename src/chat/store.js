@@ -39,6 +39,7 @@ import { copiable, isKlipy, isOpened, readMedia } from './mediaCopy.js';
 import { SAVEABLE } from './uploadLinks.js';
 import { setupSigning, signMessage, canSign, watchSignature, normBody, refreshSigningKey } from './signing.js';
 import { SHORT } from '../version.js';
+import { scrollToMessage } from './scrollAnchor.js';
 import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED } from '../compat.js';
 
 let state = {
@@ -563,7 +564,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'chat_ephemeral': {
       const key = `c:${m.channel}`;
       const b = state.msgs[key];
-      if (b?.loaded) set(s => ({ msgs: { ...s.msgs, [key]: { ...b, list: [...b.list, { id: `eph${Date.now()}`, ephemeral: true, system: true, sys_kind: m.kind, body: m.body, amount: m.amount, created_at: Date.now() }] } } }));
+      if (b?.loaded && !b.newer) set(s => ({ msgs: { ...s.msgs, [key]: { ...b, list: [...b.list, { id: `eph${Date.now()}`, ephemeral: true, system: true, sys_kind: m.kind, body: m.body, amount: m.amount, created_at: Date.now() }] } } }));
       break;
     }
     case 'chat_commands_update': loadCommands(m.server); break;
@@ -574,7 +575,7 @@ function onEvent(m, inst = NOOKARA) {
         if (!b?.loaded) return b;
         if (m.op === 'delete') return { ...b, list: b.list.filter(x => x.id !== msg.id) };
         if (b.list.some(x => x.id === msg.id)) return { ...b, list: b.list.map(x => (x.id === msg.id ? msg : x)) };
-        return { ...b, list: ordered([...b.list, msg]) };
+        return b.newer ? b : { ...b, list: ordered([...b.list, msg]) };
       }) }));
       break;
     }
@@ -902,7 +903,8 @@ function addMessage(key, msg, lastRead = null) {
   if (msg.signature) watchSignature(msg);
   let p = b && mine ? findPending(b.list, msg) : -1;
   if (p >= 0 && outbox.has(b.list[p].nonce) && msg.nonce !== b.list[p].nonce && !deliveredIn([msg], outbox.get(b.list[p].nonce))) p = -1;
-  if (b?.loaded || p >= 0) { // (my own message: its copy is replaced even while the conversation is reloading)
+  if (b?.newer && p < 0) { if (b.loading) missed.set(key, [...(missed.get(key) || []), msg]); } // (older messages are on screen: it's there once they reach it)
+  else if (b?.loaded || p >= 0) { // (my own message: its copy is replaced even while the conversation is reloading)
     if (msg.id && b.list.some(x => x.id === msg.id)) return;
     // my own message over the socket before the ack: replace the pending copy with the same text
     let list = b.list;
@@ -979,9 +981,10 @@ function markViewRead() {
   const ch = state.detail[v.sid]?.channels.find(c => c.cid === v.cid);
   if (!wasUnread && !state.unreadN[v.cid] && !ch?.unread && !ch?.mentions && !state.mentions[v.cid]) return;
   const last = state.msgs[key]?.list.filter(x => !x.pending && !x.ephemeral).pop();
-  if (last) readChannel(v.cid, last.id);
+  const lastId = (state.msgs[key]?.newer && (state.unreadN[v.cid]?.last || ch?.last_message_id)) || last?.id; // (older messages on screen: the channel knows its newest)
+  if (lastId) readChannel(v.cid, lastId);
   clearMentions(v.sid, [v.cid]);
-  channelSeen(v.sid, v.cid, last?.id);
+  channelSeen(v.sid, v.cid, lastId);
 }
 // everything waiting, for the tab title and icon: messages (muted servers / channels left out) and pings (mentions + DMs)
 export function unreadTotals(s = state) {
@@ -1143,11 +1146,65 @@ export async function loadModmail() {
   if (d) set(s => ({ modmail: { messages: d.messages, unread: keyOf(s.view) === 'mm:' ? 0 : d.unread } }));
   apiFetch('/chat/modmail/staff').then(x => set(() => ({ staff: !!x.staff }))).catch(() => {});
 }
-export async function loadMessages(v, { older = false } = {}) {
+// A conversation's list normally ends at its newest message. After a jump to an old one it is a window around that one
+// instead (newer: true): what comes in live isn't added, more of it loads at its end (loadNewer), and sending something or the
+// button in the corner goes back to the newest (loadMessages with present). missed: what came in while a page was on its way.
+const missed = new Map(); // key -> messages
+const withMissed = (key, list) => { const more = missed.get(key) || []; missed.delete(key); return more.length ? [...list, ...more] : list; };
+const pageOf = async (v, q) => {
+  const sdm = isInst(v.cid) ? sdmOf(v.cid) : null, kid = sdm ? E2EE.myKid() : null;
+  const d = await apiFetch(`/chat/channels/${v.cid}/messages?${q}${kid ? `&kids=${kid}` : ''}`);
+  const list = sdm ? await Promise.all(d.messages.map(x => openSdm(x, sdm))) : d.messages;
+  if (isInst(v.cid)) list.forEach(watchSignature); else remember(list.map(m => m.author).filter(Boolean));
+  return { ...d, messages: list };
+};
+// the messages around one, in a channel. false: it couldn't (the caller pages back instead)
+async function loadAround(v, id) {
+  const key = keyOf(v), n = bare(id);
+  if (v.kind !== 'channel' || !/^\d+$/.test(n) || !state.msgs[key]?.loaded || state.msgs[key].loading) return false;
+  set(s => ({ msgs: upd(s.msgs, key, b => ({ ...b, loading: true })) }));
+  missed.delete(key);
+  try {
+    let list, hasMore, newer;
+    if (connections.get(instOf(v.cid))?.oc) {
+      const d = await pageOf(v, `around=${n}&limit=40`);
+      list = d.messages; hasMore = d.has_more; newer = d.has_newer;
+    } else {
+      const [a, b] = await Promise.all([pageOf(v, `before=${BigInt(n) + 1n}&limit=50`), pageOf(v, `after=${n}&limit=50`)]);
+      list = [...a.messages, ...b.messages]; hasMore = a.has_more; newer = b.has_more;
+    }
+    if (!list.some(m => String(m.id) === String(id))) throw new Error('message_not_found');
+    const end = newer ? Infinity : list[list.length - 1].created_at; // (it reaches the newest: what came in while this was asked for stays)
+    set(s => ({ msgs: upd(s.msgs, key, b => ({ ...b, list: ordered([...(newer ? list : withMissed(key, list)), ...b.list.filter(m => m.pending || m.failed || m.created_at >= end)]), hasMore, newer: !!newer, loading: false, at: { id, t: Date.now() } })) }));
+    return true;
+  } catch {
+    // (what came in meanwhile is in the list already, unless that was a window itself: then it isn't wanted)
+    set(s => ({ msgs: upd(s.msgs, key, b => b && { ...b, loading: false }) }));
+    return false;
+  } finally { missed.delete(key); }
+}
+export async function loadNewer(v) {
+  const key = keyOf(v), b = state.msgs[key];
+  if (!b?.newer || b.loading || b.newerFailed > Date.now() - 5000) return;
+  const last = b.list.filter(m => !m.pending && !m.failed && !m.ephemeral).pop();
+  if (!last) { loadMessages(v, { present: true }); return; }
+  set(s => ({ msgs: upd(s.msgs, key, x => ({ ...x, loading: true })) }));
+  missed.delete(key);
+  try {
+    const d = await pageOf(v, `after=${bare(last.id)}&limit=50&page=1`); // (page: an originChats server's newest otherwise, see oc/client.js)
+    set(s => ({ msgs: upd(s.msgs, key, x => x && { ...x, list: ordered([...x.list, ...(d.has_more ? d.messages : withMissed(key, d.messages))]), newer: !!d.has_more, loading: false }) }));
+  } catch { set(s => ({ msgs: upd(s.msgs, key, x => x && { ...x, loading: false, newerFailed: Date.now() }) })); } finally { missed.delete(key); }
+}
+export async function loadMessages(v, { older = false, present = false } = {}) {
   restoreOutbox(); // (once: unsent messages from before a reload show even while offline)
   const key = keyOf(v);
   const b = state.msgs[key];
-  if (b?.loading || (older && !b?.hasMore) || (!older && b?.loaded)) return;
+  if (present && b?.loading) { // (a page of the window is on its way)
+    for (let i = 0; i < 50 && state.msgs[key]?.loading; i++) await new Promise(r => setTimeout(r, 100));
+    if (state.msgs[key]?.loading) return;
+    if (!state.msgs[key]?.newer) { set(s => ({ msgs: upd(s.msgs, key, x => x && { ...x, at: { end: true, t: Date.now() } }) })); return; } // (that was the last page)
+  } else if (b?.loading || (older && !b?.hasMore) || (!older && !present && b?.loaded)) return;
+  if (!older) missed.delete(key);
   set(s => ({ msgs: { ...s.msgs, [key]: { list: [], hasMore: false, ...(s.msgs[key] || {}), loading: true } } }));
   try {
     let list = [], hasMore = false, noHistory = false;
@@ -1178,8 +1235,11 @@ export async function loadMessages(v, { older = false } = {}) {
     set(s => {
       const cur = s.msgs[key] || { list: [] };
       const ids = new Set(list.map(m => m.id));
-      const live = dropSettled(cur.list.filter(m => !ids.has(m.id)), list, isMine);
-      return { msgs: { ...s.msgs, [key]: { list: ordered(older ? [...list, ...cur.list] : [...list, ...live]), hasMore, loading: false, loaded: true, noHistory } } };
+      // (from a window of older ones back to the newest: only what's waiting, or came after this page, stays)
+      const from = cur.newer && !older ? list[list.length - 1]?.created_at ?? Infinity : null;
+      const kept = from == null ? cur.list : withMissed(key, cur.list.filter(m => m.pending || m.failed || m.created_at >= from));
+      const live = dropSettled(kept.filter(m => !ids.has(m.id)), list, isMine);
+      return { msgs: { ...s.msgs, [key]: { list: ordered(older ? [...list, ...cur.list] : [...list, ...live]), hasMore, loading: false, loaded: true, noHistory, ...(older ? { newer: cur.newer, at: cur.at } : from == null ? {} : { at: { end: true, t: Date.now() } }) } } };
     });
     // my queued ones: a copy the reload matched to a real message went (dropSettled), one that wasn't on screen shows again
     const now = state.msgs[key]?.list || [];
@@ -1188,6 +1248,7 @@ export async function loadMessages(v, { older = false } = {}) {
       if (hadCopies.has(it.nonce) && deliveredIn(now, it)) sentOk(it.nonce); else showQueued(it);
     }
   } catch (e) {
+    if (present && state.msgs[key]?.newer) { set(s => ({ msgs: upd(s.msgs, key, x => ({ ...x, loading: false })) })); toast(errorText(e.message)); return; } // (what's on screen stays)
     set(s => ({ msgs: { ...s.msgs, [key]: { list: (s.msgs[key]?.list || []).filter(m => m.pending), hasMore: false, loading: false, loaded: true, error: e.message } } })); // (my unsent ones stay)
   }
 }
@@ -1248,7 +1309,7 @@ export async function catchUp(inst = NOOKARA) {
     if (!key.startsWith('c:')) { if (inst === NOOKARA && b.loaded) set(s => ({ msgs: { ...s.msgs, [key]: { ...b, loaded: false } } })); continue; }
     if (b.error && mine(key)) { set(s => ({ msgs: { ...s.msgs, [key]: { ...b, loaded: false, error: undefined } } })); continue; } // (it couldn't load while offline: again now)
     if (!mine(key)) continue;
-    if (!b.loaded) continue;
+    if (!b.loaded || b.newer) continue; // (newer: a window of older messages, it loads on by itself)
     const last = [...b.list].reverse().find(x => !x.pending && !x.failed);
     if (!last) continue;
     const d = state.detail[b.list.find(x => x.server)?.server];
@@ -1390,6 +1451,7 @@ export function sendMessage(v, text, { replyTo, attachments, uploads, noStatusRe
   if (uploads?.length) { sendAfterUpload(v, text, { replyTo, attachments, uploads }); return undefined; }
   if (!retry) setTimeout(() => dispatchEvent(new CustomEvent('vc-sent', { detail: keyOf(v) })), 0); // the open conversation jumps to the bottom
   const key = keyOf(v);
+  if (state.msgs[key]?.newer && !retry) loadMessages(v, { present: true });
   const n = retry?.nonce || `n${Date.now()}_${nonce++}`;
   if (v.kind !== 'modmail') {
     sendInfo.set(n, { v: { ...v }, text, replyTo: slimReply(replyTo), attachments: (attachments || []).filter(a => !a.local), tries: retry?.tries || 0, at: retry?.at || Date.now() });
@@ -1802,6 +1864,7 @@ export function dropFailed(v, n) {
 const uploadAborts = new Map(); // nonce -> AbortController
 export const fileKind = f => (/^image\/gif$/.test(f.type) ? 'gif' : /^image\//.test(f.type) ? 'image' : /^video\//.test(f.type) ? 'video' : /^audio\//.test(f.type) ? 'audio' : 'file');
 function sendAfterUpload(v, text, { replyTo, attachments = [], uploads }) {
+  if (state.msgs[keyOf(v)]?.newer) loadMessages(v, { present: true });
   setTimeout(() => dispatchEvent(new CustomEvent('vc-sent', { detail: keyOf(v) })), 0);
   const key = keyOf(v);
   const n = `u${Date.now()}_${nonce++}`;
@@ -2269,7 +2332,7 @@ subscribe(() => {
   msgCacheT = setTimeout(() => {
     const account = acctKey('a');
     for (const [key, b] of Object.entries(state.msgs)) {
-      if (!key.startsWith('c:') || !b?.loaded || b.error || !state.detail[serverOfChannel(key.slice(2))]) continue;
+      if (!key.startsWith('c:') || !b?.loaded || b.error || b.newer || !state.detail[serverOfChannel(key.slice(2))]) continue;
       const done = b.list.filter(m => !m.pending);
       const sig = done.slice(-30).map(m => `${m.id}:${m.edited_at || ''}:${(m.reactions || []).length}`).join(',');
       if (!sig || savedSig.get(key) === sig) continue;
@@ -2635,7 +2698,9 @@ export async function jumpToMessage(v, id) {
   if (keyOf(state.view) !== key) go(v);
   const settle = async () => { for (let i = 0; i < 50 && !(state.msgs[key]?.loaded && !state.msgs[key]?.loading); i++) await new Promise(r => setTimeout(r, 100)); };
   await settle();
-  for (let i = 0; i < 20; i++) {
+  const here = () => state.msgs[key]?.list.some(m => String(m.id) === String(id));
+  const around = !here() && await loadAround(v, id);
+  for (let i = 0; i < 20 && !around; i++) {
     const b = state.msgs[key];
     if (!b || b.list.some(m => String(m.id) === String(id)) || !b.hasMore) break;
     await loadMessages(v, { older: true });
@@ -2644,8 +2709,7 @@ export async function jumpToMessage(v, id) {
   setTimeout(() => {
     const el = document.querySelector(`.vc-msg[data-id="${id}"]`);
     if (!el) { toast('That message is gone - it may have been deleted.'); return; }
-    el.scrollIntoView({ block: 'center' });
-    setTimeout(() => { const r = el.getBoundingClientRect(); if (el.isConnected && (r.bottom < 60 || r.top > innerHeight - 60)) el.scrollIntoView({ block: 'center' }); }, 300); // (older messages or pictures above it arrived and moved it away)
+    if (!around) scrollToMessage(el); // (and it's held there while older messages or pictures above it arrive)
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
   }, 120);
 }
@@ -2760,7 +2824,7 @@ export async function open(v) {
     if (ch && (ch.unread || ch.mentions) && ch.last_read_id) jumpPoints.set(keyOf(v), { after: ch.last_read_id });
     clearMentions(v.sid, [v.cid]);
     if (!state.members[v.sid]) loadMembers(v.sid);
-    await loadMessages(v);
+    await loadMessages(v, { present: !!state.msgs[keyOf(v)]?.newer }); // (left while looking at old messages: it opens at the newest again)
     const b = state.msgs[keyOf(v)];
     const last = b?.list.filter(x => !x.pending && !x.ephemeral).pop();
     if (last) readChannel(v.cid, last.id);

@@ -32,6 +32,9 @@ export function inviteRef(href) {
   if (!m || u.protocol !== 'https:') return null;
   return { inst: u.origin, code: m[1], sure: /(^|\.)(ikelene\.net|nookara\.cc)$/i.test(u.hostname) };
 }
+// links Ember has a card or player of its own for, also where the server makes the previews itself (originChats servers)
+export const hasOwnCard = u => !!(addressInviteRef(u) || inviteRef(u)?.sure || paymentRef(u) || glintRef(u) || driveRef(u) || forumRef(u) || siteRef(u)) || /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?|shorts\/|live\/)|youtu\.be\/)/i.test(u);
+
 // Nookara payment links, shown as a payment card (LinkEmbeds.jsx PaymentEmbed; unfurl.js makes the data):
 //   https://nookara.cc/pay/<username>          (pay a person)
 //   https://nookara.cc/pay/bp_<32 hex>         (a bot's payment request)

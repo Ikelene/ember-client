@@ -207,7 +207,7 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 
 .vc-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .vc-convo { flex: 1; min-width: 0; display: flex; flex-direction: column; animation: vc-swap .32s cubic-bezier(.2, .8, .2, 1); }
-.vc-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #2a2a30 transparent; }
+.vc-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; scrollbar-width: thin; scrollbar-color: #2a2a30 transparent; }
 .vc-msgs-col { display: flex; flex-direction: column; }
 .vc-msgs { overflow: clip; min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 0 10px; }
 .vc-start { padding: 26px 16px 12px; }

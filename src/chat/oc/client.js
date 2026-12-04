@@ -14,7 +14,8 @@ export const REFUSED = 4020; // the virtual socket's close code for "it won't le
 const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
 // the events this understands (the server sends the older names without it)
 const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
-  'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1'];
+  'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1',
+  'server_side_embeds']; // (a link's preview is made after the message went out and comes as an edit, only to apps that say this)
 // answers to my own commands that are news as well (the rest only answer the question)
 const NEWS = /^(message_(edit|delete|pin|unpin)|reaction_(add|remove)|unreads_ack)$/;
 
@@ -47,6 +48,8 @@ export class OcClient {
     this.status = null; // my status as it should be there ({ status, text }, index.js), null = leave it alone
   }
   get info() { return this.hs ? infoFrom(this.hs, this.origin) : null; }
+  can(what) { return !!this.hs?.capabilities?.includes?.(what); }
+  get makesPreviews() { return this.can('server_side_embeds'); }
   get myRoles() { return this.me?.roles?.length ? this.me.roles : ['user']; }
   setPassword(p) { this.password = p || null; this.env.save?.('password', this.password); }
 
@@ -335,7 +338,7 @@ export class OcClient {
       mention_everyone: raw.pings?.everyone ? 'everyone' : raw.pings?.here ? 'here' : null, mention_roles: (Array.isArray(raw.pings?.roles) ? raw.pings.roles : []).map(x.role).filter(Boolean),
       created_at: ms(raw.timestamp), edited_at: raw.edited ? ms(raw.edited_at) || ms(raw.timestamp) : null,
       ...(reactions.length ? { reactions } : {}), ...(s ? { sticker: { tid: this.#stickerId(s.host, s.id), name: this.stickers.find(k => k.oid === s.id)?.name || 'sticker', url: this.#sticker(s.host, s.id), animated: false } } : {}),
-      suppress_embeds: true, verified: null, // (link previews are the server's own embeds there)
+      suppress_embeds: this.makesPreviews, verified: null, // (link previews are the server's own embeds there; one that makes none: Ember's)
     };
   }
   // a page for the app, oldest first. Replies to messages that aren't here are asked for too, so the reply can be jumped to
@@ -377,7 +380,14 @@ export class OcClient {
   async #messages(cid, q) {
     const place = this.#place(cid), limit = Math.min(Math.max(Number(q.get('limit')) || 50, 1), 100);
     if (place.type !== 'text') return { messages: [], has_more: false };
-    const before = q.get('before'), after = q.get('after');
+    const before = q.get('before'), after = q.get('after'), around = q.get('around');
+    if (around || (after && q.get('page'))) { // a window around a message, or the page right after one (jumping to a message)
+      const at = this.ids.get(around || after);
+      if (!at || !this.can('messages_around')) throw new OcError('oc_unsupported', 400);
+      const d = await this.ask('messages_around', { ...this.#at(place), around: at.uuid, bounds: { above: limit, below: around ? limit : 0 } }); // (above = newer)
+      const list = await this.#page((d.messages || []).filter(m => around || m.id !== at.uuid), place);
+      return { messages: list, has_more: around ? !d.at_start : !d.at_end, has_newer: !d.at_end };
+    }
     const from = start => this.ask('messages_get', { ...this.#at(place), start, limit: PAGE });
     if (after) { // what came in since (a reconnect): from the newest back until it
       let rows = [];
@@ -534,7 +544,12 @@ export class OcClient {
         this.emit({ type: 'chat_message', message: this.message(m.message, at.cid) });
         return;
       case 'message_edit': {
-        const k = this.#changed(m.id || m.message?.id, raw => ({ ...raw, ...(m.message || { content: m.content }), reactions: m.message?.reactions || raw.reactions, edited: true, edited_at: m.message?.edited_at || Date.now() / 1000 }));
+        // (the server adding a link's preview comes as an edit too: that isn't one by the author)
+        const full = m.message?.content != null;
+        const k = this.#changed(m.id || m.message?.id, raw => {
+          const edited = !full || !!m.message.edited || m.message.content !== raw.content;
+          return { ...raw, ...(m.message || { content: m.content }), ...(full ? { embeds: m.message.embeds || [] } : {}), reactions: m.message?.reactions || raw.reactions, edited: edited || !!raw.edited, edited_at: edited ? m.message?.edited_at || Date.now() / 1000 : raw.edited_at };
+        });
         if (k) this.emit({ type: 'chat_message_update', message: this.message(k.raw, k.cid) });
         return;
       }
