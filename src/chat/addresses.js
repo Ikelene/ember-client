@@ -5,10 +5,12 @@
 
 // ── does this instance host many servers? (its discovery doc, /.well-known/ember) ──
 export const isV2 = info => Number(info?.protocol_version) >= 2;
+// a homeserver with several servers: its address alone doesn't say which one (the old single `community` is then just one of them)
+export const hasSeveral = info => isV2(info) && Number(info?.communities_count) > 1;
 // the listed server with this id in a discovery doc (the old single `community` counts too)
 export function communityOf(info, sid) {
   if (!info) return null;
-  if (sid == null) return info.community || null;
+  if (sid == null) return hasSeveral(info) ? null : info.community || null;
   const all = [...(Array.isArray(info.communities) ? info.communities : []), info.community].filter(Boolean);
   return all.find(c => String(c.sid) === String(sid)) || null;
 }

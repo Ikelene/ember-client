@@ -9,7 +9,7 @@ import { K, acctKey, registry, hooks, normOrigin, instOf, loadSessions, loadSess
 import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
 import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
-import { isV2, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
+import { isV2, hasSeveral, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
 import { locate, currentOrigin, onSignedOut } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
 import { SOCIAL_EVENTS, isTradedTag } from './social.js';
@@ -735,7 +735,7 @@ const autoJoin = new Set();
 async function joinOnce(c) {
   if (!autoJoin.delete(c.origin)) return;
   try {
-    if (c.info?.community && !getState().servers.some(s => s.inst === c.origin)) await joinCommunity(c.origin);
+    if (c.info?.community && !hasSeveral(c.info) && !getState().servers.some(s => s.inst === c.origin)) await joinCommunity(c.origin);
   } catch { /* banned / full / request-only: Nookara still marks it done, the gate shows the rest */ }
   apiFetch(`${EMBER_API}/instances/default-joined`, { method: 'POST', body: JSON.stringify({ url: c.origin }) }).catch(() => {});
 }
@@ -812,7 +812,8 @@ export async function reorderInstances(from, to, after) {
 // which: the server's id there, on a homeserver with several (none = the one its discovery names)
 export async function joinCommunity(origin, code, password, which) {
   const c = connections.get(origin);
-  const sid = which ?? c?.info?.community?.sid;
+  const sid = which ?? (hasSeveral(c?.info) ? null : c?.info?.community?.sid);
+  if (!code && sid == null) throw new Error('server_not_found');
   const d = code
     ? await apiFetch(`/chat/join/${encodeURIComponent(String(code).trim().split(/[/#?]/).filter(Boolean).pop())}`, { method: 'POST', inst: origin })
     : await apiFetch(`/chat/servers/${K(origin, sid)}/join`, { method: 'POST', body: JSON.stringify(password ? { password } : {}) });
@@ -905,11 +906,12 @@ export async function quickJoin(input, code, sid) {
   const d = await discover(input);
   const info = d.info || {};
   const com = communityOf(info, sid);
+  if (sid == null && !code && hasSeveral(info)) { const mine = getState().servers.find(x => x.inst === d.origin); if (mine) return { sid: mine.sid }; } // (just the homeserver, and I'm on it already)
   const viaHome = canHomeConnect(d.origin, info); // (a v2 session: my homeserver's own token, or one it signs for that homeserver)
-  if (!(viaHome || (getToken() && nookaraSignsIn(info))) || info.claimed === false || !(sid != null ? isV2(info) || com : info.community)) return null;
+  if (!(viaHome || (getToken() && nookaraSignsIn(info))) || info.claimed === false || !(sid != null || code ? isV2(info) || info.community : com)) return null;
   // one server of a homeserver with many, with my homeserver account: it says itself whether I'm in, asked to wait, or why not
   // (no Add a server dialog: that is for servers with their own logins). Only a join password needs the dialog.
-  const direct = viaHome && isV2(info) && sid != null && (code || com?.join_policy !== 'password');
+  const direct = viaHome && isV2(info) && (sid != null || code) && (code || com?.join_policy !== 'password');
   if (!code && com && com.join_policy !== 'open' && !direct) return null; // (a server it doesn't list: only asking tells)
   try {
     let c = connections.get(d.origin);

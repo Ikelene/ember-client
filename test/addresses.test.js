@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAddress, addressHash, slugIssue, validSlug, slugFrom, createErrorText, railEntries, railOrigin, railPos, railWire, railMerge, railMigrate, parseInviteLink, newInviteUrl, inviteRoute, inviteRouteLink, anyInvite, isV2, communityOf, inviteBase, inviteUrl, parseInviteUrl, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, addressRoute } from '../src/chat/addresses.js';
+import { parseAddress, addressHash, slugIssue, validSlug, slugFrom, createErrorText, railEntries, railOrigin, railPos, railWire, railMerge, railMigrate, parseInviteLink, newInviteUrl, inviteRoute, inviteRouteLink, anyInvite, isV2, hasSeveral, communityOf, inviteBase, inviteUrl, parseInviteUrl, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, addressRoute } from '../src/chat/addresses.js';
 import { addressInviteRef, setInviteHomes, isHiddenInviteLine, embedLabel } from '../src/chat/inviteLink.js';
 
 test('addresses: slug@domain, with and without a code', () => {
@@ -93,6 +93,18 @@ test('discovery docs: v2 and the listed servers', () => {
   assert.equal(communityOf(info, 'b').name, 'B');
   assert.equal(communityOf(info, 'zz'), null);
   assert.equal(communityOf({ community: { sid: 'a' } }, 'a').sid, 'a');
+});
+
+test('a homeserver with several servers: its address alone is none of them', () => {
+  const many = { protocol_version: 2, communities_count: 15, communities: [], community: { sid: 'm', name: 'somebody elses' } };
+  assert.equal(hasSeveral(many), true);
+  assert.equal(communityOf(many), null);
+  assert.equal(communityOf(many, 'm').sid, 'm');
+  // the only one, or an older server: the address is the server
+  assert.equal(communityOf({ ...many, communities_count: 1 }).sid, 'm');
+  assert.equal(communityOf({ community: { sid: 'm' } }).sid, 'm');
+  assert.equal(hasSeveral({ communities_count: 3 }), false);
+  assert.equal(hasSeveral(null), false);
 });
 
 test('the rail: a homeserver only there for my account or a DM has no entry until I am in a server on it', () => {

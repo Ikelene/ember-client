@@ -11,7 +11,7 @@ import { useChat, go, toast, errorText } from './store.js';
 import { Toggle } from './roles.jsx';
 import { PlatformIcon } from './platforms.jsx';
 import { discover, nookaraSession, localSession, addInstance, loginInstance, instanceConn, refreshInstance, joinCommunity, joinByAddress, hostOf, canHomeConnect, homeConnect, nookaraSignsIn } from './instances.js';
-import { communityOf, parseAddress, anyInvite } from './addresses.js';
+import { communityOf, hasSeveral, parseAddress, anyInvite } from './addresses.js';
 import { K } from './ids.js';
 import { startSignIn, hasNookara } from './session.js';
 import { UnsavedBar } from './unsaved.jsx';
@@ -71,8 +71,11 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
   const live = found && conns.find(i => i.origin === found.origin);
   const base = found ? { ...found.info, ...(live ? { community: live.community, claimed: live.claimed } : {}) } : null;
   // (a server the homeserver doesn't list: nothing is known about it until it's asked)
-  const info = base && server != null ? { ...base, community: communityOf(base, server) || { sid: server, name: 'This server', join_policy: 'open', unlisted: true } } : base;
-  const member = found && mine.find(m => m.inst === found.origin && (server == null || m.sid === K(found.origin, server)));
+  const info = base && server != null ? { ...base, community: communityOf(base, server) || { sid: server, name: 'This server', join_policy: 'open', unlisted: true } } : base && hasSeveral(base) ? { ...base, community: null } : base;
+  // a homeserver with several servers and no word on which one: this is about the homeserver, never one of its servers
+  const hub = i => server == null && hasSeveral(i);
+  const isHub = !!info && hub(info);
+  const member = found && !isHub && mine.find(m => m.inst === found.origin && (server == null || m.sid === K(found.origin, server)));
 
   async function look(value = text) {
     const at = anyInvite(value); // an invite link (any form): the homeserver behind it says which server
@@ -86,11 +89,11 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
       if (!instanceConn(d.origin)?.session && canHomeConnect(d.origin, d.info) && d.info.claimed !== false) {
         try {
           const c = await homeConnect(d.origin, d.info);
-          if (!d.info.community && c.isAdmin && server == null) onSetup?.(d.origin); else setStep('join');
+          if (!d.info.community && c.isAdmin && server == null && !hub(d.info)) onSetup?.(d.origin); else setStep('join');
         } catch (e) { setErr(homeConnectText(e.message, hostOf(d.origin))); setStep('auth'); }
       }
       // a server that uses Nookara accounts, while signed in: no Connect step, it connects with this account right away
-      else if (!instanceConn(d.origin)?.session && nookaraSignsIn(d.info) && hasNookara() && d.info.claimed !== false && (d.info.community || server != null)) {
+      else if (!instanceConn(d.origin)?.session && nookaraSignsIn(d.info) && hasNookara() && d.info.claimed !== false && (d.info.community || server != null || hub(d.info))) {
         try { await authed(await nookaraSession(d.origin), d); } catch { setStep('auth'); }
       } else setStep(instanceConn(d.origin)?.session ? 'join' : 'auth');
     } catch (e) { setErr(errorText(e.message)); setStep('url'); }
@@ -100,12 +103,16 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
   // opened from an invite link, or a server anyone can join: join right after connecting (then it opens)
   useEffect(() => { if (step === 'join' && (invite || info?.community?.join_policy === 'open') && live?.status === 'open' && !asked && !member) { setAsked(true); join(invite); } }, [step, live?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // I have servers on this homeserver already and this isn't an invite: nothing to join, open it
+  const here = isHub && !invite && step === 'join' && live?.status === 'open' && mine.some(m => m.inst === found.origin);
+  useEffect(() => { if (here) { onClose(); go({ kind: 'instance', inst: found.origin }); } }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // logged in: it goes on the rail; a server that isn't set up yet is set up now
   async function authed(got, f = found) {
     const { origin } = f;
     const c = await addInstance(origin, f.info, got);
     // (a server waiting for its owner to claim it back after switching accounts mode still has its community: people join it as usual)
-    if ((f.info.claimed === false && !f.info.community) || (!f.info.community && c.isAdmin && server == null)) { onSetup?.(origin); return; }
+    if ((f.info.claimed === false && !f.info.community) || (!f.info.community && c.isAdmin && server == null && !hub(f.info))) { onSetup?.(origin); return; }
     setStep('join');
   }
   async function viaNookara() {
@@ -157,7 +164,7 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
             <>
               <InstanceCard origin={found.origin} info={info} />
               {info.community?.description && <p className="vc-dialog-sub">{info.community.description}</p>}
-              {(info.claimed === false || !info.community) && <p className="vc-note"><Server size={14} /> {info.claimed === false ? (info.community ? 'This server is waiting for its owner to claim it back.' : 'Nobody owns this server yet.') : "This server isn't set up yet."} {info.accounts_mode === 'local' ? 'Make an account' : 'Connect'}{info.claimed === false ? (info.community ? ' and, if it\'s yours, claim it with its setup code.' : ' and you can set it up with its setup code.') : '.'}</p>}
+              {(info.claimed === false || (!info.community && !isHub)) && <p className="vc-note"><Server size={14} /> {info.claimed === false ? (info.community ? 'This server is waiting for its owner to claim it back.' : 'Nobody owns this server yet.') : "This server isn't set up yet."} {info.accounts_mode === 'local' ? 'Make an account' : 'Connect'}{info.claimed === false ? (info.community ? ' and, if it\'s yours, claim it with its setup code.' : ' and you can set it up with its setup code.') : '.'}</p>}
               {nookaraSignsIn(info) ? (
                 <>
                   {!hasNookara() && <p className="vc-note"><ShieldCheck size={14} /> This server uses Nookara accounts. Sign in with Nookara first, then connect.</p>}
@@ -189,13 +196,14 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
               {info.community?.description && <p className="vc-dialog-sub">{info.community.description}</p>}
               {member && <p className="vc-note ok"><Check size={14} /> You're in this server.</p>}
               {info.claimed === false && info.community && <p className="vc-note"><KeyRound size={14} /> <span>This server is waiting for its owner to claim it back (it switched how people log in). Is it yours?</span> <button type="button" className="btn btn-surface btn-sm" onClick={() => onSetup?.(found.origin)}>Claim it</button></p>}
-              {!member && !info.community && <p className="vc-note"><Server size={14} /> {info.claimed === false ? 'Nobody owns this server yet.' : "Its owner hasn't set it up yet."} It shows up in your list and opens once it's ready.</p>}
+              {isHub && <p className="vc-hint">You're connected. Paste an invite link to join a server here.</p>}
+              {!member && !info.community && !isHub && <p className="vc-note"><Server size={14} /> {info.claimed === false ? 'Nobody owns this server yet.' : "Its owner hasn't set it up yet."} It shows up in your list and opens once it's ready.</p>}
               {!member && info.community && asked && <p className="vc-note"><Check size={14} /> Request sent. You'll be let in when someone accepts it.</p>}
               {!member && info.community && !asked && joinHint(info.community.join_policy) && <p className="vc-hint">{joinHint(info.community.join_policy)}</p>}
               {!member && info.community && !asked && info.community.join_policy === 'password' && (
                 <label className="vc-field vc-gap-top"><span>Server password</span><input className="form-input" type="password" autoComplete="off" value={joinPass} onChange={e => setJoinPass(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && joinPass) join(); }} /></label>
               )}
-              {!member && info.community && !asked && (
+              {!member && (info.community || isHub) && !asked && (
                 <form className="vc-field vc-gap-top" onSubmit={e => { e.preventDefault(); if (code.trim()) join(code); }}><span>Have an invite code?</span>
                   <div className="vc-row"><input className="form-input" placeholder="Invite code or link" value={code} onChange={e => setCode(e.target.value)} /><button type="submit" className="btn btn-surface" disabled={!code.trim() || busy}>Join with invite</button></div></form>
               )}
