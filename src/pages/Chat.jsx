@@ -599,6 +599,8 @@ function ChatPage() {
   const waking = view.kind === 'channel' && !!detail?.cached; // its kept channel list: still connecting
   const wakeStatus = useChat(s => { if (!waking || !isInst(view.sid)) return null; const i = s.instances.find(x => x.origin === instOf(view.sid)); return i && ['insufficient_scope', 'unauthorized', 'invalid_session'].includes(i.error) ? 'error' : i?.status; });
 
+  const dyn = useDynamic(!waking && channel?.type === 'dynamic' ? channel.cid : null); // what a plugin draws there
+
   if (!ready) return <BootScreen />;
   if (locked) return <div className="vc"><LockedScreen /></div>; // (no rail, lists, dialogs or toasts: just the notice)
 
@@ -613,8 +615,6 @@ function ChatPage() {
   const canPinHere = chBits == null ? canMod : (chBits & (64 | 1048576)) !== 0; // Manage messages or Pin messages
   const canReactHere = chBits == null || (chBits & 65536) !== 0; // Add reactions
   const canPost = channel ? channel.can_post !== false && !detail?.server?.read_only : true; // the server works it out per channel type (a read-only server: nobody)
-
-  const dyn = useDynamic(!waking && !wakeGate && channel?.type === 'dynamic' ? channel.cid : null); // what a plugin draws there
 
   const ChIcon = ({ size, className }) => <span className={className} style={{ display: 'inline-flex' }}><ChannelIcon c={channel} size={size} /></span>; // the channel's own icon / type icon
 

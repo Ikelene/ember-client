@@ -244,7 +244,7 @@ html.vc-rounded.vc-page .btn-surface:not(:disabled):hover { background: #36363d;
 html.vc-rounded.vc-page .form-input, html.vc-rounded.vc-page .form-textarea, html.vc-rounded.vc-page .form-select { padding: 11px 14px; font-size: 15px; background: var(--m-app); border-color: var(--m-line-2); border-radius: calc(8px * var(--rk, 1)); }
 html.vc-rounded.vc-page .form-input:focus, html.vc-rounded.vc-page .form-textarea:focus, html.vc-rounded.vc-page .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 html.vc-rounded .vc .cs-switch, html.vc-rounded .vc-dialog .cs-switch { width: 46px; height: 26px; }
-html.vc-rounded .vc-dialog .cs-switch i { width: 20px; height: 20px; }
+html.vc-rounded .vc .cs-switch i, html.vc-rounded .vc-dialog .cs-switch i { width: 20px; height: 20px; }
 
 /* ── settings (SettingsDialog.css) ── */
 html.vc-rounded .bf-sd { border: 0; background: var(--m-main); border-radius: calc(16px * var(--rk, 1)); }
