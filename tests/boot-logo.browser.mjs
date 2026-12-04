@@ -1,5 +1,5 @@
 // Run from the repo root after npm ci: BROWSER_PATH=/path/to/chromium node tests/boot-logo.browser.mjs
-// The loading screen shows Ember's bubble with a light running round it, and holds still for prefers-reduced-motion;
+// The loading screen shows Ember's logo breathing gently, and holds still for prefers-reduced-motion;
 // the logo is one inline SVG that takes its colour from the text colour (so the rail's Home button can tint it).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -37,8 +37,8 @@ try {
   }
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const stroke = await page.evaluate(() => getComputedStyle(document.querySelector('#logo .bf-logo path')).stroke);
-  assert.equal(stroke, 'rgb(1, 2, 3)', 'the logo takes the surrounding text colour');
+  const fill = await page.evaluate(() => getComputedStyle(document.querySelector('#logo .bf-logo path')).fill);
+  assert.equal(fill, 'rgb(1, 2, 3)', 'the logo takes the surrounding text colour');
   console.log('PASS logo follows currentColor');
   // rounded / square: the choice is kept, and only the rounded design rounds the composer
   const radius = () => page.evaluate(() => getComputedStyle(document.querySelector('#comp')).borderRadius);
