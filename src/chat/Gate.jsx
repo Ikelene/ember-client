@@ -135,7 +135,7 @@ export function InstanceGate({ origin }) {
       </Box>
     );
   }
-  if (inst.error === 'rotur_sign_in' && status !== 'open' && status !== 'connecting') { // my rotur account isn't signed in on this homeserver (any more)
+  if (inst.error === 'rotur_sign_in' && status !== 'open' && status !== 'connecting') { // my Rotur account isn't signed in on this homeserver (any more)
     return (
       <Box icon={<KeyRound size={34} />} title={`Sign in to ${host}`}>
         <p>Rotur accounts sign in to each homeserver. Yours isn't signed in to this one.</p>

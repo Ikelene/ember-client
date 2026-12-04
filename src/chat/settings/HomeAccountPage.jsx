@@ -27,7 +27,7 @@ const when = t => { const d = new Date(typeof t === 'number' && t < 1e12 ? t * 1
 
 export default function HomeAccountPage() {
   const s = useHomeSession();
-  const everyone = useAllHomeSessions().filter(x => x.key === s?.key || !sameRotur(x.account, s?.account)); // (my rotur account's sign-ins elsewhere aren't other accounts) // (every account on this device, several per homeserver too)
+  const everyone = useAllHomeSessions().filter(x => x.key === s?.key || !sameRotur(x.account, s?.account)); // (my Rotur account's sign-ins elsewhere aren't other accounts) // (every account on this device, several per homeserver too)
   const origin = s?.origin || null;
   const profiled = useChat(st => hasAccountProfile(st.instances.find(i => i.origin === normOrigin(origin)))); // (its profile is kept there: 4.1)
   const me = useChat(st => (st.home ? st.me : null));
@@ -105,7 +105,7 @@ export default function HomeAccountPage() {
         </SCard>
       )}
 
-      {rotur ? <SCard title="What rotur accounts can do here"><p className="vc-note">You can join servers and chat in them. Friends, direct messages and group chats need an Ember account. Your name, picture and profile come from rotur.dev. A server on another homeserver asks you to sign in with rotur there once.</p></SCard> : <>
+      {rotur ? <SCard title="What Rotur accounts can do here"><p className="vc-note">You can join servers and chat in them. Friends, direct messages and group chats need an Ember account. Your name, picture and profile come from rotur.dev. A server on another homeserver asks you to sign in with Rotur there once.</p></SCard> : <>
       <SCard title="Sign-in methods" sub={`The ways you can get into ${a.handle}. Link another one so you're never locked out.`}
         action={<button type="button" className="btn btn-surface btn-sm" disabled={logins === null} onClick={() => { setLogins(null); load(); }}><RefreshCw size={13} /> Refresh</button>}>
         {logins === null && <div className="vc-loading"><i /><i /><i /></div>}

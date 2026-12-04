@@ -37,7 +37,7 @@ const REG_TEXT = {
 const homeConnectText = (code, host) => ({
   remote_accounts_off: `${host} doesn't take accounts from other homeservers.`, homeserver_not_allowed: `${host} doesn't take accounts from your homeserver.`, homeserver_denied: `${host} doesn't take accounts from your homeserver.`,
   banned: `You're banned from ${host}.`, homeserver_unreachable: `${host} couldn't reach your homeserver.`, homeserver_rate_limited: `${host} is getting too many sign-ins from your homeserver - try again in a bit.`,
-  rotur_sign_in: `Sign in with rotur on ${host} to join its servers.`,
+  rotur_sign_in: `Sign in with Rotur on ${host} to join its servers.`,
   account_not_hosted_here: "Your account can't sign in to other homeservers.", signed_out: 'Your sign-in ended - sign in again.',
 }[code] || `Couldn't sign in to ${host} with your account - you can log in there directly instead.`);
 

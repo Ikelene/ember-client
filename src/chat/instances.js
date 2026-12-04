@@ -857,7 +857,7 @@ export async function homeConnect(origin, info, want) {
   c.info = info || c.info; c.dmHost = false;
   if (!c.session) {
     const enter = async () => { if (!(await ensureHome(c, srcOf(c)))) throw Object.assign(new Error(c.error || 'remote_accounts_off'), { status: 403, refused: true }); };
-    // (a rotur account signs in on each homeserver once: asked for now, and then in)
+    // (a Rotur account signs in on each homeserver once: asked for now, and then in)
     try { try { await enter(); } catch (e) { if (e?.message !== 'rotur_sign_in' || !(await askRotur(origin, c.info, want))) throw e; await enter(); } }
     catch (e) { if (!getState().servers.some(x => x.inst === origin)) removeInstance(origin, { sync: false }); throw e; }
   }

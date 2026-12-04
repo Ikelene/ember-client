@@ -26,7 +26,7 @@ export const CREATION_MODES = [
 export const PRESETS = [
   { key: 'password', label: 'Password', hint: 'A username and password kept on this homeserver.', method: { id: 'password', kind: 'password', name: 'Password' } },
   { key: 'nookara', label: 'Sign in with Nookara', hint: 'People use their nookara.cc account.', method: { id: 'nookara', kind: 'nookara', name: 'Nookara', issuer: 'https://nookara.cc' } },
-  { key: 'rotur', label: 'Rotur', hint: 'People use their rotur (originChats) account. Nothing to set up.', method: { id: 'rotur', kind: 'rotur', name: 'rotur' } },
+  { key: 'rotur', label: 'Rotur', hint: 'People use their Rotur (originChats) account. Nothing to set up.', method: { id: 'rotur', kind: 'rotur', name: 'Rotur' } },
   { key: 'google', label: 'Google', hint: 'OpenID Connect with Google accounts.', method: { id: 'google', kind: 'oidc', name: 'Google', issuer: 'https://accounts.google.com', scopes: 'openid profile email' } },
   { key: 'microsoft', label: 'Microsoft', hint: 'OpenID Connect with Microsoft accounts.', method: { id: 'microsoft', kind: 'oidc', name: 'Microsoft', issuer: 'https://login.microsoftonline.com/common/v2.0', scopes: 'openid profile email' } },
   { key: 'github', label: 'GitHub', hint: 'OAuth 2.0 with GitHub accounts.', method: { id: 'github', kind: 'oauth2', name: 'GitHub', authorize_url: 'https://github.com/login/oauth/authorize', token_url: 'https://github.com/login/oauth/access_token', userinfo_url: 'https://api.github.com/user', scopes: 'read:user user:email', id_field: 'id', username_field: 'login' } },

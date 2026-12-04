@@ -175,7 +175,7 @@ export function createErrorText(e) {
     }
     case 'remote_not_allowed': case 'remote_accounts_off': return "This server doesn't let in accounts from your homeserver.";
     case 'homeserver_rate_limited': return 'That homeserver is getting a lot of joins from yours - try again in a bit.';
-    case 'rotur_sign_in': return 'Sign in with rotur on that homeserver to join its servers.';
+    case 'rotur_sign_in': return 'Sign in with Rotur on that homeserver to join its servers.';
     case 'banned': return "You're banned from that server.";
     case 'invite_only': return 'That server only lets people in with an invite.';
     case 'invalid_invite': return "That invite doesn't work any more - ask for a new one.";

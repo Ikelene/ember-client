@@ -1,4 +1,4 @@
-// "Sign in with rotur": a homeserver that takes rotur accounts (rotur.js). Joining a server on another homeserver with one needs a
+// "Sign in with Rotur": a homeserver that takes Rotur accounts (rotur.js). Joining a server on another homeserver with one needs a
 // sign-in there too, and a pop-up needs a click: instances.js asks for it here (askRotur) and goes on joining once it's done.
 import { useEffect, useState } from 'react';
 import { LogIn, TriangleAlert } from 'lucide-react';
@@ -19,14 +19,14 @@ export function useRoturHome(origin) {
     setS({ hs: null, error: '' });
     if (!origin) return undefined;
     const host = new URL(origin).host;
-    resolve(origin).then(hs => { if (live) setS(roturMethod(hs) ? { hs, error: '' } : { hs: null, error: `${hs.domain} doesn't take rotur accounts.` }); },
+    resolve(origin).then(hs => { if (live) setS(roturMethod(hs) ? { hs, error: '' } : { hs: null, error: `${hs.domain} doesn't take Rotur accounts.` }); },
       e => { if (live) setS({ hs: null, error: RESOLVE_TEXT(e?.code || 'unreachable', host) }); });
     return () => { live = false; };
   }, [origin]);
   return s;
 }
 
-export function RoturButton({ origin, want, onDone, className = 'btn btn-primary', label = 'Sign in with rotur' }) {
+export function RoturButton({ origin, want, onDone, className = 'btn btn-primary', label = 'Sign in with Rotur' }) {
   const { hs, error } = useRoturHome(origin);
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -38,7 +38,7 @@ export function RoturButton({ origin, want, onDone, className = 'btn btn-primary
   }
   return (
     <>
-      <button type="button" className={className} disabled={busy || !hs} onClick={go}><LogIn size={15} /> {busy ? 'Waiting for rotur...' : label}</button>
+      <button type="button" className={className} disabled={busy || !hs} onClick={go}><LogIn size={15} /> {busy ? 'Waiting for Rotur...' : label}</button>
       {error && <p className="vc-err" role="alert"><TriangleAlert size={14} /> {error}</p>}
     </>
   );

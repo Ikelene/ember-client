@@ -10,7 +10,7 @@ const ID = 'b7b1c3a0-1111-4222-8333-444455556666@rotur.dev';
 const mist = { id: ID, username: 'mist', domain: 'rotur.dev', handle: 'mist@rotur.dev', display_name: 'Mist', avatar_url: 'https://avatars.rotur.dev/x', remote: true };
 const hs = d => ({ domain: d, origin: `https://${d}`, name: d, icon_url: null, authorize_url: `https://${d}/login`, token_url: `https://${d}/api/v2/auth/token`, methods: [{ id: 'password', kind: 'password' }, { id: 'rotur', kind: 'rotur' }] });
 const A = hs('a.example'), B = hs('b.example');
-const info = on => ({ protocol_version: 2, login: { methods: on ? [{ id: 'rotur', kind: 'rotur', name: 'rotur' }] : [] }, federation: { accepts_remote: 'all', remote_url: 'https://b.example/api/v2/auth/remote' } });
+const info = on => ({ protocol_version: 2, login: { methods: on ? [{ id: 'rotur', kind: 'rotur', name: 'Rotur' }] : [] }, federation: { accepts_remote: 'all', remote_url: 'https://b.example/api/v2/auth/remote' } });
 
 let answer, asked;
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
@@ -37,7 +37,7 @@ test('a homeserver may only name an account elsewhere when it is a rotur one it 
     await assert.rejects(signIn(B), e => ['domain_mismatch', 'failed'].includes(e.code));
   }
 });
-test('one rotur account on two homeservers: the first stays the one the app runs as', async () => {
+test('one Rotur account on two homeservers: the first stays the one the app runs as', async () => {
   await signIn(A);
   assert.equal(sourceFor(B.origin, info(true), false), 'remote');
   assert.equal(sourceFor(B.origin, info(false), false), 'legacy'); // it takes other homeservers' accounts, but not rotur's
@@ -74,7 +74,7 @@ test('another account signing in is still the one the app runs as', async () => 
 });
 test('the admin form: rotur has nothing to fill in, and there is one at most', () => {
   const m = presetMethod('rotur', []);
-  assert.deepEqual(methodToSend(m), { id: 'rotur', kind: 'rotur', name: 'rotur', enabled: true });
+  assert.deepEqual(methodToSend(m), { id: 'rotur', kind: 'rotur', name: 'Rotur', enabled: true });
   assert.deepEqual(methodIssues(m), {});
   assert.equal(presetOf(m), 'rotur');
   assert.equal(presetMethod('rotur', [m]), null);

@@ -81,7 +81,7 @@ export default function ProfileEditor({ onDirty, target: open }) {
   const livesOn = useChat(s => (s.home ? (isRotur(s.home.account) ? ROTUR_DOMAIN : s.home.domain) : s.signedIn && s.me ? nookaraDomain() : ''));
   const livesAs = useChat(s => (s.home ? s.home.account?.handle || '' : s.signedIn && s.me ? fullHandle(s.me.username) : '')); // (strings: a new object each time would redraw forever)
   const lives = livesOn ? { domain: livesOn, handle: livesAs } : null;
-  if (!cur && !signedIn) return <div className="inline-msg">{rotur ? 'Your name, picture and profile come from your rotur account. Change them on rotur.dev, and they update here when you next sign in.' : homeTarget ? 'Your homeserver is still connecting, or it has no profiles to edit. Try again in a moment.' : 'Sign in with Nookara to edit your profile.'}</div>;
+  if (!cur && !signedIn) return <div className="inline-msg">{rotur ? 'Your name, picture and profile come from your Rotur account. Change them on rotur.dev, and they update here when you next sign in.' : homeTarget ? 'Your homeserver is still connecting, or it has no profiles to edit. Try again in a moment.' : 'Sign in with Nookara to edit your profile.'}</div>;
   return (
     <>
       {lives && <p className="vc-hint bf-pe-home"><HomeChip domain={lives.domain} /> Your account lives on {lives.domain}. Everyone sees you as <Handle handle={lives.handle} />.</p>}

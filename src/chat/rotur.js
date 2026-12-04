@@ -5,11 +5,11 @@
 export const ROTUR_DOMAIN = 'rotur.dev';
 // the account in a session (homeserver.js) is a rotur one
 export const isRotur = account => account?.remote === true && account.domain === ROTUR_DOMAIN;
-// the id of a homeserver's rotur login method. hs: resolve()'s answer, or a discovery doc -> id | null
+// the id of a homeserver's Rotur login method. hs: resolve()'s answer, or a discovery doc -> id | null
 export const roturMethod = hs => {
   const list = hs?.methods || hs?.login?.methods;
   const m = Array.isArray(list) ? list.find(x => x?.kind === 'rotur' && typeof x.id === 'string' && x.id) : null;
   return m ? m.id : null;
 };
-// the same rotur account, signed in on two homeservers
+// the same Rotur account, signed in on two homeservers
 export const sameRotur = (a, b) => isRotur(a) && isRotur(b) && !!a.id && a.id === b.id;

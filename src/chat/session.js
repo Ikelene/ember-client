@@ -73,7 +73,7 @@ export async function homeLogin(hs, { hint, method, back } = {}) {
     return null;
   }
 }
-// sign in with a rotur account on a homeserver that takes them (rotur.js). -> the session | null
+// sign in with a Rotur account on a homeserver that takes them (rotur.js). -> the session | null
 export const roturLogin = (hs, { back } = {}) => homeLogin(hs, { method: roturMethod(hs), back });
 // Signed in through the pop-up (the gate, Add homeserver, Add account): when the app isn't running as a Nookara account and
 // isn't already running as this one, start over as it, where the sign-in was asked from (the full-page trip does the same on its
@@ -81,7 +81,7 @@ export const roturLogin = (hs, { back } = {}) => homeLogin(hs, { method: roturMe
 function adoptHomeSession(s, back) {
   if (getToken() || !s?.account) return;
   const running = getState().home;
-  if (running && sameRotur(running.account, s.account)) return; // (the same rotur account, on one more homeserver: whoever asked goes on)
+  if (running && sameRotur(running.account, s.account)) return; // (the same Rotur account, on one more homeserver: whoever asked goes on)
   if (running && String(running.origin).toLowerCase() === String(s.origin).toLowerCase() && running.account?.handle === s.account.handle) return;
   const hash = back?.hash && !isCallbackHash(back.hash) && !back.hash.startsWith('#/signin') ? back.hash : '#/home';
   history.replaceState(null, '', clientUrl(hash));

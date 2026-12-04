@@ -25,7 +25,7 @@ function MethodFields({ m, issues, origin, set, disabled }) {
         <Field label="Name" hint='What the button says: "Continue with ..."'>{text('name', { maxLength: 40 })}</Field>
         <Field label="Id" issue={issues.id} hint={m._new ? "Part of the callback address. It can't be changed later." : "Can't be changed: accounts are linked to it."}>{text('id', { maxLength: 32, disabled: disabled || !m._new })}</Field>
       </div>
-      {m.kind === 'rotur' && <p className="vc-note"><ShieldCheck size={14} /> People with a rotur account, the accounts originChats uses, can sign in and chat here as name@rotur.dev. They can't have friends or direct messages here. Bans, server rules and limits apply to them like to any account from elsewhere.</p>}
+      {m.kind === 'rotur' && <p className="vc-note"><ShieldCheck size={14} /> People with a Rotur account, the accounts originChats uses, can sign in and chat here as name@rotur.dev. They can't have friends or direct messages here. Bans, server rules and limits apply to them like to any account from elsewhere.</p>}
       {!isPlainKind(m.kind) && (
         <>
           <div className="vc-field hsx-field"><span>Callback address</span>

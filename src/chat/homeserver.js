@@ -274,7 +274,7 @@ function account(a, domain, old) {
   if (!a || typeof a !== 'object') { if (old) return old; throw fail('failed', 'no account in the token answer'); }
   const username = str(a.username, 64);
   if (!username || /[\s@]/.test(username)) throw fail('failed', 'bad account in the token answer');
-  // a homeserver only speaks for its own domain, and for the rotur accounts it checked itself: those are name@rotur.dev on every one
+  // a homeserver only speaks for its own domain, and for the Rotur accounts it checked itself: those are name@rotur.dev on every one
   const rotur = a.remote === true && cleanDomain(a.domain) === ROTUR_DOMAIN && domain !== ROTUR_DOMAIN;
   if (rotur && !new RegExp(`^[^@\\s]{1,64}@${ROTUR_DOMAIN.replace('.', '\\.')}$`).test(String(a.id))) throw fail('failed', 'bad account in the token answer');
   if (a.domain != null && !rotur && cleanDomain(a.domain) !== domain) throw fail('domain_mismatch');
@@ -295,21 +295,21 @@ function saveSession(hs, d, old) {
   if (old && sessionKeyOf(old) !== key) delete all[sessionKeyOf(old)];
   all[key] = s;
   writeJson(env.storage, SESSIONS_KEY, all);
-  // a new sign-in is the account the app runs as, except the rotur account it runs as already, now on one more homeserver
+  // a new sign-in is the account the app runs as, except the Rotur account it runs as already, now on one more homeserver
   const more = !old && running && running.origin !== hs.origin && sameRotur(running.account, s.account);
   if (!old) { setActive(hs.origin, key); try { env.storage().setItem(CURRENT_KEY, more ? running.origin : hs.origin); } catch { /* fine */ } }
   changed();
   return { ...s, key };
 }
 // sign out of a homeserver: its tokens are forgotten (the recent-homeservers list keeps the domain)
-// (a rotur account's session on one homeserver. null: not signed in there)
+// (a Rotur account's session on one homeserver. null: not signed in there)
 export const roturSession = origin => { const me = currentAccount(), s = getSession(origin); return isRotur(me) && s && sameRotur(me, s.account) ? s : null; };
 // key: which account (left out: the one in use there). Another account of the same homeserver, if any, is the one in use after.
 export function signOut(origin = currentOrigin(), reason = 'signout', key = null) {
   const all = readAll();
   key = key || activeMap()[origin] || Object.keys(all).find(k => originOfKey(k) === origin);
   if (!origin || !key || !all[key]) return false;
-  // signing out of the rotur account the app runs as: out on every homeserver it signed in to
+  // signing out of the Rotur account the app runs as: out on every homeserver it signed in to
   const gone = all[key], cur = currentSession();
   if (reason === 'signout' && cur && sessionKeyOf(cur) === key && isRotur(gone.account)) for (const [k, s] of Object.entries(all)) if (k !== key && sameRotur(s.account, gone.account)) { delete all[k]; if (activeMap()[s.origin] === k) setActive(s.origin, Object.keys(all).find(x => originOfKey(x) === s.origin) || null); }
   const wasActive = (activeMap()[origin] || key) === key;

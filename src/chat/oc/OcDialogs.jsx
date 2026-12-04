@@ -108,7 +108,7 @@ export function OcInvite({ sid, onClose }) {
   const [copied, setCopied] = useState(false);
   const link = ocInviteLink(origin);
   return (
-    <Dialog title={`Invite people to ${name || 'this server'}`} sub="This is an originChats link. It opens there with a rotur account, and you can paste it into Ember's Join a server to use a Nookara account." onClose={onClose}>
+    <Dialog title={`Invite people to ${name || 'this server'}`} sub="This is an originChats link. It opens there with a Rotur account, and you can paste it into Ember's Join a server to use a Nookara account." onClose={onClose}>
       <div className="oc-copy">
         <input className="form-input" readOnly value={link} onFocus={e => e.target.select()} />
         <button type="button" className="btn btn-primary" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy'}</button>

@@ -101,7 +101,7 @@ export function ProfileFieldsPage() {
   useEffect(fieldsTipSeen, []); // (they found it)
   const where = useChat(s => (s.home ? s.home.domain : nookaraDomain()));
   const rotur = useChat(s => isRotur(s.home?.account));
-  if (rotur) return <p className="vc-hint pf-intro">Your profile comes from your rotur account, and rotur accounts don't have profile fields here.</p>;
+  if (rotur) return <p className="vc-hint pf-intro">Your profile comes from your Rotur account, and Rotur accounts don't have profile fields here.</p>;
   return (
     <>
       <p className="vc-hint pf-intro">Profile fields are names and values kept with your account on {where}. Ember shows the simple ones on your profile. Other clients can add their own, like a theme, a badge or a save file, and show them however they want.</p>

@@ -202,7 +202,7 @@ export default function SocialHome() {
               {me && <Avatar user={{ username: me.username, pfp: me.pfp }} size={46} status="online" />}
               <div>
                 <h2>{hourWord(new Date().getHours())}{me ? `, ${me.display_name || me.username}` : ''}</h2>
-                <p><Handle handle={home?.account?.handle} />{rotur ? ' - signed in with rotur' : <> - {online.length} {online.length === 1 ? 'friend' : 'friends'} online{unreadN ? ` - ${unreadN} unread ${unreadN === 1 ? 'message' : 'messages'}` : ''}</>}</p>
+                <p><Handle handle={home?.account?.handle} />{rotur ? ' - signed in with Rotur' : <> - {online.length} {online.length === 1 ? 'friend' : 'friends'} online{unreadN ? ` - ${unreadN} unread ${unreadN === 1 ? 'message' : 'messages'}` : ''}</>}</p>
               </div>
             </header>
             {!servers.length && (

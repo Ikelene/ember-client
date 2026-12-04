@@ -28,7 +28,7 @@ export function useProfileTargets() {
   const servers = useChat(s => s.servers);
   const instances = useChat(s => s.instances);
   const home = useChat(s => s.home); // (signed in on a homeserver: that account's profile is the one people see everywhere)
-  const accounts = instances.filter(i => hasAccountProfile(i) && !isRotur(home?.account)).map(i => { // (a rotur account's profile is on rotur.dev)
+  const accounts = instances.filter(i => hasAccountProfile(i) && !isRotur(home?.account)).map(i => { // (a Rotur account's profile is on rotur.dev)
     if (home && i.origin === home.origin) return { sid: accountTarget(i.origin), name: home.account?.handle || i.name, icon: i.homeserver?.icon_url || i.icon || null, account: i.origin, home: true };
     // an account on a homeserver with several servers belongs to the homeserver, not to the first server I'm in there
     if (i.v2) return { sid: accountTarget(i.origin), name: i.user?.username && i.homeserver?.domain ? (i.user.username.includes('@') ? i.user.username : `${i.user.username}@${i.homeserver.domain}`) : i.homeserver?.domain || i.name, icon: i.homeserver?.icon_url || i.icon || null, account: i.origin };

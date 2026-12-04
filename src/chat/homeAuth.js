@@ -8,7 +8,7 @@ import { currentOrigin, currentAccount, getSession, refresh, remoteSignIn, remot
 import { isRotur, roturMethod } from './rotur.js';
 
 // -> 'legacy' | 'home' | 'remote' | 'nookara'. ownLogin: signed in there with one of its own accounts already
-// (a rotur account has no homeserver that signs for it: it gets in, as 'remote', where rotur is a login method, with a sign-in there)
+// (a Rotur account has no homeserver that signs for it: it gets in, as 'remote', where rotur is a login method, with a sign-in there)
 export const sourceFor = (origin, info, legacy, ownLogin = false) => {
   const home = currentOrigin();
   if (!legacy && origin && home && origin !== home && isRotur(currentAccount())) return roturMethod(info) || roturSession(origin) ? 'remote' : 'legacy';

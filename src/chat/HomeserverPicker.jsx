@@ -56,7 +56,7 @@ export function HomeserverPicker({ back, onSignedIn, className = '' }) {
     catch (e) { setErr(e?.message || 'That sign-in did not work.'); }
     finally { setBusy(false); }
   }
-  // the homeserver takes rotur accounts: a button of its own, straight to rotur (nookara.cc's Continue is the Nookara sign-in)
+  // the homeserver takes Rotur accounts: a button of its own, straight to rotur (nookara.cc's Continue is the Nookara sign-in)
   const rotur = roturMethod(sel.hs) ? sel.hs : null;
   async function goRotur() {
     if (busy || !rotur) return;
@@ -91,8 +91,8 @@ export function HomeserverPicker({ back, onSignedIn, className = '' }) {
       <button type="button" className="btn btn-primary hsp-go" disabled={busy || sel.looking || !!sel.error} onClick={go}>
         {busy ? 'Waiting for sign-in...' : sel.looking ? 'Looking it up...' : <>Continue <ArrowRight size={17} /></>}
       </button>
-      {rotur && <button type="button" className="btn btn-surface hsp-go hsp-rotur" disabled={busy} onClick={goRotur}><LogIn size={17} /> Sign in with rotur</button>}
-      {rotur && <small className="hsp-foot">Use your originChats account to chat in servers on {rotur.domain}.</small>}
+      {rotur && <button type="button" className="btn btn-surface hsp-go hsp-rotur" disabled={busy} onClick={goRotur}><LogIn size={17} /> {rotur.nookara_identity ? 'Chat with just a Rotur account' : 'Sign in with Rotur'}</button>}
+      {rotur && <small className="hsp-foot">{rotur.nookara_identity ? 'No Nookara account needed: you chat in servers as name@rotur.dev. If your Rotur is linked to Nookara, use Continue.' : `Use your originChats account to chat in servers on ${rotur.domain}.`}</small>}
       <small className="hsp-foot">You sign in on the homeserver's own page. Your password never comes here.</small>
     </div>
   );

@@ -3079,7 +3079,7 @@ export const meFromHome = a => ({ id: a.id != null ? String(a.id) : undefined, u
 export const homeFrom = sess => (sess?.account ? { origin: normOrigin(sess.origin), domain: sess.domain, id: stableId(sess.account.id, sess.domain), account: sess.account } : null);
 // whose friends and DMs state.social holds: the v2 home session's account, or (signed in with Nookara) my Nookara account
 const soc = () => state.home || state.nkHome;
-// a rotur account (rotur.js) chats in servers: no homeserver keeps friends, DMs or keys for it
+// a Rotur account (rotur.js) chats in servers: no homeserver keeps friends, DMs or keys for it
 const roturHome = () => isRotur(state.home?.account);
 export const socialAccount = s => s.home || s.nkHome;
 const socialCtx = extra => { const h = soc(); return { home: h?.origin, me: h?.id, domain: h?.domain, open: state.view?.dm && pageFocused() ? state.view.dm : null, now: Date.now(), ...extra }; };
@@ -3322,7 +3322,7 @@ const SOCIAL_TEXT = {
 };
 // e.member is the id the host knows them by (l:2@b.example): with the handles that were asked for, say it by name
 const whoOf = (member, handles = []) => { const d = String(member || '').split('@')[1]; const same = handles.filter(h => String(h).split('@')[1] === d); return same.length === 1 ? same[0] : member; };
-const ROTUR_OTHER = "People with a rotur account don't have friends or direct messages here. You can talk to them in servers.";
+const ROTUR_OTHER = "People with a Rotur account don't have friends or direct messages here. You can talk to them in servers.";
 const isRoturName = x => String(x).toLowerCase().endsWith(`@${ROTUR_DOMAIN}`);
 export const ROTUR_SOCIAL = "Rotur accounts can chat in servers here, but don't have friends or direct messages.";
 export const socialErrorText = (e, handles) => (roturHome() && (e?.error || e?.message) === 'local_accounts_only' ? ROTUR_SOCIAL : `${e?.member ? `${whoOf(e.member, handles)}: ` : ''}${SOCIAL_TEXT[e?.error || e?.message] || "That didn't work - try again in a bit."}`); // (member: which person it was about)
