@@ -81,6 +81,10 @@ function CameraBtn({ v, big }) {
   return <VBtn className={`${big ? 'vc-vbig' : 'vc-vbtn'}${v.camera ? ' on' : ''}`} tip={`${v.camera ? 'Turn camera off' : 'Turn camera on'} (${moreHint('camera settings')})`} menu={cameraMenu} onClick={() => toggleCamera().catch(() => {})}>{v.camera ? <Video size={s} /> : <VideoOff size={s} />}</VBtn>;
 }
 
+// sharing their screen / camera on, next to somebody in a call
+const LiveTag = () => <span className="vc-live-tag" title="Streaming">LIVE</span>;
+const CamIcon = ({ size = 13 }) => <span className="vc-cam-on" title="Camera on"><Video size={size} /></span>;
+
 // under a voice channel in the list: the people in it (speaking ring = how loud they are, while you're in a call)
 export function VoiceChannelUsers({ cid, sid, onUser }) {
   useVoiceFaces(sid);
@@ -96,7 +100,9 @@ export function VoiceChannelUsers({ cid, sid, onUser }) {
             onClick={click ? e => onUser(u.username, e.currentTarget) : undefined} onKeyDown={click ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onUser(u.username, e.currentTarget); } } : undefined}>
             <span className="vc-vuser-av vc-vlvl" data-vlevel={levelKey(u.username)}><Avatar user={ext ? extFace(ext) : faceIn(sid, u.username)} size={20} /></span>
             {ext ? <span className="vc-vuser-name"><ExtName ext={ext} size={11} /></span> : maskedIn(sid, u.username) ? <span className="vc-vuser-name vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={11} /></span> : <span className="vc-vuser-name"><NameText u={personIn(sid, u.username)} fallback={u.username} /></span>}
+            {u.camera && <CamIcon />}
             {u.deafened ? <HeadphoneOff size={13} /> : u.muted ? <MicOff size={13} /> : null}
+            {u.streaming && <LiveTag />}
           </div>
         );
       })}
@@ -301,6 +307,7 @@ function CallStage({ v, tiles, compact, sid }) {
     );
   };
 
+  const liveNames = new Set(entries.map(e => String(e.name).toLowerCase()));
   const userTile = t => {
     const cam = cameras.get(String(t.name).toLowerCase());
     return (
@@ -308,7 +315,7 @@ function CallStage({ v, tiles, compact, sid }) {
         {flash && flash.by === t.name && <span className="vc-vtile-sound" key={flash.at}><AudioLines size={12} /><span>{flash.name}</span></span>}
         {cam ? <Vid stream={cam.stream} muted={!!cam.mine} /> : <span className="vc-vlvl-av vc-vlvl" data-vlevel={v ? levelKey(t.name) : undefined}><Avatar user={t.ext ? extFace(t.ext) : t.me ? { username: t.name, pfp: pfpOf(t.name, sid) } : faceIn(sid, t.name)} size={compact ? 48 : 72} /></span>}
         {t.ext ? <b className="vc-vtile-name"><ExtName ext={t.ext} size={13} /></b> : !t.me && maskedIn(sid, t.name) ? <b className="vc-vtile-name vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={12} /></b> : <b className="vc-vtile-name"><NameText u={personIn(sid, t.name)} fallback={t.name} />{t.me ? ' (you)' : ''}</b>}
-        <span className="vc-vtile-state">{t.deafened ? <HeadphoneOff size={15} /> : t.muted ? <MicOff size={15} /> : null}</span>
+        <span className="vc-vtile-state">{cam && <CamIcon size={15} />}{t.deafened ? <HeadphoneOff size={15} /> : t.muted ? <MicOff size={15} /> : null}{liveNames.has(String(t.name).toLowerCase()) && <LiveTag />}</span>
         {v && !t.me && (
           <label className="vc-vtile-vol" title={`${t.ext ? t.ext.name : maskedIn(sid, t.name) ? BLOCKED_NAME : t.name}'s volume`}>
             <Volume2 size={13} />
