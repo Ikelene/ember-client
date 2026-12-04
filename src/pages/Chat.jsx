@@ -8,7 +8,9 @@ import DiscoverPage, { DiscoverSidebar } from '../chat/DiscoverPage.jsx';
 
 import { TooltipHost } from '../chat/Tooltip.jsx';
 import { OcAbout, OcInvite, OcJoin } from '../chat/oc/OcDialogs.jsx';
-import { ForumCrumb, OcForum } from '../chat/oc/OcForum.jsx';
+import { EditPost, ForumCrumb, OcForum, PostMenuButton } from '../chat/oc/OcForum.jsx';
+import { DynamicOffline, DynamicPage, DynamicStrip, showsPage } from '../chat/dynamic/DynamicChannel.jsx';
+import { useDynamic } from '../chat/dynamic/state.js';
 import { RoturAskHost } from '../chat/RoturSignIn.jsx';
 import { isOc } from '../chat/instances.js';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
@@ -612,6 +614,8 @@ function ChatPage() {
   const canReactHere = chBits == null || (chBits & 65536) !== 0; // Add reactions
   const canPost = channel ? channel.can_post !== false && !detail?.server?.read_only : true; // the server works it out per channel type (a read-only server: nobody)
 
+  const dyn = useDynamic(!waking && !wakeGate && channel?.type === 'dynamic' ? channel.cid : null); // what a plugin draws there
+
   const ChIcon = ({ size, className }) => <span className={className} style={{ display: 'inline-flex' }}><ChannelIcon c={channel} size={size} /></span>; // the channel's own icon / type icon
 
   async function leaveServer() {
@@ -696,7 +700,7 @@ function ChatPage() {
               <button type="button" className="vc-ico-btn vc-burger" onClick={openDrawer} title="Menu"><Menu size={19} /><DrawerBadge /></button>
               <button type="button" className="vc-ico-btn vc-back" onClick={openDrawer} title="Back to your chats" aria-label="Back to your chats"><ChevronLeft size={22} /><DrawerBadge /></button>
               {sdm && <SocialDmHead id={sdm} />}
-              {isServer && <>{channel?.forum ? <ForumCrumb sid={view.sid} forum={channel.forum} /> : <ChIcon size={20} className="vc-head-ico" />}<b className="vc-head-name">{channel?.name || ''}</b>{(channel?.bridges || (channel?.bridged ? [channel.bridged] : [])).map(link => <span key={link.platform} className="vc-bridge-tag" title={link.platform === 'matrix' ? `Bridged with the Matrix room ${link.name}` : `Bridged with #${link.name} in the linked ${link.platform === 'discord' ? 'Discord' : 'Fluxer'} community`}><PlatformIcon p={link.platform} size={14} /> {link.platform === 'matrix' ? '' : '#'}{link.name}</span>)}{channel?.type === 'logs' && channel.config?.mode === 'cloudlink' && <span className="vc-bridge-tag" title={`Bridged with CloudLink (${channel.config.url}${channel.config.room ? `, room ${channel.config.room}` : ''}) - messages go both ways. Type !online to see who's there.`}><PlatformIcon p="cloudlink" size={14} /> CloudLink</span>}{channel?.topic && <span className="vc-head-topic" title={channel.topic}>{channel.topic}</span>}</>}
+              {isServer && <>{channel?.forum ? <ForumCrumb sid={view.sid} forum={channel.forum} /> : <ChIcon size={20} className="vc-head-ico" />}<b className="vc-head-name">{channel?.name || ''}</b>{(channel?.bridges || (channel?.bridged ? [channel.bridged] : [])).map(link => <span key={link.platform} className="vc-bridge-tag" title={link.platform === 'matrix' ? `Bridged with the Matrix room ${link.name}` : `Bridged with #${link.name} in the linked ${link.platform === 'discord' ? 'Discord' : 'Fluxer'} community`}><PlatformIcon p={link.platform} size={14} /> {link.platform === 'matrix' ? '' : '#'}{link.name}</span>)}{['text', 'logs'].includes(channel?.type) && channel.config?.mode === 'cloudlink' && <span className="vc-bridge-tag" title={`Bridged with CloudLink (${channel.config.url}${channel.config.room ? `, room ${channel.config.room}` : ''}) - messages go both ways. Type !online to see who's there.`}><PlatformIcon p="cloudlink" size={14} /> CloudLink</span>}{channel?.topic && <span className="vc-head-topic" title={channel.topic}>{channel.topic}</span>}</>}
               {sysDM && <><b className="vc-head-name">Nookara</b><span className="vc-head-topic">Notices about your account</span></>}
               {modView && <><ShieldCheck size={20} className="vc-head-ico" /><b className="vc-head-name">{view.username ? `Moderator chat: ${view.username}` : 'Nookara Moderator Chat'}</b><span className="vc-head-topic">{view.username ? 'You write as Nookara Administrator' : 'From Nookara\'s admins - read only'}</span></>}
               {view.kind === 'dm' && !sysDM && (
@@ -716,6 +720,7 @@ function ChatPage() {
               {view.kind === 'dm' && !sysDM && staff && <button type="button" className="vc-ico-btn" title="Message them as Nookara Administrator (Nookara Moderator Chat)" onClick={() => go({ kind: 'modmail', username: view.username })}><ShieldCheck size={19} /></button>}
               {view.kind === 'dm' && !sysDM && <DmCallButton username={view.username} />}
               {view.kind === 'dm' && !sysDM && <button type="button" className="vc-ico-btn" title={`Report @${view.username} to Nookara staff`} aria-label={`Report @${view.username}`} onClick={() => reportDmUser(view.username)}><Flag size={19} /></button>}
+              {isServer && channel?.forum && <PostMenuButton c={channel} sid={view.sid} />}
               {(isServer || sdm || (view.kind === 'dm' && !sysDM) || view.kind === 'group') && <PanelToggle on={showMembers} onClick={() => setShowMembers(x => !x)} />}
             </header>
             <div className="vc-body">
@@ -723,7 +728,7 @@ function ChatPage() {
                 {view.kind === 'dm' && !sysDM && <DmCallBar username={view.username} />}
                 {sdm && <DmFlagBanner id={sdm} />}
                 {view.kind === 'dm' && !sysDM && view.username && <NookaraDmFlagBanner username={view.username} />}
-                {wakeGate ? <InstanceGate origin={instOf(view.sid)} /> : !waking && channel?.type === 'game' && !(channel.config?.setup && channel.config?.purpose === 'chat') ? <GameChannel channel={channel} sid={view.sid} /> : !waking && channel?.type === 'voice' ? <VoiceView channel={channel} sid={view.sid} /> : !waking && channel?.type === 'roles' ? <RoleShop channel={channel} /> : !waking && channel?.type === 'starboard' ? <Starboard channel={channel} sid={view.sid} /> : !waking && channel?.type === 'forum' ? <OcForum channel={channel} sid={view.sid} /> : !waking && channel?.type === 'link' ? (
+                {wakeGate ? <InstanceGate origin={instOf(view.sid)} /> : !waking && channel?.type === 'game' && !(channel.config?.setup && channel.config?.purpose === 'chat') ? <GameChannel channel={channel} sid={view.sid} /> : !waking && channel?.type === 'dynamic' && showsPage(channel, dyn) ? <DynamicPage key={channel.cid} channel={channel} sid={view.sid} d={dyn} /> : !waking && channel?.type === 'voice' ? <VoiceView channel={channel} sid={view.sid} /> : !waking && channel?.type === 'roles' ? <RoleShop channel={channel} /> : !waking && channel?.type === 'starboard' ? <Starboard channel={channel} sid={view.sid} /> : !waking && channel?.type === 'forum' ? <OcForum channel={channel} sid={view.sid} /> : !waking && channel?.type === 'link' ? (
                   <div className="vc-linkch">
                     <ExternalLink size={34} />
                     <h2>#{channel.name}</h2>
@@ -732,14 +737,16 @@ function ChatPage() {
                   </div>
                 ) : <>
                 {!waking && channel?.type === 'game' && <GameChatStrip channel={channel} />}
+                {!waking && channel?.type === 'dynamic' && <DynamicStrip key={channel.cid} channel={channel} sid={view.sid} d={dyn} />}
                 <div className="vc-convo-stack">
                   {!waking && <MessageList view={view} onUser={openMini} onReply={setReplyTo} canPost={canPost} canMod={canMod} canPin={canPinHere} canReact={canReactHere} channels={detail?.channels} title={title} />}
                   {(isServer || sdm) && <WakeOverlay view={view} title={title} waking={waking} />}
                 </div>
                 {!waking && channel?.type === 'game' && <GameOfflineNote channel={channel} />}
+                {!waking && channel?.type === 'dynamic' && canPost && <DynamicOffline d={dyn} />}
                 <Composer view={view} sendOff={waking} locked={!waking && ((isServer && !canPost) || sysDM || (modView && !view.username))} lockedText={sysDM ? "These are Nookara's own notices - there's no one to reply to here." : modView ? "This is a message from Nookara's admins - you can't reply here." : detail?.server?.read_only ? 'This server is read-only.' : lockedTextFor(channel)}
  replyTo={replyTo} setReplyTo={setReplyTo}
-                  placeholder={waking ? 'Connecting to the chat server...' : modView ? `Message ${view.username} as Nookara Administrator` : notesView ? 'Write a note to yourself' : sdm ? `Message ${sdmName || ''}` : isServer && channel?.forum ? 'Reply to this post' : isServer ? `Message #${channel?.name || ''}${channel?.type === 'game' ? ' (also shows in Minecraft)' : ''}` : view.kind === 'dm' ? `Message @${view.username}` : `Message ${group?.name || 'the group'}`} /></>}
+                  placeholder={waking ? 'Connecting to the chat server...' : modView ? `Message ${view.username} as Nookara Administrator` : notesView ? 'Write a note to yourself' : sdm ? `Message ${sdmName || ''}` : isServer && channel?.forum ? 'Reply to this post' : isServer && channel?.type === 'dynamic' && dyn?.view?.placeholder ? dyn.view.placeholder : isServer ? `Message #${channel?.name || ''}${channel?.type === 'game' ? ' (also shows in Minecraft)' : ''}` : view.kind === 'dm' ? `Message @${view.username}` : `Message ${group?.name || 'the group'}`} /></>}
               </div>
             </div>
             </div>
@@ -776,6 +783,7 @@ function ChatPage() {
       {dialog?.kind === 'discover' && <DiscoverOpener onOpen={() => { setDialog(null); setDiscover(true); }} />}
       {dialog?.kind === 'app-download' && <AppDownload onClose={() => setDialog(null)} />}
       {dialog?.kind === 'test-bot' && <TestBotDialog key={dialog.id} id={dialog.id} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'post' && <EditPost key={dialog.cid} sid={dialog.sid} cid={dialog.cid} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'import' && <ImportServer onClose={() => setDialog(null)} />}
       {dialog?.kind === 'add-instance' && <AddInstance url={dialog.url} invite={dialog.invite} server={dialog.server} onClose={() => setDialog(null)} onSetup={origin => setDialog({ kind: 'setup', origin })} />}
 

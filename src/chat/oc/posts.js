@@ -1,6 +1,6 @@
 // A forum's posts: which ones show under it in the channel list, and their order in the forum itself. No imports (the node tests read it).
 export const SIDE_MAX = 5;
-export const activeAt = c => Math.floor(Number(c.last_message_id || 0) / 1000) || c.post?.created_at || 0; // (message numbers are microseconds there, map.js MessageIds)
+export const activeAt = c => c.post?.active_at || Math.floor(Number(c.last_message_id || 0) / 1000) || c.post?.created_at || 0; // (message numbers are microseconds there, map.js MessageIds)
 const newest = (a, b) => activeAt(b) - activeAt(a);
 
 // in the channel list: the one that's open, ones that mention me, and unread ones I'm part of. The rest only mark the forum itself.

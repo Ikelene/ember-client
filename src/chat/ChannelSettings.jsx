@@ -10,7 +10,7 @@ import { isInst, instOpt } from './ids.js';
 import { ChannelIcon, Toggle } from './roles.jsx';
 import { P, has, CHANNEL_ICONS } from './perms.js';
 import { TypePicker, TypeSettings } from './ChannelTypes.jsx';
-import { TYPES } from './channelTypes.js';
+import { TYPES, configFor } from './channelTypes.js';
 import { ChannelBridge } from './Bridge.jsx';
 import { ChannelPerms } from './ChannelPerms.jsx';
 import { OverwritesEditor } from './OverwritesEditor.jsx';
@@ -19,9 +19,10 @@ import { UnsavedBar } from './unsaved.jsx';
 import { useUnsaved } from './useUnsaved.js';
 import { pictureAccept } from './accept.js';
 
+const POSTING = ['text', 'forum']; // types with their own "who writes here"
 const LINK_OK = /^https?:\/\/\S+\.\S+/;
 // the PATCH body for a channel (the config shaped per type), also used to tell whether anything changed
-const bodyOf = ({ name, topic, category, locked, icon, type, config }) => JSON.stringify({ name, topic, category, locked: type === 'text' ? locked : false, icon: icon || null, type, config: type === 'text' ? {} : type === 'logs' ? (config.mode === 'cloudlink' ? { mode: 'cloudlink', url: config.url || '', room: config.room || '', username: config.username || '' } : {}) : config });
+const bodyOf = ({ name, topic, category, locked, icon, type, config }) => JSON.stringify({ name, topic, category, locked: POSTING.includes(type) ? locked : false, icon: icon || null, type, config: configFor(type, config) });
 const startOf = (channel, cats) => ({ name: channel.name || '', topic: channel.topic || '', category: channel.category || cats?.[0] || 'Text channels', locked: !!channel.locked, icon: channel.icon || '', type: channel.type || 'text', config: { ...(channel.config || {}) } });
 
 export function ChannelSettings({ sid, channel: opened, onClose, tab }) {
@@ -101,14 +102,14 @@ function Overview({ sid, channel, onDirty }) {
         <small className="vc-hint vc-img-hint">{imgHint('channelIcon', isInst(sid))}</small>
       </Card>
       <Card title="Channel type" icon={LayoutGrid}>
-        <TypePicker value={type} onChange={v => set('type', v)} />
+        <TypePicker value={type} onChange={v => set('type', v)} sid={sid} />
       </Card>
-      {type === 'text' && (
+      {POSTING.includes(type) && (
         <Card title="Posting" icon={MessageSquare}>
-          <Toggle label="Let everyone send messages here?" hint={locked ? "Off: everyone can read, but only the server's admins can post." : 'On: every member can post.'} on={!locked} onChange={on => set('locked', !on)} />
+          <Toggle label={type === 'forum' ? 'Let everyone make posts?' : 'Let everyone send messages here?'} hint={type === 'forum' ? (locked ? "Off: only the server's admins make posts, everyone can answer." : 'On: every member can make posts.') : locked ? "Off: everyone can read, but only the server's admins can post." : 'On: every member can post.'} on={!locked} onChange={on => set('locked', !on)} />
         </Card>
       )}
-      <Card title={type === 'text' ? 'Webhooks' : `${typeName} settings`} icon={Settings}>
+      <Card title={type === 'text' ? 'Webhooks and links' : `${typeName} settings`} icon={Settings}>
         <TypeSettings type={type} config={config} setConfig={c => set('config', c)} sid={sid} channel={channel} />
       </Card>
       <UnsavedBar changed={changed} bar={bar} busy={busy} disabled={bad} onReset={() => setF(startOf(channel, getState().detail[sid]?.categories))} onSave={save} />

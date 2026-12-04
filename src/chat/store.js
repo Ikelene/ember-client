@@ -17,7 +17,7 @@ import { callLinePlain } from './callText.js';
 import { applyIdentity, applyNick } from './identity.js';
 import { applyUserUpdate, instancesWithAccount } from './userUpdate.js';
 import { findPending, dropSettled, wireText, settle } from './pending.js';
-import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey } from './ids.js';
+import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey, nsChannel } from './ids.js';
 import { cleanBridges, applyFrame } from './bridgedMembers.js';
 import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, createErrorText, newInviteUrl, inviteRouteLink, inviteRoute, anyInvite } from './addresses.js';
 import { setInviteHomes } from './inviteLink.js';
@@ -470,7 +470,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
-const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
+const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE, 'web_build']); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
@@ -540,7 +540,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'chat_message':
       if (m.message?.enc) { openSdm(m.message).then(o => addMessage(`c:${o.channel}`, o)); break; } // a homeserver DM: opened here first
       addMessage(`c:${m.message.channel}`, m.message); notePoster(m.message);
-      if (inst !== NOOKARA && forumOf(m.message.server, m.message.channel)) set(s => ({ detail: upd(s.detail, m.message.server, d => d && { ...d, channels: d.channels.map(c => (c.cid === m.message.channel && c.last_message_id !== m.message.id ? { ...c, last_message_id: m.message.id, post: { ...c.post, count: (c.post?.count || 0) + 1 } } : c)) }) })); // (the forum's list: moves up)
+      if (inst !== NOOKARA && forumOf(m.message.server, m.message.channel)) set(s => ({ detail: upd(s.detail, m.message.server, d => d && { ...d, channels: d.channels.map(c => (c.cid === m.message.channel && c.last_message_id !== m.message.id ? { ...c, last_message_id: m.message.id, post: { ...c.post, count: (c.post?.count || 0) + 1, ...(c.post?.active_at ? { active_at: m.message.created_at || Date.now() } : {}), ...(m.message.author?.username === myNameIn(inst) ? { joined: true } : {}) } } : c)) }) })); // (the forum's list: moves up)
       break;
     // Nookara: somebody I can see changed their profile (picture, colour, name, bio ...): patch every cache that holds them, refresh any open
     // profile card, and ask the instances they are on to re-read it too (instances otherwise pick it up on their own 10-15 min schedule)
@@ -635,7 +635,22 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'chat_starboard': dispatchEvent(new CustomEvent('vc-starboard', { detail: m })); break; // a starboard got a post / a star count changed
     case 'chat_shop_update': dispatchEvent(new CustomEvent('vc-shop', { detail: m })); break; // an instance: my pay request for a shop role was paid / declined / expired
-    // Ember Link (Minecraft): live card / console lines / links - components listen, nothing goes into state
+    // dynamic channels: the ones that are open listen (dynamic/state.js)
+    case 'dynamic_view': case 'dynamic_log': case 'dynamic_status': case 'dynamic_refresh': case 'plugin_linked': case 'plugin_unlinked': dispatchEvent(new CustomEvent('vc-dynamic', { detail: m })); break;
+    // a forum's post was made or changed, or is gone
+    case 'chat_forum_post': {
+      const post = nsChannel(inst, m.post), had = state.detail[m.server]?.channels.find(c => c.cid === post.cid);
+      addPosts(m.server, [post]);
+      if (had && !!had.post?.locked !== !!post.post?.locked) refreshServer(m.server); // (whether I can still write there)
+      break;
+    }
+    case 'chat_forum_post_delete': {
+      const cid = String(m.cid).includes('|') ? m.cid : K(inst, m.cid);
+      if (state.view.kind === 'channel' && state.view.cid === cid) go({ kind: 'channel', sid: m.server, cid: m.channel });
+      set(s => ({ detail: upd(s.detail, m.server, d => d && { ...d, channels: d.channels.filter(c => c.cid !== cid) }) }));
+      break;
+    }
+    // Minecraft on a homeserver from before dynamic channels (GameServer.jsx)
     case 'game_status': case 'game_console': case 'game_linked': case 'game_unlinked': dispatchEvent(new CustomEvent('vc-game', { detail: m })); break;
     case 'chat_ack': {
       sentOk(m.nonce);
@@ -690,7 +705,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'dm_typing': typingFrom(`d:${String(m.from).toLowerCase()}`, m.from, m.typing); break;
     case 'chat_channels_update':
       import('./channelPerms.js').then(p => p.refreshMyChannelPerms(m.server)).catch(() => {});
-      set(s => ({ detail: upd(s.detail, m.server, d => d && { ...d, categories: m.categories ?? d.categories, channels: m.channels.map(c => ({ ...(d.channels.find(x => x.cid === c.cid) || {}), ...c })) }) }));
+      set(s => ({ detail: upd(s.detail, m.server, d => d && { ...d, categories: m.categories ?? d.categories, channels: [...m.channels.map(c => ({ ...(d.channels.find(x => x.cid === c.cid) || {}), ...c })), ...d.channels.filter(c => c.forum && !isOc(m.server) && m.channels.some(x => x.cid === c.forum) && !m.channels.some(x => x.cid === c.cid))] /* (forums' posts aren't in it) */ }) }));
       refreshServer(m.server);
       break;
     case 'chat_server_update': {
@@ -1211,6 +1226,7 @@ export function dropLive(s, sids, cids = []) {
   };
 }
 export async function catchUp(inst = NOOKARA) {
+  dispatchEvent(new CustomEvent('vc-dynamic', { detail: { type: 'caught_up', inst } }));
   restoreOutbox(); // (once: the first socket that's up)
   flushOutbox(inst);
   if (inst === NOOKARA) recheckSleepers(); // (a wake ping may have been missed while Nookara's socket was down)
@@ -2307,7 +2323,15 @@ export async function refreshServer(sid) {
   if (state.detail[sid]?.server?.dm) return state.detail[sid]; // a DM: what the DM list says is all there is (seedDm)
   const d = await apiFetch(`/chat/servers/${sid}`).catch(e => { refreshFail.set(sid, e?.status || 0); return null; });
   if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
+  if (d && state.view.kind === 'channel' && state.view.sid === sid) await wantPost(sid, state.view.cid);
   return d;
+}
+// an older post of a forum isn't in its server's list: the one that's open is asked for by itself
+async function wantPost(sid, cid) {
+  const d = state.detail[sid];
+  if (!d || !cid || d.cached || d.channels.some(c => c.cid === cid) || !d.channels.some(c => c.type === 'forum') || isOc(sid)) return;
+  const r = await apiFetch('/chat/channels/' + cid).catch(() => null);
+  if (r?.channel?.forum) addPosts(sid, [r.channel]);
 }
 // the mentions it counted have the ones counted live in them: those go (they'd be counted twice). Only where the server says its total
 // too (originChats), or the badge on the rail would no longer add up
@@ -2756,6 +2780,7 @@ export async function open(v) {
     if (!have) await refreshServer(v.sid);
     else if (have.cached && serverLive(v.sid) && !(await wakeServer(v.sid))) return;
     if (state.detail[v.sid]?.cached) return; // not connected yet: the kept list shows, catchUp() loads the rest once it is
+    await wantPost(v.sid, v.cid);
     const ch = state.detail[v.sid]?.channels.find(c => c.cid === v.cid);
     if (ch && (ch.unread || ch.mentions) && ch.last_read_id) jumpPoints.set(keyOf(v), { after: ch.last_read_id });
     clearMentions(v.sid, [v.cid]);
@@ -3602,7 +3627,16 @@ export async function setNotify(target, patch) {
   } catch (e) { toast(errorText(e.message)); }
 }
 // the channel's setting, else its server's, else "only @mentions"
-const forums = new WeakMap(); // a server's channel list -> post cid -> forum cid (originChats, oc/map.js)
+// posts of a forum that came in later: new ones, changed ones, older ones
+export function addPosts(sid, posts) {
+  set(s => ({ detail: upd(s.detail, sid, d => {
+    if (!d) return d;
+    const by = new Map(posts.map(p => [p.cid, p]));
+    return { ...d, channels: [...d.channels.map(c => { const p = by.get(c.cid); if (!p) return c; by.delete(c.cid); return { ...c, ...p, post: { ...c.post, ...p.post, joined: p.post?.joined ?? c.post?.joined } }; }), ...by.values()] };
+  }) }));
+}
+const myNameIn = inst => (inst === NOOKARA ? state.me?.username : state.instances.find(i => i.origin === inst)?.user?.username);
+const forums = new WeakMap(); // a server's channel list -> post cid -> forum cid
 function forumOf(sid, cid) {
   const list = cid && isInst(cid) && state.detail[sid]?.channels;
   if (!list) return null;
@@ -3650,7 +3684,7 @@ export function setDetailLayout(sid, categories, order) {
     const d = s.detail[sid];
     if (!d) return {};
     let channels = d.channels;
-    if (order) channels = order.map((c, i) => ({ ...(d.channels.find(x => x.cid === c.cid) || c), category: c.category || '', position: i }));
+    if (order) channels = [...order.map((c, i) => ({ ...(d.channels.find(x => x.cid === c.cid) || c), category: c.category || '', position: i })), ...d.channels.filter(c => c.forum)];
     else channels = channels.map(c => (c.category && !categories.includes(c.category) ? { ...c, category: '' } : c));
     return { detail: { ...s.detail, [sid]: { ...d, categories, channels } } };
   });

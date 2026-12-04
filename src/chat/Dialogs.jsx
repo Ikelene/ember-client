@@ -228,7 +228,7 @@ export function ChannelEditor({ sid, channel, onClose }) {
   async function save(close) {
     setBusy(true);
     try {
-      const body = JSON.stringify({ name, topic, category, locked: type === 'text' ? locked : false, icon: icon || null, type, config: type === 'text' ? {} : type === 'logs' ? (config.mode === 'cloudlink' ? { mode: 'cloudlink', url: config.url || '', room: config.room || '', username: config.username || '' } : {}) : config });
+      const body = JSON.stringify({ name, topic, category, locked: type === 'text' || type === 'forum' ? locked : false, icon: icon || null, type, config: configFor(type, config) });
       if (editing) await apiFetch(`/chat/channels/${channel.cid}`, { method: 'PATCH', body });
       else {
         const d = await apiFetch(`/chat/servers/${sid}/channels`, { method: 'POST', body });
@@ -244,7 +244,7 @@ export function ChannelEditor({ sid, channel, onClose }) {
     <Dialog title={editing ? `Edit #${channel.name}` : 'Create a channel'} onClose={onClose} wide className="vc-srv-settings">
       {close => (
         <form onSubmit={e => { e.preventDefault(); save(close); }}>
-          <div className="vc-field"><span>Channel type</span><TypePicker value={type} onChange={setType} /></div>
+          <div className="vc-field"><span>Channel type</span><TypePicker value={type} onChange={setType} sid={sid} /></div>
           <label className="vc-field"><span>Name</span><div className="vc-input-ico"><Hash size={15} /><input className="form-input" autoFocus maxLength={40} value={name} placeholder="new-channel" onChange={e => setName(e.target.value.toLowerCase().replace(/\s+/g, '-'))} /></div></label>
           <label className="vc-field"><span>Topic</span><input className="form-input" maxLength={300} value={topic} placeholder="What's it for?" onChange={e => setTopic(e.target.value)} /></label>
           <label className="vc-field"><span>Category</span><input className="form-input" maxLength={40} list="vc-cats" value={category} placeholder="Pick or type a category" required onChange={e => setCategory(e.target.value)} />
@@ -260,8 +260,8 @@ export function ChannelEditor({ sid, channel, onClose }) {
                 </label>
               )}
             </div></div>
-          {type === 'text' && <div className="vc-toggle-row">
-            <span><b>Let everyone send messages here?</b><small>{locked ? 'Off: everyone can read, but only the server\'s admins can post.' : 'On: every member can post.'}</small></span>
+          {(type === 'text' || type === 'forum') && <div className="vc-toggle-row">
+            <span><b>{type === 'forum' ? 'Let everyone make posts?' : 'Let everyone send messages here?'}</b><small>{type === 'forum' ? (locked ? 'Off: only the server\'s admins make posts, everyone can answer.' : 'On: every member can make posts.') : locked ? 'Off: everyone can read, but only the server\'s admins can post.' : 'On: every member can post.'}</small></span>
             <button type="button" role="switch" aria-checked={!locked} className={`cs-switch${!locked ? ' on' : ''}`} onClick={() => setLocked(l => !l)}><i /></button>
           </div>}
           <TypeSettings type={type} config={config} setConfig={setConfig} sid={sid} channel={channel} />

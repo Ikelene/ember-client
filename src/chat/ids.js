@@ -68,7 +68,7 @@ export function tokenTag(token) { let h = 0; for (let i = 0; i < (token || '').l
 
 
 // ── urls an instance sends: relative ones belong to that instance, only http(s) is ever a link ──
-const URL_KEYS = new Set(['icon', 'banner', 'pfp', 'url', 'icon_url', 'banner_url', 'avatar', 'author_avatar', 'preview', 'thumbnail', 'image', 'src', 'download', 'public_url']);
+const URL_KEYS = new Set(['icon', 'banner', 'pfp', 'url', 'icon_url', 'plugin_icon', 'banner_url', 'avatar', 'author_avatar', 'preview', 'thumbnail', 'image', 'src', 'download', 'public_url']);
 function fixUrl(origin, v) {
   if (typeof v !== 'string' || !v) return v;
   if (v.startsWith('/') && !v.startsWith('//')) return origin + v;

@@ -143,7 +143,7 @@ export function instanceMenu(e, inst, srv, opts) {
   ]);
 }
 
-export function channelMenu(e, c, sid, { admin, onEdit, onDelete } = {}) {
+export function channelMenu(e, c, sid, { admin, onEdit, onDelete, more = [] } = {}) {
   openMenu(e, [
     { label: 'Mark as read', icon: CheckCheck, onClick: () => markChannelRead(c.cid, sid) },
     'sep',
@@ -151,6 +151,7 @@ export function channelMenu(e, c, sid, { admin, onEdit, onDelete } = {}) {
     'sep',
     { label: 'Copy link', icon: Link2, onClick: () => copy(linkFor({ kind: 'channel', sid, cid: c.cid }), 'Link copied') },
     ...pinMenuItems(chanKey(sid, c.cid)), // (into a DM list category, or onto Home)
+    ...more,
     admin && { label: 'Edit channel', icon: Pencil, onClick: onEdit },
     admin && { label: 'Delete channel', icon: Trash2, danger: true, onClick: onDelete },
     'sep',

@@ -25,6 +25,9 @@ import { inviteSummary } from './gameInvite.js';
 import { PlatformIcon } from './platforms.jsx';
 import { PLATFORM_NAMES } from './platformNames.js';
 import { GameEventLine } from './GameServer.jsx';
+import { MessageParts } from './dynamic/DynamicChannel.jsx';
+import { Badge as PluginBadge } from './dynamic/Parts.jsx';
+import { PluginIcon } from './dynamic/icons.jsx';
 import { BotTag } from './Bots.jsx';
 import { AliasMark } from './Alias.jsx';
 import { aliasOf, replyAliasOf, aliasKey, aliasFace, isUnmarked, aliasMemberOf } from './aliases.js';
@@ -516,6 +519,15 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
       </div>
     );
   }
+  // a plugin's quiet line ("Steve joined the game")
+  if (m.app?.style === 'event') {
+    return (
+      <div className={`vc-msg vc-sys dy-ev t-${m.app.tone || 'neutral'} vl-in`} data-id={m.id}>
+        <span className="vc-sys-ico"><PluginIcon name={m.app.icon || 'info'} size={15} /></span>
+        <div className="vc-sys-body">{m.author?.pfp && <img src={m.author.pfp} alt="" width={16} height={16} referrerPolicy="no-referrer" />}<b style={m.app.color ? { color: m.app.color } : undefined}>{m.author?.username}</b> {m.app.badges?.length > 0 && <span className="dy-badges name">{m.app.badges.map((b, i) => <PluginBadge key={i} b={b} />)} </span>}{nodes}<span className="vc-time">{stampOf(m.created_at)}</span><MessageParts m={m} /></div>
+      </div>
+    );
+  }
   // Ember Link: joins / leaves / deaths / advancements from Minecraft are compact rows
   if (m.author?.bridge === 'minecraft' && /^mc_/.test(m.sys_kind || '')) return <GameEventLine m={m} />;
   if (m.ephemeral && !m.interaction_id) {
@@ -585,7 +597,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
       <div className="vc-msg-main">
         {head && (
           <div className="vc-msg-head">
-            {hook ? <><span className="vc-msg-name hook">{name}</span>{m.author.staff ? <><span className="vc-app-tag staff">STAFF</span>{m.staffBy && <small className="vc-staff-by">sent by {m.staffBy} (only staff see this)</small>}</> : m.author.bridge === 'cloudlink' ? <><span className="vc-app-tag cl" title="This message came in over the channel's CloudLink bridge.">CLOUDLINK</span>{m.author.bridge_from && <span className="vc-game-tag" title="The chat it came from before CloudLink">{m.author.bridge_from}</span>}</> : m.author.bridge ? <><span className="vc-plat-tag" title={m.author.bridge === 'minecraft' ? 'Sent from the linked Minecraft server.' : m.author.bridge === 'matrix' ? 'This message was sent from the linked Matrix room.' : `This message was sent from the linked ${PLATFORM_NAMES[m.author.bridge] || m.author.bridge} community.`}><PlatformIcon p={m.author.bridge} size={16} /></span>{m.author.bridge_from && <span className="vc-game-tag" title="The server it was sent from">{m.author.bridge_from}</span>}</> : <span className="vc-app-tag">APP</span>}</> : <>
+            {hook ? <><span className="vc-msg-name hook" style={m.app?.color ? { color: m.app.color } : undefined}>{name}</span>{m.app ? <><span className="vc-app-tag" title={`Posted by the plugin ${m.app.plugin || m.app.name}`}>{m.app.name || 'PLUGIN'}</span>{m.app.badges?.length > 0 && <span className="dy-badges name">{m.app.badges.map((b, i) => <PluginBadge key={i} b={b} />)}</span>}</> : m.author.staff ? <><span className="vc-app-tag staff">STAFF</span>{m.staffBy && <small className="vc-staff-by">sent by {m.staffBy} (only staff see this)</small>}</> : m.author.bridge === 'cloudlink' ? <><span className="vc-app-tag cl" title="This message came in over the channel's CloudLink bridge.">CLOUDLINK</span>{m.author.bridge_from && <span className="vc-game-tag" title="The chat it came from before CloudLink">{m.author.bridge_from}</span>}</> : m.author.bridge ? <><span className="vc-plat-tag" title={m.author.bridge === 'minecraft' ? 'Sent from the linked Minecraft server.' : m.author.bridge === 'matrix' ? 'This message was sent from the linked Matrix room.' : `This message was sent from the linked ${PLATFORM_NAMES[m.author.bridge] || m.author.bridge} community.`}><PlatformIcon p={m.author.bridge} size={16} /></span>{m.author.bridge_from && <span className="vc-game-tag" title="The server it was sent from">{m.author.bridge_from}</span>}</> : <span className="vc-app-tag">APP</span>}</> : <>
             {blockedAuthor
               ? <><button type="button" className="vc-msg-name vc-blocked-name" onClick={e => onUser(name, e.currentTarget)}>{BLOCKED_NAME}</button><BlockedMark /></>
               : <><button type="button" className="vc-msg-name" style={colorFrom(nameKey) && distrust !== 'bad' ? { color: colorFrom(nameKey) } : undefined} onClick={e => onUser(name, e.currentTarget)} title={!alias && shown !== (ctx?.handleOf?.(name) || name) ? `@${ctx?.handleOf?.(name) || name}` : undefined}>{alias ? alias.name : shown || name}</button>
@@ -609,6 +621,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         {m.uploading && <UploadBar m={m} view={view} />}
         <Reactions m={m} me={ctx.me} canReact={canReact} />
         <MessageComponents m={m} view={view} />
+        <MessageParts m={m} />
         </>}
         {m.ephemeral && <EphemeralNote m={m} view={view} />}
         {m.failed && (

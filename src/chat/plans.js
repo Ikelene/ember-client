@@ -5,13 +5,13 @@ import { useContext, useState, createContext } from 'react';
 export const NAMES = {
   bots: ['Bots', 'bots'], bridges: ['Bridges to Discord and Fluxer', 'bridges'], emojis: ['Custom emojis', 'emojis'], sounds: ['The soundboard', 'sounds'],
   custom_voice_keys: ['Your own voice keys', 'voice keys'], member_cap: ['More members', 'members'], max_upload_mb: ['Larger uploads', 'MB per file'],
-  backups: ['Backups', 'backups'], game: ['Game servers (Ember Link)', 'game servers'], webhooks: ['Webhooks', 'webhooks'],
+  backups: ['Backups', 'backups'], game: ['Plugins', 'plugins'], webhooks: ['Webhooks', 'webhooks'],
 };
 
 const ALIAS = {
   bot: 'bots', bridge: 'bridges', emoji: 'emojis', sound: 'sounds', soundboard: 'sounds', members: 'member_cap', member: 'member_cap', cap: 'member_cap',
   upload: 'max_upload_mb', uploads: 'max_upload_mb', upload_mb: 'max_upload_mb', upload_size: 'max_upload_mb', voice_keys: 'custom_voice_keys', voice: 'custom_voice_keys',
-  backup: 'backups', game_servers: 'game', game_server: 'game', ember_link: 'game', link: 'game', minecraft: 'game', webhook: 'webhooks',
+  backup: 'backups', plugins: 'game', plugin: 'game', game_servers: 'game', game_server: 'game', ember_link: 'game', link: 'game', minecraft: 'game', webhook: 'webhooks',
 };
 
 export const canon = what => { const k = legacyToNew(String(what || '').toLowerCase().replace(/[\s-]+/g, '_')); return ALIAS[k] || k; };

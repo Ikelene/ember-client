@@ -19,6 +19,7 @@ import { HomeChip } from './homeLabels.jsx';
 import { OcChip, OcIcon } from './oc/OcMark.jsx';
 import { OcStrip } from './oc/OcDialogs.jsx';
 import { sidePosts } from './oc/posts.js';
+import { postMenu } from './oc/OcForum.jsx';
 import { useServerHome } from './serverHome.js';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
 import { nookaraDmRows } from './social.js';
@@ -383,6 +384,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
 
   // ── rearranging (Manage channels): drag channels between / within categories, drag categories around ──
   async function saveLayout(newCats, order) {
+    order = order?.filter(c => !c.forum); // (posts stay in their forum)
     const channelsOut = order ? order.map(c => ({ cid: c.cid, category: c.category || '' })) : undefined;
     // show it straight away
     applyLocal(sid, newCats, order);
@@ -505,11 +507,11 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                 return (
                   <Fragment key={c.cid}>
                   <div className={`vc-ch${c.forum ? ' post' : ''}${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}`} style={{ '--i': i }}
-                    draggable={canChannels} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.cid); setTimeout(() => setDrag({ kind: 'channel', id: c.cid }), 0); }}
+                    draggable={canChannels && !c.forum} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.cid); setTimeout(() => setDrag({ kind: 'channel', id: c.cid }), 0); }}
                     onDragOver={e => { if (drag?.kind !== 'channel' || drag.id === c.cid) return; e.preventDefault(); setDropAt(c.cid); }}
                     onDrop={e => { e.preventDefault(); if (drag?.kind === 'channel') dropChannel(c.category || '', c.cid); }}
                     onDragEnd={() => { setDrag(null); setDropAt(null); }}
-                    onContextMenu={e => channelMenu(e, c, sid, {
+                    onContextMenu={e => c.forum ? postMenu(e, c, sid) : channelMenu(e, c, sid, {
                       admin: canChannels,
                       onEdit: () => onChannel(c),
                       onDelete: async () => {
@@ -518,12 +520,12 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                       },
                     })}>
                     <button type="button" className="vc-ch-btn" onClick={() => { if (c.type === 'link') { openLinkChannel(c); return; } if (c.type === 'voice') joinVoice(`bf_${c.cid}`, { kind: 'channel', sid, cid: c.cid }); go({ kind: 'channel', sid, cid: c.cid }); }} title={c.type === 'link' ? c.config?.url : (c.topic || c.name)}>
-                      <ChannelIcon c={c} size={c.forum ? 15 : 17} /> <span>{c.name}</span>{c.type === 'game' && !c.config?.setup && <i className="vc-game-setup-dot" title="Needs setup (only admins see it)" />}
+                      <ChannelIcon c={c} size={c.forum ? 15 : 17} /> <span>{c.name}</span>{c.type === 'game' && !c.config?.setup && <i className="vc-game-setup-dot" title="Needs setup (only admins see it)" />}{c.type === 'dynamic' && !c.config?.plugin && <i className="vc-game-setup-dot" title="Needs a plugin (only people who manage the server see it)" />}
                     </button>
                     {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} />}
                     {c.type !== 'voice' && <RecentPosters cid={c.cid} base={c.recent} />}
                     {pings > 0 && !muted && <span className="vc-ping" key={pings}>{pings > 99 ? '99+' : pings}</span>}
-                    {canChannels && <button type="button" className="vc-ch-gear" title="Edit channel" onClick={() => onChannel(c)}><Settings size={13} /></button>}
+                    {canChannels && !c.forum && <button type="button" className="vc-ch-gear" title="Edit channel" onClick={() => onChannel(c)}><Settings size={13} /></button>}
                   </div>
                   {c.type === 'voice' && <VoiceChannelUsers cid={c.cid} sid={sid} onUser={onUser && ((name, el) => onUser(name, el, 'left', isInst(sid) ? getState().members[sid]?.find(x => x.username === name) : undefined))} />}
                   </Fragment>

@@ -2,8 +2,8 @@
 // channel icons, and the Roles part of Server settings.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Hash, Megaphone, Lock, Gamepad2, Star, Shield, ScrollText, Plus, Trash2, GripVertical, Upload, X, Check, BadgeCheck, DoorOpen, ExternalLink, Volume2, EyeOff, MessagesSquare } from 'lucide-react';
-const TYPE_ICONS = { logs: ScrollText, roles: BadgeCheck, welcome: DoorOpen, link: ExternalLink, voice: Volume2, game: Gamepad2, starboard: Star, forum: MessagesSquare };
+import { Hash, Megaphone, Lock, Gamepad2, Star, Shield, ScrollText, Plus, Trash2, GripVertical, Upload, X, Check, BadgeCheck, DoorOpen, ExternalLink, Volume2, EyeOff, MessagesSquare, Puzzle } from 'lucide-react';
+const TYPE_ICONS = { logs: ScrollText, roles: BadgeCheck, welcome: DoorOpen, link: ExternalLink, voice: Volume2, game: Gamepad2, starboard: Star, forum: MessagesSquare, dynamic: Puzzle };
 import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, refreshServer, memberRef } from './store.js';
 import { isInst } from './ids.js';

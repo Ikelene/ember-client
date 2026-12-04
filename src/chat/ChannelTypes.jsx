@@ -15,13 +15,15 @@ import { instOpt, isInst, instOf, bare } from './ids.js';
 import { imgHint, warnImage } from './imgHints.js';
 import { pictureAccept } from './accept.js';
 import { EMBER_API, NOOKARA_CAP_JS, isNookara, needsNookaraPayments, nookaraCap, nookaraCaptchaPass } from '../compat.js';
-import { TYPES, shopGroups } from './channelTypes.js';
+import { shopGroups, typesFor, useDynamicUi } from './channelTypes.js';
+import { DynamicSettings } from './dynamic/Plugins.jsx';
 
 // soonIds: types shown but not offered yet
-export function TypePicker({ value, onChange, soonIds = [] }) {
+export function TypePicker({ value, onChange, sid, soonIds = [] }) {
+  const modern = useDynamicUi(sid);
   return (
     <div className="vc-types">
-      {TYPES.map(({ id, label, hint, Icon, soon: s }) => { const soon = s || (soonIds.includes(id) && value !== id); return (
+      {typesFor(modern).map(({ id, label, hint, Icon, soon: s }) => { const soon = s || (soonIds.includes(id) && value !== id); return (
         <button type="button" key={id} className={`vc-type${value === id ? ' on' : ''}`} disabled={soon} onClick={() => onChange(id)}>
           <Icon size={20} />
           <span><b>{label}{soon && <small className="vc-chip">Coming soon</small>}</b><small>{hint}</small></span>
@@ -33,6 +35,7 @@ export function TypePicker({ value, onChange, soonIds = [] }) {
 
 // ── per-type settings in the channel editor ──
 export function TypeSettings({ type, config, setConfig, sid, channel }) {
+  const modern = useDynamicUi(sid);
   if (type === 'link') {
     return (
       <label className="vc-field"><span>Link</span>
@@ -57,10 +60,47 @@ export function TypeSettings({ type, config, setConfig, sid, channel }) {
   }
   if (type === 'roles') return <ShopSettings config={config} setConfig={setConfig} sid={sid} />;
   if (type === 'starboard') return <StarboardSettings config={config} setConfig={setConfig} sid={sid} channel={channel} />;
+  if (type === 'dynamic') return <DynamicSettings config={config} setConfig={setConfig} sid={sid} channel={channel} />;
+  if (type === 'forum') return <ForumSettings config={config} setConfig={setConfig} />;
   if (type === 'game') return <GameTypeSettings config={config} setConfig={setConfig} sid={sid} channel={channel} />;
   if (type === 'logs') return <LogsSettings config={config} setConfig={setConfig} channel={channel} />;
-  if (type === 'text' && channel?.cid) return <WebhookManager cid={channel.cid} logs={false} />;
+  if (type === 'text') return <>{channel?.cid && <WebhookManager cid={channel.cid} logs={false} />}{modern && <CloudLinkToggle config={config} setConfig={setConfig} channel={channel} />}</>;
   return null;
+}
+
+// ── forums: the tags people put on their posts ──
+const TAG_COLORS = ['#e05f5f', '#e0913c', '#d8bf3f', '#5fb66f', '#4aa3c7', '#7f86e0', '#c26fc9', '#9a9aa5'];
+function ForumSettings({ config, setConfig }) {
+  const tags = config.tags || [], set = list => setConfig({ ...config, tags: list });
+  return (
+    <div className="vc-field"><span>Tags</span>
+      <div className="dy-tags">
+        {tags.map((t, i) => (
+          <div key={t.id || i}>
+            <input type="color" value={t.color || '#9a9aa5'} aria-label="Colour" onChange={e => set(tags.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))} />
+            <input className="form-input" maxLength={24} value={t.name} placeholder="Name" aria-label="Name of the tag" onChange={e => set(tags.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+            <button type="button" className="vc-ico-btn" title="Remove this tag" onClick={() => set(tags.filter((_, j) => j !== i))}><X size={16} /></button>
+          </div>
+        ))}
+      </div>
+      {tags.length < 20 && <button type="button" className="btn btn-surface" onClick={() => set([...tags, { name: '', color: TAG_COLORS[tags.length % TAG_COLORS.length] }])}><Plus size={14} /> Add a tag</button>}
+      <small className="vc-field-hint">People pick up to 5 for a post, and can look at the posts with one of them only.</small>
+    </div>
+  );
+}
+
+// ── a text channel that is also a CloudLink chat ──
+function CloudLinkToggle({ config, setConfig, channel }) {
+  const on = config.mode === 'cloudlink', saved = channel?.config?.mode === 'cloudlink';
+  return (
+    <div className="vc-field">
+      <div className="vc-toggle-row">
+        <span><b>Join a CloudLink chat</b><small>Messages go both ways between this channel and a CloudLink server, like ScratchCord's global chat.</small></span>
+        <button type="button" role="switch" aria-checked={on} aria-label="Join a CloudLink chat" className={`cs-switch${on ? ' on' : ''}`} onClick={() => setConfig(on ? {} : { mode: 'cloudlink', url: config.url || CL_DEFAULT, room: config.room || '', username: config.username || '' })}><i /></button>
+      </div>
+      {on && <CloudLinkSettings config={config} setConfig={setConfig} channel={saved ? channel : null} />}
+    </div>
+  );
 }
 
 // ── logs channels: plain webhooks, or a CloudLink bridge ──

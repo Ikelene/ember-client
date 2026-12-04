@@ -22,7 +22,7 @@ export function SidePanel({ view, channel, detail, group, onUser, onLeaveGroup, 
   const [tab, setTabRaw] = useState(savedTab);
   const setTab = t => { setTabRaw(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* fine */ } };
   const isServer = view.kind === 'channel';
-  const pinnable = isServer ? channel && (['text', 'logs', 'welcome', undefined].includes(channel.type) || (channel.type === 'game' && channel.config?.purpose === 'chat')) : view.kind === 'dm' || view.kind === 'group';
+  const pinnable = isServer ? channel && (['text', 'logs', 'welcome', undefined].includes(channel.type) || (channel.type === 'dynamic' && channel.config?.mode === 'chat') || (channel.type === 'game' && channel.config?.purpose === 'chat')) : view.kind === 'dm' || view.kind === 'group';
   const tabs = [
     ['people', view.kind === 'dm' ? UserRound : Users, view.kind === 'dm' ? 'Profile' : 'Members'],
     pinnable && ['pins', Pin, 'Pinned messages'],

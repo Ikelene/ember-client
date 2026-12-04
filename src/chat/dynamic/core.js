@@ -1,0 +1,89 @@
+// Dynamic UI (PROTOCOL 18): what the parts of a plugin's page need that isn't drawing: the values of its inputs, checking them, log lines
+// and times. No imports (the node tests read it).
+const INPUTS = new Set(['input', 'number', 'slider', 'toggle', 'select', 'radio', 'checkboxes']);
+export const isInput = n => INPUTS.has(n.type);
+export function inputsOf(nodes, { forms = true } = {}, out = []) {
+  for (const n of nodes || []) { if (isInput(n)) out.push(n); else if (n.children && (forms || n.type !== 'form')) inputsOf(n.children, { forms }, out); }
+  return out;
+}
+export const startValue = n => (n.type === 'toggle' ? n.value === true : n.type === 'checkboxes' ? n.value || [] : n.type === 'slider' ? n.value ?? n.min ?? 0 : n.value ?? '');
+export const valueOf = (n, typed) => (Object.hasOwn(typed, n.id) ? typed[n.id] : startValue(n));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// the page was drawn again: what I typed stays, except where the input is gone, is another kind now, or the plugin gave it a new value
+export function keepTyped(before, after, typed) {
+  const old = new Map(inputsOf(before).map(n => [n.id, n])), out = {};
+  for (const n of inputsOf(after)) {
+    const o = old.get(n.id);
+    if (o && Object.hasOwn(typed, n.id) && o.type === n.type && same(startValue(o), startValue(n))) out[n.id] = typed[n.id];
+  }
+  return out;
+}
+
+// the form a button is in (null: none), and what goes along with it: the inputs of that form, or the ones in no form
+export function formOf(nodes, id, form = null) {
+  for (const n of nodes || []) {
+    if (n.id === id && !isInput(n)) return { form };
+    const hit = n.children && formOf(n.children, id, n.type === 'form' ? n : form);
+    if (hit) return hit;
+  }
+  return null;
+}
+export const inputsFor = (nodes, id) => { const f = formOf(nodes, id); return !f ? [] : inputsOf(f.form ? f.form.children : nodes, { forms: !!f.form }); };
+// Enter in a one-line input: the first button after it that would send it
+export function enterButton(nodes, inputId) {
+  const form = (function inForm(list, f) { for (const n of list || []) { if (n.id === inputId && isInput(n)) return { f }; const hit = n.children && inForm(n.children, n.type === 'form' ? n : f); if (hit) return hit; } return null; })(nodes, null)?.f;
+  if (!form) return null;
+  return (function first(list) { for (const n of list || []) { if (n.type === 'button' && n.id && n.submit !== false && !n.disabled) return n; const hit = n.children && first(n.children); if (hit) return hit; } return null; })(form.children);
+}
+
+const empty = v => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+// what's wrong with a value (null: nothing). The homeserver checks the same things again
+export function problem(n, v) {
+  if (n.disabled || n.type === 'toggle') return null;
+  if (n.type === 'checkboxes') {
+    const least = Math.max(n.min || 0, n.required ? 1 : 0), got = (v || []).length;
+    return got < least ? (least === 1 ? 'Pick at least one.' : `Pick at least ${least}.`) : n.max && got > n.max ? `Pick at most ${n.max}.` : null;
+  }
+  if (empty(v) || (n.type === 'input' && n.required && !String(v).trim())) return n.required ? (n.type === 'select' || n.type === 'radio' ? 'Pick one.' : 'This is needed.') : null;
+  if (n.type === 'number' || n.type === 'slider') {
+    const x = Number(v);
+    return !Number.isFinite(x) ? 'This needs to be a number.' : n.min !== undefined && x < n.min ? `At least ${n.min}.` : n.max !== undefined && x > n.max ? `At most ${n.max}.` : null;
+  }
+  if (n.type === 'input' && n.min_length && String(v).length < n.min_length) return `At least ${n.min_length} characters.`;
+  return null;
+}
+
+// new lines of a log: one whose seq is there already takes its place
+export const MAX_LINES = 3000;
+export function addLines(have, lines, clear) {
+  const out = clear ? [] : [...(have || [])];
+  for (const l of lines || []) {
+    let i = out.length - 1;
+    while (i >= 0 && out[i].seq > l.seq) i--;
+    if (i >= 0 && out[i].seq === l.seq) out[i] = l; else out.splice(i + 1, 0, l);
+  }
+  return out.length > MAX_LINES ? out.slice(-MAX_LINES) : out;
+}
+
+const two = n => String(n).padStart(2, '0');
+export function span(ms) { // "3d 4h 12m", "4m 05s"
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : m ? `${m}m ${two(s % 60)}s` : `${s}s`;
+}
+export function relative(at, now) {
+  const past = now >= at, s = Math.abs(now - at) / 1000;
+  if (s < 45) return past ? 'just now' : 'in a moment';
+  const [n, unit] = s < 3600 ? [Math.max(1, Math.round(s / 60)), 'minute'] : s < 86400 ? [Math.round(s / 3600), 'hour'] : [Math.round(s / 86400), 'day'], t = `${n} ${unit}${n === 1 ? '' : 's'}`;
+  return past ? `${t} ago` : `in ${t}`;
+}
+export function timeText(n, now) {
+  if (n.style === 'duration') return span(now - n.at);
+  if (n.style === 'countdown') return now >= n.at ? 'over' : span(n.at - now);
+  if (n.style === 'date') return new Date(n.at).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' });
+  if (n.style === 'time') return new Date(n.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return relative(n.at, now);
+}
+
+// a page that is one big log (a console) fills the window instead of scrolling as a whole
+export const fills = nodes => (nodes || []).some(n => n.type === 'log' && n.tall);

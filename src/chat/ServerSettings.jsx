@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import ImageCropper from '../components/ImageCropper.jsx';
 import { cropToFile, keepsAnimation, inMemory } from './cropImage.js';
 import {
-  Search, LayoutGrid, Shield, Smile, Volume2, Upload, Users, DoorOpen, Bot, ArrowLeftRight, Gamepad2,
+  Search, LayoutGrid, Shield, Smile, Volume2, Upload, Users, DoorOpen, Bot, ArrowLeftRight, Gamepad2, Puzzle,
   Globe, TriangleAlert, Trash2, RefreshCw, Check, Ban, UserMinus, Compass, Download, Copy,
   MessageSquare, Flag, ShieldAlert, ScrollText, ChartLine, Sticker, Gem,
 } from 'lucide-react';
@@ -26,6 +26,8 @@ import { StickerManager } from './PersonalPages.jsx';
 import { SoundManager } from './Soundboard.jsx';
 import { BridgeSettings } from './Bridge.jsx';
 import { GameServersSettings } from './GameServer.jsx';
+import { PluginsPage } from './dynamic/Plugins.jsx';
+import { useDynamicUi } from './channelTypes.js';
 import { BotsManager } from './Bots.jsx';
 import { ExportButton } from './Community.jsx';
 import { InsightsPage } from './Insights.jsx';
@@ -47,7 +49,7 @@ import { pictureAccept } from './accept.js';
 import { INST_REGISTER_NOOKARA, isNookara, nookaraInfo, nookaraRegistration } from '../compat.js';
 
 // [id, label, icon, words the search box answers to]
-function pagesFor({ onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, legacyDefault }) {
+function pagesFor({ onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, dynamicUi, legacyDefault }) {
   const uploads = ['uploads', 'Uploads', Upload, ['Files', 'Biggest file', 'MB', 'File types', 'Expire', 'Storage', 'Compression', 'Per minute']];
   const danger = owner && !legacyDefault ? ['danger', 'Danger zone', TriangleAlert, ['Delete server', 'Export', 'Advanced', 'Unmarked aliases']] : null;
   return [
@@ -73,7 +75,7 @@ function pagesFor({ onInst, canServer, canRoles, canMod, canReports, instAdmin, 
     ['Integrations', [
       onInst && (canServer || instAdmin) && ['bots', 'Bots', Bot, ['Bot accounts', 'Token']],
       canServer && ['bridge', 'Bridge', ArrowLeftRight, ['Discord', 'Fluxer', 'Matrix', 'Linked servers']],
-      canServer && ['game', 'Game servers', Gamepad2, ['Minecraft', 'CloudLink', 'Audit log']],
+      canServer && (dynamicUi ? ['plugins', 'Plugins', Puzzle, ['Minecraft', 'Game servers', 'Dynamic channels', 'Audit log']] : ['game', 'Game servers', Gamepad2, ['Minecraft', 'CloudLink', 'Audit log']]),
     ]],
     ['Owner', [onInst && owner && ['plan', 'Plan', Gem, ['Tier', 'Buy', 'Credits', 'Payments', 'Upgrade', 'Nookara credits']], danger]],
   ].map(([g, items]) => [g, items.filter(Boolean)]).filter(([, items]) => items.length);
@@ -89,8 +91,8 @@ export function ServerSettings({ sid, onClose, tab: startTab }) {
   const canServer = has(srv?.perms, P.MANAGE_SERVER), canRoles = has(srv?.perms, P.MANAGE_ROLES);
   const canMod = has(srv?.perms, P.KICK) || has(srv?.perms, P.BAN);
   const canReports = canMod || canServer || has(srv?.perms, P.MANAGE_MESSAGES);
-  const owner = srv?.role === 'owner';
-  const groups = useMemo(() => pagesFor({ onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, legacyDefault: !!srv?.is_default }), [onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, srv?.is_default]);
+  const owner = srv?.role === 'owner', dynamicUi = useDynamicUi(sid);
+  const groups = useMemo(() => pagesFor({ onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, dynamicUi, legacyDefault: !!srv?.is_default }), [dynamicUi, onInst, canServer, canRoles, canMod, canReports, instAdmin, owner, srv?.is_default]);
 
   return (
     <SettingsShell label="Server settings" crumb={srv?.name} groups={groups} startTab={startTab} onClose={onClose} gone={!d}
@@ -115,6 +117,7 @@ export function ServerSettings({ sid, onClose, tab: startTab }) {
         {page === 'bots' && <BotsManager inst={origin} sid={sid} />}
         {page === 'bridge' && <BridgePage sid={sid} />}
         {page === 'game' && <GameServersSettings sid={sid} />}
+        {page === 'plugins' && <PluginsPage sid={sid} />}
         {page === 'plan' && <TierPage sid={sid} origin={origin} />}
         {page === 'danger' && <DangerZone sid={sid} origin={origin} onClose={onClose} />}
       </PlanCtx.Provider>}
