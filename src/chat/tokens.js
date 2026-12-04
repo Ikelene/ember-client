@@ -7,6 +7,8 @@ import { connections } from './instances.js';
 import { NOOKARA, K, bare, instOf } from './ids.js';
 import { EMBER_HOST } from './hosts.js';
 import { routeAddress } from './addresses.js';
+import { parseOcLink } from './oc/links.js';
+import { cidOf, sidOf } from './oc/map.js';
 import { personName, displayNameOf } from './displayNames.js';
 
 export const nameOf = u => personName(u, displayNameOf(u.username)) || u.username;
@@ -78,9 +80,15 @@ export function plainText(body, inst = NOOKARA, sid = null) {
 
 // a link to a place in Ember (a channel, or a message in it): { inst, sid, cid, mid } or null.
 // Ember's own address (ember.nookara.cc/#/s/...), this page's address, or the old Nookara /chat#/s/... form.
+// A link to a place on an originChats server has oc: what it names (there a message has another kind of id; openOcPlace opens it).
 export function parseEmberLink(href) {
   let u;
   try { u = new URL(href); } catch { return null; }
+  const oc = parseOcLink(href);
+  if (oc) {
+    const sid = sidOf(oc.host), cid = oc.channel && cidOf(oc.channel, oc.thread);
+    return { inst: oc.origin, sid: K(oc.origin, sid), cid: cid && K(oc.origin, cid), mid: oc.message, hash: `#/i/${encodeURIComponent(oc.origin)}/s/${sid}${cid ? `/${cid}` : ''}`, oc };
+  }
   const host = u.host.toLowerCase();
   const ours = host === EMBER_HOST || (typeof location !== 'undefined' && host === location.host) || /(^|\.)nookara\.cc$|^velora\.ikelene\.net$/.test(host);
   if (!ours) return null;

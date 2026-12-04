@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcClient, FRESH, REFUSED, readHandshake } from '../src/chat/oc/client.js';
-import { keyIsFor, federates, infoFrom, personOf, FEDERATION_COMMANDS } from '../src/chat/oc/map.js';
+import { keyIsFor, federates, infoFrom, layout, personOf, FEDERATION_COMMANDS } from '../src/chat/oc/map.js';
 import { ocText, ocAsks, parseOcInvite, ocInviteLink } from '../src/chat/oc/text.js';
+import { iconOfName, ocPlaceLink, parseOcLink } from '../src/chat/oc/links.js';
 import { loadOcDirectory, filterOc, forgetOcDirectory } from '../src/chat/oc/directory.js';
 
 const ORIGIN = 'https://oc.example.com', KEY = `originChats-${ORIGIN}-${'a'.repeat(32)}`;
@@ -147,4 +148,34 @@ test('a GIF from the picker goes out as a picture, not as a file', async () => {
   const { attachmentIn } = await import('../src/chat/oc/map.js');
   assert.equal(attachmentIn({ filename: name, mime_type: 'application/octet-stream', url: 'https://static.klipy.com/a/b.gif' }).type, 'image');
   assert.equal(attachmentIn({ filename: 'a.blend', mime_type: 'application/octet-stream', url: 'https://x/a.blend' }).type, 'file');
+});
+
+test('links to channels, posts and messages there', () => {
+  const at = { origin: 'https://chats.mistium.com', host: 'chats.mistium.com', channel: 'roturboard', thread: null, message: null };
+  assert.deepEqual(parseOcLink('https://originchats.com/app/chats.mistium.com/roturboard'), at);
+  assert.deepEqual(parseOcLink('https://originchats.com/app/chats.mistium.com/roturboard/a1-b2'), { ...at, thread: 'a1-b2' });
+  assert.deepEqual(parseOcLink('https://originchats.com/message/chats.mistium.com/roturboard/m1'), { ...at, message: 'm1' });
+  assert.deepEqual(parseOcLink('https://originchats.com/message/chats.mistium.com/roturboard/a1/m1'), { ...at, thread: 'a1', message: 'm1' });
+  assert.equal(parseOcLink('https://originchats.com/app/chats.mistium.com').channel, null);
+  assert.equal(parseOcLink('https://originchats.com/app/a.b/caf%C3%A9%20chat').channel, 'café chat');
+  for (const p of [at, { ...at, channel: 'a b/c', thread: 't' }, { ...at, thread: 't', message: 'm' }]) assert.deepEqual(parseOcLink(ocPlaceLink(p)), p);
+  for (const x of ['https://originchats.com/app/shop/a.b', 'https://originchats.com/app', 'https://evil.com/app/a.b/c', 'https://originchats.com/app/a.b/%E0%A4', 'https://originchats.com/app/u%40a.b/c', 'https://originchats.com/message/a.b/c', 'https://originchats.com/invite/a.b', 'x', null]) assert.equal(parseOcLink(x), null, x);
+});
+
+test('a channel link in a message is the channel here, and goes out as their link', async () => {
+  const r = rig(); r.go(); await r.c.whenReady();
+  const { channels } = await (await r.c.request(`/chat/servers/${r.c.sid}`)).json(), [gen, post] = ['general', 'First post'].map(n => channels.find(c => c.name === n).cid);
+  const L = `https://originchats.com/app/${r.c.host}`, read = content => { r.say({ cmd: 'message_new', channel: 'general', message: { id: `x${Math.random()}`, author_id: 'abc', user: 'mist', content, timestamp: 1796400000 } }); return r.frames.filter(f => f.type === 'chat_message').at(-1).message.body; };
+  assert.equal(read(`see <${L}/general> or ${L}/help/t1.`), `see <#${gen}> or <#${post}>.`);
+  for (const same of [`${L}/nope`, `${L}/lounge`, '<https://originchats.com/app/other.example/general>', `[here](${L}/general)`, `\`${L}/general\``]) assert.equal(read(same), same);
+  assert.equal(read('originChats:<message>//a.b/general/abcdef12'), 'https://originchats.com/message/a.b/general/abcdef12');
+  assert.equal(r.c.out(`<#${gen}> <#${post}>`), `<${L}/general> <${L}/help/t1>`);
+  assert.deepEqual(await r.c.placeOf({ channel: 'general' }), { cid: gen, mid: null });
+  assert.equal((await r.c.placeOf({ channel: 'lounge' })).cid, null);
+});
+
+test('channel icons: their picture, else the one its name gets there', () => {
+  const ch = (name, icon) => layout([{ name, type: 'text', icon }]).list[0].icon;
+  assert.equal(ch('rules', 'https://a.b/i.png'), 'https://a.b/i.png'); assert.equal(ch('rules', 'javascript:1'), 'scroll-text');
+  assert.equal(ch('general'), null); assert.equal(iconOfName('announcements'), 'megaphone'); assert.equal(iconOfName('bot-commands'), null);
 });

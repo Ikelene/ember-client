@@ -16,7 +16,8 @@ const INST_ONLY_PERMS = new Set(['UNMARKED_ALIASES', 'CHANGE_NICKNAME', 'MANAGE_
 
 // a channel's icon: its own (a lucide name or a picture), else # / lock / megaphone
 export function ChannelIcon({ c, size = 17 }) {
-  if (c?.icon && /^https?:\/\//.test(c.icon)) return <img className="vc-ch-img" src={c.icon} alt="" style={{ width: size, height: size }} />;
+  const [bad, setBad] = useState(null); // (a picture that didn't load: the usual icon)
+  if (c?.icon && c.icon !== bad && /^https?:\/\//.test(c.icon)) return <img className="vc-ch-img" src={c.icon} alt="" style={{ width: size, height: size }} onError={() => setBad(c.icon)} />;
   const I = CHANNEL_ICONS[c?.icon] || TYPE_ICONS[c?.type] || (c?.locked ? (String(c?.name).includes('announce') ? Megaphone : Lock) : Hash);
   // private channels get a small eye-off mark on their icon
   return c?.private ? <span className="vc-ch-priv" title="Private channel"><I size={size} /><EyeOff size={Math.round(size * 0.55)} /></span> : <I size={size} />;

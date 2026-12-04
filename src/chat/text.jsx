@@ -7,7 +7,9 @@ import { NOOKARA, instOf } from './ids.js';
 import { ServerIcon } from './ServerIcon.jsx';
 import { userById, channelById, parseEmberLink } from './tokens.js';
 import { stickerOfBody } from './stickerLink.js';
+import { ocGif } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
+import { openOcPlace } from './instances.js';
 import { ask, customEmoji, loadEmojis, useChat, hashFor, fullHandle } from './store.js';
 import { NameText } from './displayNames.js';
 import { Twemoji } from './emoji.jsx';
@@ -152,21 +154,22 @@ function EmberLinkPill({ href, link, ctx }) {
   });
   const [asked, setAsked] = useState(null);
   useEffect(() => {
-    if (known) return undefined;
+    if (known || link.oc) return undefined; // (an originChats link says its channel itself, and there's nobody to ask)
     let live = true;
     askLinkInfo(link).then(r => { if (live) setAsked(r || false); });
     return () => { live = false; };
   }, [known, link.sid, link.cid]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sName, sIcon, cName] = known ? JSON.parse(known) : [asked?.server?.name, asked?.server?.icon, asked?.channel?.name];
+  const channel = cName || (link.oc ? (link.oc.thread ? 'post' : link.oc.channel) : sName || asked === false ? 'unknown' : '...');
   const same = !!ctx?.sid && link.sid === ctx.sid;
   let host = '';
   try { host = link.inst === NOOKARA ? '' : new URL(link.inst).host; } catch { /* none */ }
   const server = sName || host || (asked === false ? 'Unknown server' : '');
-  const open = e => { e.preventDefault(); ctx?.onLink?.(link.hash); };
+  const open = e => { e.preventDefault(); if (link.oc) openOcPlace(link); else ctx?.onLink?.(link.hash); };
   return (
     <a href={href} className="vc-linkpill" onClick={open} title={href} rel="noopener noreferrer nofollow">
-      {!same && <><span className="vc-linkpill-ico"><ServerIcon src={sIcon} name={server || '?'} /></span><span className="vc-linkpill-srv">{server || '...'}</span><ChevronRight size={12} className="vc-linkpill-sep" /></>}
-      <Hash size={13} className="vc-linkpill-hash" /><span>{cName || (sName || asked === false ? 'unknown' : '...')}</span>
+      {(!same || !link.cid) && <><span className="vc-linkpill-ico"><ServerIcon src={sIcon} name={server || '?'} /></span><span className="vc-linkpill-srv">{server || '...'}</span>{link.cid && <ChevronRight size={12} className="vc-linkpill-sep" />}</>}
+      {link.cid && <><Hash size={13} className="vc-linkpill-hash" /><span>{channel}</span></>}
       {link.mid && <><ChevronRight size={12} className="vc-linkpill-sep" /><MessageSquare size={13} className="vc-linkpill-msg" aria-label="message" /></>}
     </a>
   );
@@ -208,6 +211,8 @@ const RULES = [
   [/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s<>()]+)\)/, (m, ctx, k) => (
     <a key={k} href={m[2]} className="vc-masked" target="_blank" rel="noopener noreferrer nofollow" title={m[2]} onClick={e => { e.preventDefault(); if (!inAppLink(m[2], ctx, e.currentTarget)) maskedLink(m[2]); }}>{format(m[1], ctx, k)}</a>
   )],
+  // <link>: without its brackets when it's a pill (originChats writes them like that)
+  [/<(https?:\/\/[^\s<>]+)>/, (m, ctx, k) => { const link = ctx?.bio ? null : parseEmberLink(m[1]); return link ? <EmberLinkPill key={k} href={m[1]} link={link} ctx={ctx} /> : <span key={k}>&lt;{format(m[1], ctx, k)}&gt;</span>; }],
   [URL_RE, (m, ctx, k) => (ctx?.bio ? null : parseEmberLink(m[0])) ? <EmberLinkPill key={k} href={m[0]} link={parseEmberLink(m[0])} ctx={ctx} /> : <a key={k} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" onClick={e => { if (inAppLink(m[0], ctx, e.currentTarget)) e.preventDefault(); }}>{m[0]}</a>],
   // plain @name / #name: only in messages from before tokens (and bios); anywhere else it's just text
   [/(?:^|(?<=[\s(]))@([A-Za-z0-9_.-]{2,32})/, (m, ctx, k) => {
@@ -292,6 +297,7 @@ export function renderBody(body, ctx) {
       if (!ctx?.bio && isHiddenInviteLine(t)) continue; // an Ember invite link on its own line: the invite card (LinkEmbeds) replaces it
       if (IMG.test(t) && ctx?.linkImages !== false) { images.push(noFrag(t)); continue; } // a picture on its own line shows as the picture
       if (/^https:\/\/(?:www\.)?klipy\.com\/(gifs|stickers|clips)\/[\w-]{1,160}\/?(?:\?\S*)?$/i.test(t) && ctx?.linkImages !== false) { images.push(t); continue; } // a Klipy GIF page link shows as the GIF
+      if (ocGif(t) && ctx?.linkImages !== false) { images.push(ocGif(t)); continue; } // an originChats GIF the same
       if (!ctx?.bio && CB.test(t) && !IMG.test(t)) { media.push(cbItem(t)); continue; } // catbox videos / sounds / files (the link hides)
       if (!ctx?.bio && isVel(t) && !IMG.test(t)) { media.push(velItem(t)); continue; } // Nookara-stored videos / sounds / files, the same
       if (!ctx?.bio && VID.test(t)) { media.push({ url: t, type: 'video' }); continue; } // so do videos / audio files uploaded to Nookara
@@ -340,6 +346,7 @@ export function renderBody(body, ctx) {
       if (CB.test(u)) { const it = cbItem(u); if (!images.includes(it.url) && !media.some(x => x.url === it.url)) { if (IMG.test(u)) images.push(it.url); else media.push(it); } continue; }
       // so do Nookara-stored DM files (never unfurled: Nookara fetching its own temporary file would count as someone opening it)
       if (isVel(u)) { const it = velItem(u); if (!images.includes(u) && !images.includes(it.url) && !media.some(x => x.url === it.url)) { if (IMG.test(u)) images.push(u); else media.push(it); } continue; }
+      if (ocGif(u) && ctx?.linkImages !== false) { if (!images.includes(ocGif(u))) images.push(ocGif(u)); continue; } // (one in a sentence shows underneath, like there)
       if (IMG.test(u) || VID.test(u) || AUD.test(u) || /^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i.test(u) || NOOKARA_FILE.test(u)) continue;
       if (!ctx?.bio && parseEmberLink(u)) continue; // a channel / message in Ember: the pill in the text is enough
       if (!links.includes(u)) links.push(u);
@@ -374,6 +381,8 @@ export function elapsed(since) {
 export function inAppLink(href, ctx, el) {
   let u;
   try { u = new URL(href, location.href); } catch { return false; }
+  const oc = parseEmberLink(href);
+  if (oc?.oc) { openOcPlace(oc); return true; }
   if (u.host !== location.host) return false;
   if (u.pathname === '/chat' || u.pathname === '/chat/' || (onEmberHost() && u.pathname === '/')) { ctx?.onLink?.(u.hash || '#/home'); return true; }
   const prof = /^\/u\/([^/]+)\/?$/.exec(u.pathname);

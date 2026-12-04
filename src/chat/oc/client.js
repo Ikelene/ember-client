@@ -185,13 +185,14 @@ export class OcClient {
     return {
       person: oid => this.person(oid, oid.includes('~') ? oid : null), byName: n => { const u = this.named(n); return u ? this.view(u) : null; },
       role: id => this.roles.find(x => x.oid === id || x.key === id)?.view.rid || null, emoji: (host, id) => this.#emoji(host, id),
+      host: this.host, place: cid => (this.places.get(cid)?.type || 'voice') !== 'voice',
     };
   }
   // text from Ember's composer -> what their clients read
   out(text) {
     return textOut(text, {
       oidOf: id => this.byEmber.get(id) || null, roleId: rid => this.roles.find(r => r.view.rid === rid)?.oid || null,
-      channelName: cid => this.places.get(cid)?.name || null, emojiRef: (eid, name) => this.#emojiRef(eid, name),
+      place: cid => this.places.get(cid) || null, host: this.host, emojiRef: (eid, name) => this.#emojiRef(eid, name),
     });
   }
 
@@ -214,7 +215,7 @@ export class OcClient {
     const bits = channelBits(c.permissions, this.myRoles, c), u = this.unreads[c.thread || c.channel];
     const last = c.last && c.lastAt ? this.ids.add(c.last, c.lastAt, { cid: c.cid }) : null;
     return {
-      cid: c.cid, server: this.sid, name: c.name, topic: c.topic || '', category: c.category, position: i, locked: c.locked || !allows(c.permissions?.send, ['user']), icon: null,
+      cid: c.cid, server: this.sid, name: c.name, topic: c.topic || '', category: c.category, position: i, locked: c.locked || !allows(c.permissions?.send, ['user']), icon: c.icon || null,
       last_message_id: last, type: c.type === 'link' ? 'link' : 'text', config: c.type === 'link' ? { url: c.url } : {}, private: !allows(c.permissions?.view, ['user']),
       overwrites: [], permission_overwrites: overwriteFor(this.view(this.me).id, bits), perms_synced: false,
       unread: Number(u?.unread_count) > 0, last_read_id: u?.last_viewed ? String(ms(u.last_viewed) * 1000 + 999) : last || '0', mentions: Number(u?.ping_count) || 0, unread_count: Number(u?.unread_count) || 0,
@@ -297,6 +298,17 @@ export class OcClient {
   #at(p) { return { channel: p.channel, ...(p.thread ? { thread_id: p.thread } : {}) }; }
   #place(cid) { const p = this.places.get(cid); if (!p) throw new OcError('channel_not_found', 404); return p; }
   #where(m) { return this.places.get(cidOf(m.channel, m.thread_id || null)) || null; }
+  // a link to a place here -> { cid, mid }: cid is null when it doesn't show in Ember, mid when the message isn't there (any more)
+  async placeOf({ channel, thread, message }) {
+    await this.whenReady();
+    const p = channel && this.places.get(cidOf(channel, thread));
+    if (!p || p.type !== 'text') return { cid: null, mid: null };
+    if (message && !this.ids.num(message)) {
+      const d = await this.ask('messages_batch', { ...this.#at(p), ids: [message] }, 6000).catch(() => null);
+      for (const m of d?.messages || []) if (m?.id && m.timestamp) this.#keep(m, p.cid);
+    }
+    return { cid: p.cid, mid: (message && this.ids.num(message)) || null };
+  }
   // a message by the app's number
   #found(num) {
     const at = this.ids.get(num), place = at && this.places.get(at.cid);

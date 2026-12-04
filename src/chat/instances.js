@@ -8,7 +8,7 @@ import { apiFetch, getToken } from '../api.js';
 import { K, acctKey, registry, hooks, normOrigin, instOf, loadSessions, loadSessionTags, tokenTag, saveSession, fromInstance, parseK } from './ids.js';
 import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
-import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
+import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, openLink, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
 import { isV2, hasSeveral, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
 import { locate, currentOrigin, onSignedOut, roturSession } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
@@ -971,6 +971,16 @@ export async function joinOc(origin, info, { password, invite, application } = {
   await saveList();
   if (!getState().servers.some(x => x.inst === origin)) await loadInstanceData(origin);
   return { sid: K(origin, oc.sid) };
+}
+// A link to a place on an originChats server (tokens.js parseEmberLink): there when I'm in that server, else the way in (and then there)
+export async function openOcPlace(link) {
+  const c = connections.get(link.inst);
+  if (!c?.info?.oc || !getState().servers.some(x => x.inst === link.inst)) { dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'oc-join', origin: link.inst, then: link } })); return; }
+  if (c.status !== 'open' || !link.oc.channel) { openLink(link.hash); return; } // (asleep or reconnecting: opening it wakes it)
+  const at = await ocClient(c).placeOf(link.oc).catch(() => null);
+  if (!at?.cid) { openLink(link.hash.replace(/\/c[0-9a-f]{10}$/, '')); toast("That channel doesn't show in Ember, or you can't see it."); return; }
+  if (link.oc.message && !at.mid) toast('That message is gone - it may have been deleted.');
+  openLink(`${link.hash}${at.mid ? `/${at.mid}` : ''}`);
 }
 // Join buttons (invite embeds, the invite pop-up, Discover): straight in when it can, the Add a server dialog when it can't
 export async function joinAndOpen(origin, code, sid) {

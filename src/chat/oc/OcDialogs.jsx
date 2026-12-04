@@ -7,7 +7,7 @@ import { dialog } from '../dialogs.js';
 import { useChat, go, errorText } from '../store.js';
 import { instOf } from '../ids.js';
 import { startSignIn, hasNookara } from '../session.js';
-import { hostOf, joinOc } from '../instances.js';
+import { hostOf, joinOc, openOcPlace } from '../instances.js';
 import { discoverOc } from './index.js';
 import { OcChip, OcIcon } from './OcMark.jsx';
 import { OC_LIMITS, OC_WORKS, ocAsks, ocInviteLink } from './text.js';
@@ -48,7 +48,8 @@ const FIELDS = {
   password: ['Server password', 'password'],
   invite: ['Invite code', 'text'],
 };
-export function OcJoin({ origin, info: known, invite, onClose }) {
+// then: the link that led here (parseEmberLink), opened once I'm in
+export function OcJoin({ origin, info: known, invite, then, onClose }) {
   const [info, setInfo] = useState(known || null);
   const [err, setErr] = useState('');
   const [asks, setAsks] = useState(null); // password | invite | application: what it wants to hear
@@ -67,7 +68,7 @@ export function OcJoin({ origin, info: known, invite, onClose }) {
     setBusy(true); setErr('');
     try {
       const r = await joinOc(origin, info, { invite, ...(asks && value.trim() ? { [asks]: value.trim() } : {}) });
-      close(); setTimeout(() => go({ kind: 'server', sid: r.sid }), 200);
+      close(); setTimeout(() => (then ? openOcPlace(then) : go({ kind: 'server', sid: r.sid })), 200);
     } catch (er) {
       const next = ocAsks(er.message);
       if (next && next !== asks) { setAsks(next); setValue(''); }

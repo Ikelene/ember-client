@@ -2631,6 +2631,7 @@ export async function jumpToMessage(v, id) {
     const el = document.querySelector(`.vc-msg[data-id="${id}"]`);
     if (!el) { toast('That message is gone - it may have been deleted.'); return; }
     el.scrollIntoView({ block: 'center' });
+    setTimeout(() => { const r = el.getBoundingClientRect(); if (el.isConnected && (r.bottom < 60 || r.top > innerHeight - 60)) el.scrollIntoView({ block: 'center' }); }, 300); // (older messages or pictures above it arrived and moved it away)
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
   }, 120);
 }

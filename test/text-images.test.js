@@ -12,7 +12,7 @@ const stub = {
   name: 'stub',
   setup(b) {
     b.onResolve({ filter: /\/(store|emoji|EmojiPicker|instances|api)\.jsx?$/ }, a => ({ path: a.path, namespace: 'stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const ask=()=>{},customEmoji=()=>null,loadEmojis=()=>{},useChat=()=>({}),UNI_EMOJI=/\\u0000\\u0000/g,Twemoji=()=>null,nameOfChar=()=>"",emojiDataSync=()=>null,getState=()=>({members:{},msgs:{},people:{},detail:{},servers:[]}),connections=new Map(),apiFetch=async()=>({}),hashFor=()=>"#/home",fullHandle=n=>n;', loader: 'js' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const ask=()=>{},customEmoji=()=>null,loadEmojis=()=>{},useChat=()=>({}),UNI_EMOJI=/\\u0000\\u0000/g,Twemoji=()=>null,nameOfChar=()=>"",emojiDataSync=()=>null,getState=()=>({members:{},msgs:{},people:{},detail:{},servers:[]}),connections=new Map(),apiFetch=async()=>({}),openOcPlace=()=>{},hashFor=()=>"#/home",fullHandle=n=>n;', loader: 'js' }));
   },
 };
 const dir = mkdtempSync(join(tmpdir(), 'ember-text-'));
@@ -103,4 +103,18 @@ test('join / leave lines keep the person as a mention; a new plain @name in a me
   assert.equal(isLegacyMessage({ system: true, sys_kind: 'pin', created_at: now, body: '@someone pinned a message' }), false);
   const line = renderBody('@pizzamanx99 just showed up!', { legacy: true });
   assert.ok(JSON.stringify(line.nodes).includes('vc-mention'), 'the name is a mention');
+});
+
+test("originChats GIFs show as GIFs", () => {
+  const gif = 'https://gifs.originchats.com/api/gif/NF5wZsApneKsddZsJmWR';
+  for (const body of [gif, 'https://gifs.originchats.com/gif/NF5wZsApneKsddZsJmWR', `look ${gif} ha`]) { const r = renderBody(body, {}); assert.deepEqual(r.images, [gif], body); assert.deepEqual(r.links, []); }
+  assert.deepEqual(renderBody(gif, {}).nodes, []); assert.deepEqual(renderBody(gif, { linkImages: false }).images, []);
+  assert.deepEqual(renderBody('https://gifs.originchats.com/api/search', {}).images, []);
+});
+
+test('originChats links are pills, brackets and all; other <links> keep theirs', () => {
+  const url = 'https://originchats.com/app/chats.mistium.com/roturboard', l = parseEmberLink(url);
+  assert.equal(l.inst, 'https://chats.mistium.com'); assert.equal(l.oc.channel, 'roturboard'); assert.match(l.hash, /^#\/i\/https%3A%2F%2Fchats\.mistium\.com\/s\/s[0-9a-f]{10}\/c[0-9a-f]{10}$/);
+  for (const body of [url, `<${url}>`, `see <${url}> ok`]) { const r = renderBody(body, {}), t = JSON.stringify(r.nodes); assert.ok(t.includes('"href":"' + url), body); assert.ok(!/&lt;|"<"|>"/.test(t), t); assert.deepEqual(r.links, []); }
+  assert.deepEqual(renderBody('<https://example.com/a>', {}).links, []);
 });

@@ -90,7 +90,7 @@ import { suggestQuery, useSuggestItems, encodeRoleMentions } from './mentions.js
 import { serialize, fill, caretToEnd, caretText, replaceBeforeCaret, insertAt, resolveWord, markdownShortcut, styleMarkdown } from './richInput.js';
 import { pictureAccept } from './accept.js';
 import { CLIPBOARD_PATH, isNookara, nookaraId, mobileBridge, MEDIA_PASTE_EVENTS } from '../compat.js';
-import { KLIPY_PAGE } from './linkPatterns.js';
+import { KLIPY_PAGE, ocGif } from './linkPatterns.js';
 import { useTempTick, useTempFile } from './tempFile.js';
 import { hoverSubs, hovId, setHovered } from './hovered.js';
 import { FileCard, ExpiredFile } from './FileCard.jsx';
@@ -155,7 +155,7 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
   const hidden = a => isSpoiler(a) && !revealed.has(a.url);
   const reveal = a => setRevealed(x => new Set(x).add(a.url));
   // picture links in the text count too (a Klipy link = a GIF; a DM's catbox link carries its name, so its spoiler mark too)
-  const pics = [...list.filter(a => a.type === 'image' || a.type === 'gif'), ...extra.map(u => ({ url: u, name: nameInLink(u) || undefined, type: KLIPY.test(u) || /\.gif(\?|$)/i.test(u) ? 'gif' : 'image' }))];
+  const pics = [...list.filter(a => a.type === 'image' || a.type === 'gif'), ...extra.map(u => ({ url: u, name: nameInLink(u) || undefined, type: KLIPY.test(u) || ocGif(u) || /\.gif(\?|$)/i.test(u) ? 'gif' : 'image' }))];
   const others = list.filter(a => a.type !== 'image' && a.type !== 'gif');
   // the message's temporary-storage files: asked about once it scrolls into view (their date is fixed, so once is enough)
   const tempUrls = [...new Set([...[...pics, ...others].map(a => a.url), ...temps].filter(u => TEMP_LINK.test(u)))];

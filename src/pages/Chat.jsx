@@ -782,7 +782,7 @@ function ChatPage() {
       {dialog?.kind === 'create-server' && <CreateOnHomeserver start={dialog.tab || 'join'} onClose={() => setDialog(null)} />}
 
       {dialog?.kind === 'invite' && (isOc(dialog.sid || view.sid) ? <OcInvite sid={dialog.sid || view.sid} onClose={() => setDialog(null)} /> : <Invite sid={dialog.sid || view.sid} onClose={() => setDialog(null)} />)}
-      {dialog?.kind === 'oc-join' && <OcJoin key={dialog.origin} origin={dialog.origin} info={dialog.info} invite={dialog.invite} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'oc-join' && <OcJoin key={dialog.origin} origin={dialog.origin} info={dialog.info} invite={dialog.invite} then={dialog.then} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'oc-about' && <OcAbout origin={dialog.origin} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'invite-join' && <JoinInvite code={dialog.code} inst={dialog.inst} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'address-invite' && <AddressInvite address={dialog.address} onClose={() => setDialog(null)} />}

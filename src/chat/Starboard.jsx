@@ -1,6 +1,7 @@
 // Starboard channels: the server's best messages, laid out like a gallery.
 // A message gets on the board once it has enough ⭐ (the star button on messages, the ⭐ reaction, or votes here -
 // they're all the same reaction) and then stays, even if it loses stars later. Top starred + a random throwback up top.
+import { ocGif } from './linkPatterns.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
 import { Star, CornerDownRight, Shuffle, Trophy, History, Check } from 'lucide-react';
@@ -65,7 +66,7 @@ function Post({ m, sid, ctx, onVote, big, label, rank }) {
   const body = String(m.body || '').replace(/^-# Forwarded from [^\n]*\n?/, '');
   const { nodes, images, media, invites } = useMemo(() => renderBody(body, ctx), [body, ctx]);
   const atts = [...(m.attachments || []), ...(media || [])];
-  const pics = [...atts.filter(a => a.type === 'image' || a.type === 'gif'), ...images.map(u => ({ url: u, type: /\.gif(\?|#|$)/i.test(u) ? 'gif' : 'image' }))];
+  const pics = [...atts.filter(a => a.type === 'image' || a.type === 'gif'), ...images.map(u => ({ url: u, type: ocGif(u) || /\.gif(\?|#|$)/i.test(u) ? 'gif' : 'image' }))];
   const other = atts.filter(a => a.type !== 'image' && a.type !== 'gif');
   const name = shownName(m);
   return (
