@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
 const { build } = await import(process.env.ESBUILD_MODULE || 'esbuild');
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright'), chromium = pw.chromium || pw.default.chromium;
 const dashboard = fileURLToPath(new URL('../', import.meta.url));
 const chat = join(dashboard, 'src/chat').replaceAll('\\', '/');
 const entry = `import React from 'react';import{createRoot}from'react-dom/client';import{MessageList}from'${chat}/Messages.jsx';import{getState,patchState}from'${chat}/store.js';
@@ -17,7 +17,7 @@ patchState({me:{username:'Tester'},signedIn:true,msgs:{'d:friend':{list,loaded:t
 const view={kind:'dm',username:'Friend'};window.chatState=getState;
 window.arrive=(id,who,body)=>{const b=getState().msgs['d:friend'];patchState({msgs:{...getState().msgs,'d:friend':{...b,list:[...b.list,{id,body,attachments:[],author:{username:who},created_at:Date.now(),imId:id}]}}});};
 createRoot(document.getElementById('root')).render(<div className="vc"><main className="vc-main" style={{display:'flex',flexDirection:'column',height:'100vh'}}><MessageList view={view} onUser={()=>{}} onReply={()=>{}} canPost title={{icon:null,big:'Friend',sub:'t'}}/></main></div>);`;
-const built = await build({ stdin: { contents: entry, loader: 'jsx', resolveDir: dashboard }, jsx: 'automatic', bundle: true, write: false, loader: { '.json': 'json', '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"production"' } });
+const built = await build({ stdin: { contents: entry, loader: 'jsx', resolveDir: dashboard }, jsx: 'automatic', bundle: true, write: false, loader: { '.json': 'json', '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl' }, define: { __EMBER_COMMIT__: '"test"', __EMBER_REPO__: '"test/test"', 'process.env.NODE_ENV': '"production"' } });
 const css = readFileSync(join(chat, 'chat.css'), 'utf8') + readFileSync(join(dashboard, 'src/styles.css'), 'utf8');
 const server = createServer((req, res) => {
   const url = req.url.split('?')[0];

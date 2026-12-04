@@ -31,13 +31,13 @@ The build is stamped with the git commit it was made from (`vite.config.js`):
 - `dist/version.json` holds `{ commit, dirty, builtAt }`; the host serves it next to the bundle.
 - the same commit is compiled into the app and shown in Settings → About, next to the license and copyright, which are read from this GitHub repository (cached for a day, with a fallback when GitHub can't be reached).
 
-Updating works in two steps. The app watches GitHub for a newer commit on `main`; it then checks whether the host actually serves that commit (`version.json`) and only offers *Reload* once it does. If GitHub can't be reached, it just compares with what the host serves. Builds without a commit (`dev`) skip all of this.
+Open pages aren't asked to reload: a new build is used the next time the page loads.
 
 Set `EMBER_COMMIT=<sha>` to build outside a git checkout and `EMBER_BASE` to serve the bundle from somewhere other than `/ember/`.
 
 ## Getting a build onto Nookara
 
-Nookara pins the commit it ships in `ember-client.lock` and builds it with `scripts/sync-ember-client.sh` (see Nookara's `README-dev.md`). Pushing to `main` here is therefore not enough: Nookara has to be updated to the new commit before anyone is asked to reload.
+Nookara pins the commit it ships in `ember-client.lock` and builds it with `scripts/sync-ember-client.sh` (see Nookara's `README-dev.md`). Pushing to `main` here is therefore not enough: Nookara has to be updated to the new commit before anyone gets it.
 
 ## Credits
 

@@ -82,7 +82,8 @@ import { isMobileDevice, fullHandle } from './store.js';
 import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
-import { getState, useChat, keyOf, loadMessages, sendMessage, setTyping, editMessage, deleteMessage, dropFailed, retryQueued, toast, errorText, dmErrorText, go, openLink, ask, askStripTracking } from './store.js';
+import { createScrollAnchor, scrollToMessage } from './scrollAnchor.js';
+import { getState, useChat, keyOf, loadMessages, loadNewer, jumpToMessage, sendMessage, setTyping, editMessage, deleteMessage, dropFailed, retryQueued, toast, errorText, dmErrorText, go, openLink, ask, askStripTracking } from './store.js';
 import { cleanText, hasTracking } from './cleanLinks.js';
 import { isSpoiler, spoilerName, shownName, nameInLink } from './spoiler.js';
 import { renderBody, timeOf, stampOf, dayOf } from './text.jsx';
@@ -90,6 +91,7 @@ import { embedLabel } from './inviteLink.js';
 import { OcInviteCards } from './oc/OcInviteCard.jsx';
 import { parseOcInvite } from './oc/text.js';
 import { isOcOrigin } from './oc/index.js';
+import { hasOwnCard } from './inviteLink.js';
 import { fmtSize, KIND_OF } from './fileKinds.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { messageMenu, userMenu, openMenu } from './menus.js';
@@ -109,6 +111,7 @@ import { SaveButton, SavableMedia } from './SaveMedia.jsx';
 import { needsFlagConfirm, confirmFlaggedSend } from './flagActions.js';
 
 const GROUP_MS = 7 * 60 * 1000;
+const sameLink = (a, b) => { try { return new URL(a).href === new URL(b).href; } catch { return a === b; } };
 
 const markdownMarker = e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
@@ -501,7 +504,11 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
       .catch(e => { setTr(null); toast(e.message === 'translate_unavailable' ? "Translation isn't available right now." : e.message === 'rate_limited' ? 'Too many translations - try again in a minute.' : "Couldn't translate that."); });
   };
   const { nodes, images, media, jumbo, links, invites, sticker: pSticker } = useMemo(() => renderBody(m.body, isLegacyMessage(m) ? { ...ctx, legacy: true } : ctx), [m.body, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ocInvites = links.some(parseOcInvite), previews = ocInvites ? links.filter(u => !parseOcInvite(u)) : links; // (invites to originChats servers have their own card, everywhere)
+  const ocInvites = links.some(parseOcInvite), plain = ocInvites ? links.filter(u => !parseOcInvite(u)) : links; // (invites to originChats servers have their own card, everywhere)
+  // an originChats server makes the previews itself (suppress_embeds), except of what Ember has its own card for; one that makes none: Nookara does
+  const onOc = isOcOrigin(m.inst), own = onOc && m.suppress_embeds, previews = own ? plain.filter(hasOwnCard) : plain;
+  const embeds = onOc || ocInvites ? m.embeds?.filter(e => !(ocInvites && parseOcInvite(e.url)) && !(own && e.link && previews.some(u => sameLink(u, e.url))) && !(e.direct && (ctx?.linkImages === false || images.some(u => sameLink(u, e.direct))))) : m.embeds;
+  const previewInst = view.kind === 'dm' || onOc ? undefined : instOpt(m.channel);
   const mentionsMe = isMention(m);
   const nameKey = useNameStyle(view.sid, aliasMember || author); // (an unmarked alias that matched a member: their colour + role icon)
   const distrust = useDistrust(m);
@@ -584,7 +591,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         </div>
       )}
       {m.reply && (
-        <div className="vc-reply-to" onClick={() => document.querySelector(`.vc-msg[data-id="${m.reply.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+        <div className="vc-reply-to" onClick={e => { const row = document.querySelector(`.vc-msg[data-id="${m.reply.id}"]`); if (row) scrollToMessage(row, { smooth: motionOK(e.currentTarget) }); else if (m.reply.id && String(m.reply.id) !== '0') jumpToMessage(view, m.reply.id); }}>
           <span className="vc-reply-line" />
           {replyAuthor ? <Avatar user={replyBlocked ? blockedFace(replyAuthor) : aliasFace(replyAlias, replyAuthor)} size={16} /> : null}
           {m.reply.earlier
@@ -623,9 +630,9 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         {tr && <Translation tr={tr} ctx={ctx} onHide={() => setTr(null)} />}
         {m.poll && <Poll m={m} ctx={ctx} />}
         <GameInvites invites={invites} />
-        <Embeds list={ocInvites ? m.embeds?.filter(e => !parseOcInvite(e.url)) : m.embeds} ctx={ctx} />
-        {ocInvites && <OcInviteCards urls={links} inst={view.kind === 'dm' || isOcOrigin(m.inst) ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} look={linkPreviews && !view.dm && (!m.suppress_embeds || isOcOrigin(m.inst))} />}
-        {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.embeds?.length && !m.pending && !m.suppress_embeds && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={previews} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={previews} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
+        <Embeds list={embeds} ctx={ctx} />
+        {ocInvites && <OcInviteCards urls={links} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} look={linkPreviews && !view.dm && (!m.suppress_embeds || isOcOrigin(m.inst))} />}
+        {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.pending && (own || (!m.embeds?.length && !m.suppress_embeds)) && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={previews} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={previews} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
         <E2eeMessageNote m={m} view={view} />
         {(m.sticker || pSticker) && <StickerView s={m.sticker || pSticker} sid={m.sticker ? view.sid : null} />}
         <OpenedAttachments list={[...(m.attachments || []), ...media]} extra={images} m={m} Attachments={Attachments} />
@@ -694,8 +701,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   const box = frozen ? { list: frozen, loaded: true, hasMore: true } : live;
   const me = useChat(s => (view.sid && isInst(view.sid) ? s.instances.find(i => i.origin === instOf(view.sid))?.user?.username : s.me?.username)); // who I am in this conversation (an instance has its own account for me)
   const scroller = useRef(null);
-  const stick = useRef(true);
-  const prevH = useRef(0);
+  const anchor = useRef(null); // keeps the view still while things load (scrollAnchor.js)
   const [editing, setEditing] = useState(null);
   // the hover toolbar: one element that glides to the message under the mouse, fades out when the mouse leaves the list
   const [toolsEl, setToolsEl] = useState(null);
@@ -755,9 +761,31 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     const row = el?.querySelector(`.vc-msg[data-id="${unreadBar?.id}"]`);
     setUnreadBar(null);
     if (!row) return;
-    stick.current = false;
-    el.scrollTo({ top: Math.max(0, row.offsetTop - 56), behavior: 'smooth' });
+    anchor.current?.toRow(row, { smooth: motionOK(el), at: 56 });
   }
+  // each conversation starts at the bottom with its own anchor (before the list below is looked at)
+  const content = useRef(null);
+  useLayoutEffect(() => {
+    lastKey.current = null;
+    setEditing(null);
+    const a = createScrollAnchor({ el: scroller.current, content: content.current, column: column.current });
+    anchor.current = a;
+    a.toBottom();
+    // pictures, embeds and link previews finish loading after the message lands, and the composer grows and shrinks
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { a.hold(); colH.current = column.current?.offsetHeight || 0; });
+    ro?.observe(content.current); ro?.observe(scroller.current);
+    return () => { ro?.disconnect(); a.destroy(); };
+  }, [key]);
+  // the unread banner takes room above the list without changing its size
+  // a window of older messages (after a jump): its end isn't the bottom, so nothing sticks to it. box.at: where the list that just came starts
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    a.follow(!box?.newer);
+    if (!box?.at || Date.now() - box.at.t > 3000) return; // (an old one: the conversation was opened again since)
+    const row = box.at.id && scroller.current.querySelector(`.vc-msg[data-id="${CSS.escape(String(box.at.id))}"]`);
+    if (row) a.toRow(row); else if (box.at.end) a.toBottom();
+  }, [box?.at, !!box?.newer]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { anchor.current?.hold(); }, [!!unreadBar]); // eslint-disable-line react-hooks/exhaustive-deps
   // keep the view at the bottom while you're at the bottom; keep your place when older ones load
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -765,7 +793,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     const last = list[list.length - 1];
     const lk = last ? (last.nonce || last.id) : null;
     // you just sent something: always go to the bottom
-    if (last && lk !== lastKey.current && last.author?.username === me && (last.pending || Date.now() - last.created_at < 15000)) stick.current = true;
+    if (last && lk !== lastKey.current && last.author?.username === me && (last.pending || Date.now() - last.created_at < 15000)) anchor.current.toBottom();
     lastKey.current = lk;
     if (jump.current && box?.loaded && list.length) {
       const j = jump.current;
@@ -788,10 +816,9 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     // resize / scroll handlers fight the glide). A second message mid-glide carries on from where the first had got to.
     const col = column.current, colNow = col?.offsetHeight || 0, grew = colNow - colH.current;
     colH.current = colNow;
-    const glide = liveNew.current && stick.current && grew > 0 && colNow - grew > 0 && col.animate && motionOK(el);
+    const glide = liveNew.current && anchor.current.stuck && grew > 0 && colNow - grew > 0 && col.animate && motionOK(el);
     liveNew.current = false;
-    if (prevH.current && el.scrollTop < 80 && !stick.current) el.scrollTop += el.scrollHeight - prevH.current;
-    else if (stick.current) el.scrollTop = el.scrollHeight;
+    anchor.current.hold();
     if (glide) {
       let from = Math.min(grew, el.clientHeight);
       if (slide.current) { try { from += new DOMMatrix(getComputedStyle(col).transform).m42; } catch { /* none */ } slide.current.cancel(); }
@@ -799,20 +826,9 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
       slide.current = an;
       an.onfinish = an.oncancel = () => { if (slide.current === an) slide.current = null; };
     }
-    prevH.current = el.scrollHeight;
   }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { stick.current = true; prevH.current = 0; lastKey.current = null; setEditing(null); }, [key]);
-  // pictures, embeds and link previews finish loading after the message lands: stay at the bottom if you were there
-  const content = useRef(null);
   useEffect(() => {
-    const el = scroller.current, inner = content.current;
-    if (!el || !inner || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; prevH.current = el.scrollHeight; colH.current = column.current?.offsetHeight || 0; });
-    ro.observe(inner);
-    return () => ro.disconnect();
-  }, [key]);
-  useEffect(() => {
-    const go2 = e => { if (e.detail && e.detail !== key) return; stick.current = true; const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; };
+    const go2 = e => { if ((!e.detail || e.detail === key) && !getState().msgs[key]?.newer) anchor.current?.toBottom(); };
     addEventListener('vc-sent', go2);
     return () => removeEventListener('vc-sent', go2);
   }, [key]);
@@ -827,24 +843,13 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   }, [list, me, view.kind]);
   function onScroll() {
     const el = scroller.current;
-    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    prevH.current = el.scrollHeight;
-    if (!frozen && el.scrollTop < 120 && box?.hasMore && !box.loading) loadMessages(view, { older: true });
+    anchor.current?.scrolled();
+    // (older ones load well before the top is reached, once you're reading back)
+    if (box?.newer && !box.loading && el.scrollHeight - el.scrollTop - el.clientHeight < 1200) loadNewer(view);
+    else if (!frozen && el.scrollTop < (anchor.current?.stuck ? 120 : 1200) && box?.hasMore && !box.loading) loadMessages(view, { older: true });
   }
-  // the button in the corner: glide down (from far up: start close to the end), then stay at the bottom. Scrolling yourself stops it
-  function goDown() {
-    const el = scroller.current;
-    if (!el) return;
-    const land = () => { stop(); if (scroller.current === el) { stick.current = true; el.scrollTop = el.scrollHeight; } };
-    const stop = () => { clearTimeout(t); el.removeEventListener('wheel', stop); el.removeEventListener('touchstart', stop); };
-    const t = setTimeout(land, motionOK(el) ? 600 : 0);
-    if (!motionOK(el)) return;
-    el.addEventListener('wheel', stop, { passive: true }); el.addEventListener('touchstart', stop, { passive: true });
-    el.scrollTop = Math.max(el.scrollTop, el.scrollHeight - el.clientHeight * 3);
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }
-  // images loading in push the bottom down: stay stuck
-  function onLoadCapture() { if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }
+  // the button in the corner: glide down, then stay at the bottom. Scrolling yourself stops it
+  const goDown = () => (box?.newer ? loadMessages(view, { present: true }) : anchor.current?.toBottom({ smooth: motionOK(scroller.current) }));
 
   // messages that arrive while the conversation is open slide in (mine from the composer); everything loaded with it, or
   // older history scrolled in, just appears. A row is "fresh" for a moment so a re-render doesn't cut its animation short.
@@ -875,7 +880,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     prev = m;
   }
   return (
-    <div className="vc-scroll" ref={scroller} onScroll={onScroll} onLoadCapture={onLoadCapture}>
+    <div className="vc-scroll" ref={scroller} onScroll={onScroll} onLoadCapture={() => anchor.current?.hold()}>
       {unreadBar && (
         <div className={`vc-unread-bar${unreadBar.out ? ' out' : ''}`}>
           <button type="button" className="vc-unread-go" onClick={jumpToUnread}>
@@ -896,11 +901,12 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
             <p>{title.sub}</p>
           </div>
         )}
-        {box?.loading && <div className="vc-loading"><i /><i /><i /></div>}
+        {box?.loading && !box.newer && <div className="vc-loading"><i /><i /><i /></div>}
         {box?.error && <div className="vc-empty-note">Couldn't load these messages ({errorText(box.error)}).</div>}
         <ToolsHost.Provider value={toolsEl}>{rows}</ToolsHost.Provider>
+        {box?.newer && <div className="vc-loading"><i /><i /><i /></div>}
       </div></div>
-      <JumpDown key={key} scroller={scroller} list={list} me={me} onGo={goDown} />
+      <JumpDown key={key} scroller={scroller} list={list} me={me} onGo={goDown} away={!!box?.newer} />
     </div>
   );
 }

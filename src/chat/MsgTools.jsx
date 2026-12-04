@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Hash, UsersRound, Pin, X, Forward } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { instOpt, instOf } from './ids.js';
-import { useChat, getState, sendMessage, refreshServer, toast, errorText, dmErrorText, keyOf, dropFailed, imToMsg, groupToMsg, openChannelMessages } from './store.js';
+import { useChat, getState, sendMessage, jumpToMessage, refreshServer, toast, errorText, dmErrorText, keyOf, dropFailed, imToMsg, groupToMsg, openChannelMessages } from './store.js';
 import { pinsKey, pinsPath, pinPath } from './msg-actions.js';
 import { openMessage } from './e2ee/session.js';
 import { forwardText, forwardLimit, forwardHasFiles, FORWARD_FILES_NOTE } from './forward.js';
@@ -16,6 +16,7 @@ import { plainText } from './tokens.js';
 import { renderBody, stampOf } from './text.jsx';
 import { GameInvites } from './GameInvite.jsx';
 import { AliasMark } from './Alias.jsx';
+import { scrollToMessage } from './scrollAnchor.js';
 import { aliasOf, aliasFace, shownName } from './aliases.js';
 
 // ── forwarding ──
@@ -134,8 +135,8 @@ export function PinsPanel({ channel, sid, view, dm = false, onClose, embedded = 
   }, [onClose, embedded]);
   const jump = m => {
     const el = document.querySelector(`.vc-msg[data-id="${m.id}"]`);
-    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); if (!embedded) onClose(); }
-    else toast("That message is further up - scroll up to load it.");
+    if (el) { scrollToMessage(el, { smooth: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); if (!embedded) onClose(); }
+    else { const at = view || (channel && sid ? { kind: 'channel', sid, cid: channel.cid } : null); if (at) { jumpToMessage(at, m.id); if (!embedded) onClose(); } else toast("That message is further up - scroll up to load it."); }
   };
   return (
     <div className={`vc-pins${embedded ? ' embedded' : ''}`} ref={box}>

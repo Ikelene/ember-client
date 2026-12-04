@@ -297,3 +297,47 @@ test("a link's preview from an originChats server is a small card, a bot's embed
   assert.deepEqual(embedIn(e).link, { site: 'a', title: 'Post', url: 'https://a.example/p', description: 'hi', color: null, image: 'https://a.example/i.png' });
   assert.equal(embedIn({ ...e, type: 'rich' }).link, undefined);
 });
+
+test("a link's preview comes as an edit, and that's not the author editing", async () => {
+  const r = rig({ hs: hello({ capabilities: [...FEDERATION_COMMANDS, 'server_side_embeds'] }) }); r.go(); await r.c.whenReady();
+  assert.ok(r.sent.find(m => m.cmd === 'capabilities').val.includes('server_side_embeds')); // (or the server never sends them)
+  const raw = { id: 'u1', author_id: 'abc', user: 'mist', content: 'see https://a.example/p', timestamp: 1796400000 };
+  r.say({ cmd: 'message_new', channel: 'general', message: raw });
+  assert.equal(r.frames.find(f => f.type === 'chat_message').message.suppress_embeds, true);
+  const last = () => r.frames.filter(f => f.type === 'chat_message_update').at(-1).message;
+  r.say({ cmd: 'message_edit', channel: 'general', id: 'u1', message: { ...raw, embeds: [{ type: 'link', url: 'https://a.example/p', title: 'Post', generated: true }] } });
+  assert.equal(last().embeds[0].link.title, 'Post'); assert.equal(last().edited_at, null);
+  r.say({ cmd: 'message_edit', channel: 'general', id: 'u1', message: { ...raw, content: 'no link', edited: true, edited_at: 1796400009 } });
+  assert.equal(last().embeds, undefined); assert.equal(last().edited_at, 1796400009000);
+});
+
+test('a server that makes no previews leaves them to Ember', async () => {
+  const r = rig(); r.go(); await r.c.whenReady();
+  r.say({ cmd: 'message_new', channel: 'general', message: { id: 'u1', author_id: 'abc', user: 'mist', content: 'https://a.example/p', timestamp: 1796400000 } });
+  assert.equal(r.frames.find(f => f.type === 'chat_message').message.suppress_embeds, false);
+});
+
+test('links Ember has its own card for', async () => {
+  const { hasOwnCard } = await import('../src/chat/inviteLink.js');
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ']) assert.ok(hasOwnCard(u), u);
+  for (const u of ['https://docs.originchats.com/protocol/', 'https://github.com/a/b', 'https://some.example/invite/abcd']) assert.ok(!hasOwnCard(u), u);
+});
+
+test('jumping to a message asks for what is around it', async () => {
+  const r = rig({ hs: hello({ capabilities: [...FEDERATION_COMMANDS, 'messages_around'] }) }); r.go(); await r.c.whenReady();
+  const cid = (await (await r.c.request(`/chat/servers/${r.c.sid}`)).json()).channels[0].cid;
+  const raw = i => ({ id: `u${i}`, author_id: 'abc', user: 'mist', content: `n${i}`, timestamp: 1796400000 + i });
+  r.say({ cmd: 'message_new', channel: 'general', message: raw(5) });
+  const id = r.frames.find(f => f.type === 'chat_message').message.id;
+  const ask = async (q, back) => {
+    const p = r.c.request(`/chat/channels/${cid}/messages?${q}`); await tick();
+    const m = r.sent.filter(x => x.cmd === 'messages_around').at(-1);
+    r.say({ cmd: 'messages_around', channel: 'general', listener: m.listener, ...back });
+    return [m, await (await p).json()];
+  };
+  const [a, d] = await ask(`around=${id}&limit=40`, { messages: [4, 5, 6].map(raw), at_start: true });
+  assert.equal(a.around, 'u5'); assert.deepEqual(a.bounds, { above: 40, below: 40 });
+  assert.deepEqual(d.messages.map(m => m.body), ['n4', 'n5', 'n6']); assert.equal(d.has_more, false); assert.equal(d.has_newer, true);
+  const [b, e] = await ask(`after=${id}&limit=50&page=1`, { messages: [5, 6, 7].map(raw), at_end: true });
+  assert.deepEqual(b.bounds, { above: 50, below: 0 }); assert.deepEqual(e.messages.map(m => m.body), ['n6', 'n7']); assert.equal(e.has_more, false);
+});
