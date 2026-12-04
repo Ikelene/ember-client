@@ -21,6 +21,7 @@ import { ChannelBridge } from './Bridge.jsx';
 import { ChannelPerms } from './ChannelPerms.jsx';
 import { pictureAccept } from './accept.js';
 import { EMBER_API } from '../compat.js';
+import { OcAddress } from './oc/OcAddress.jsx';
 
 export function Dialog({ title, sub, onClose, children, wide, className = '' }) {
   const [closing, setClosing] = useState(false);
@@ -134,6 +135,7 @@ export function Invite({ sid, onClose }) {
           <p className="vc-dialog-sub" style={{ marginTop: 10 }}>Or share the code <button type="button" className="vc-code-btn" onClick={() => copy(code, 'code')}>{code}</button>{copied === 'code' ? ' - copied!' : ''}</p>
         </>
       ) : <p className="vc-dialog-sub">Only this server's admins can invite people.</p>}
+      {d?.server.originchats?.address && <OcAddress address={d.server.originchats.address} />}
       {code && <InviteFriends sid={sid} link={link} />}
     </Dialog>
   );

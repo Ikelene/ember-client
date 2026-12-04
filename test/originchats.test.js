@@ -119,23 +119,25 @@ test('something that is not originChats is not taken for it', async () => {
 
 test("Ember's emojis are written with the homeserver that has them, and come back as the same emoji", async () => {
   const { linkOf, emberEmoji } = await import('../src/chat/oc/emojiLinks.js');
-  const E = 'e0123456789', yes = () => true, no = () => false;
-  assert.deepEqual(linkOf(E, 'blob_cat', `https://nookara.cc/uploads/emojis/${E}.png`, no), { host: 'nookara.cc', id: `blob_cat-${E}` });
-  assert.deepEqual(linkOf(E, 'x', `https://cdn.nookara.cc/uploads/emojis/${E}.gif`, no), { host: 'nookara.cc', id: `x-${E}` });
-  assert.deepEqual(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, yes), { host: 'chat.example.org', id: `x-${E}` });
-  assert.equal(linkOf(E, 'x', `https://chat.example.org/uploads/emojis/${E}.png`, no), null); // (that server is too old to answer)
-  assert.deepEqual(linkOf('eaaaaaaaaaa', 'x', 'https://other.example.com/emojis/12', no), { host: 'other.example.com', id: '12' });
-  assert.equal(linkOf(E, 'x', undefined, yes), null);
+  const E = 'e0123456789', N = String(0x0123456789), yes = () => true, no = () => false;
+  assert.deepEqual(linkOf(E, `https://nookara.cc/uploads/emojis/${E}.png`, no), { host: 'nookara.cc', id: N });
+  assert.deepEqual(linkOf(E, `https://cdn.nookara.cc/uploads/emojis/${E}.gif`, no), { host: 'nookara.cc', id: N });
+  assert.deepEqual(linkOf(E, `https://chat.example.org/uploads/emojis/${E}.png`, yes), { host: 'chat.example.org', id: N });
+  assert.equal(linkOf(E, `https://chat.example.org/uploads/emojis/${E}.png`, no), null); // (that server is too old to answer)
+  assert.deepEqual(linkOf('eaaaaaaaaaa', 'https://other.example.com/emojis/12', no), { host: 'other.example.com', id: '12' });
+  assert.equal(linkOf(E, undefined, yes), null);
   const urls = { [E]: `https://nookara.cc/uploads/emojis/${E}.png` }, urlOf = x => urls[x];
   assert.deepEqual(emberEmoji('nookara.cc', `blob-${E}`, urlOf), { name: 'blob', eid: E });
   assert.deepEqual(emberEmoji('evil.example', `blob-${E}`, urlOf), { name: 'blob', eid: null }); // (not that emoji: another host says it)
+  assert.deepEqual(emberEmoji('nookara.cc', N, urlOf), { name: null, eid: E });
+  assert.equal(emberEmoji('evil.example', N, urlOf), null);
   assert.equal(emberEmoji('nookara.cc', '12', urlOf), null);
 
   const r = rig(); r.go(); await r.c.whenReady();
-  r.c.env.emojiUrl = urlOf; r.c.env.emojiLink = (eid, name) => linkOf(eid, name, urlOf(eid), no);
-  assert.equal(r.c.out(`hi <:blob:${E}> <:gone:e9999999999>`), `hi <emoji:nookara.cc/blob-${E}> :gone:`);
+  r.c.env.emojiUrl = urlOf; r.c.env.emojiLink = eid => linkOf(eid, urlOf(eid), no); r.c.env.emojiName = () => 'blob';
+  assert.equal(r.c.out(`hi <:blob:${E}> <:gone:e9999999999>`), `hi <emoji:nookara.cc/${N}> :gone:`);
   const { servers: [s] } = await (await r.c.request('/chat/servers')).json(), d = await (await r.c.request(`/chat/servers/${s.sid}`)).json();
-  const m = r.c.message({ id: 'u-e', author_id: MIST.id, user: 'mist', content: `<emoji:nookara.cc/blob-${E}> <emoji:evil.example/cat-${E}>`, timestamp: 1796400001, reactions: { [`<emoji:nookara.cc/blob-${E}>`]: ['mist'] } }, d.channels[0].cid);
+  const m = r.c.message({ id: 'u-e', author_id: MIST.id, user: 'mist', content: `<emoji:nookara.cc/${N}> <emoji:evil.example/cat-${E}>`, timestamp: 1796400001, reactions: { [`<emoji:nookara.cc/blob-${E}>`]: ['mist'] } }, d.channels[0].cid);
   assert.match(m.body, new RegExp(`^<:blob:${E}> <:cat:e(?!0123456789)[0-9a-f]{10}>$`));
   assert.equal(m.reactions[0].emoji, `<:blob:${E}>`);
 });
@@ -269,4 +271,29 @@ test('statuses on a connection: mine is sent when it differs, theirs reaches the
   r.say({ cmd: 'user_disconnect', user: { ...MIST, status: { status: 'offline' } } }); await tick();
   assert.equal(last().presence, 'offline'); assert.equal(last().there, null);
   assert.deepEqual(sets().length, 2); // (what others do never sends mine again)
+});
+
+test('invites to originChats servers: the card, from the server or from the invite page', async () => {
+  const { inviteFromInfo, inviteFromPage, ocHosted } = await import('../src/chat/oc/text.js');
+  const { isHiddenInviteLine, embedLabel } = await import('../src/chat/inviteLink.js');
+  const link = 'https://originchats.com/invite/orbit.host.originchats.com';
+  assert.equal(isHiddenInviteLine(link), true);
+  assert.equal(isHiddenInviteLine(`look ${link}`), false);
+  assert.equal(embedLabel(link), 'Server Invite');
+  const O = 'https://orbit.host.originchats.com', info = (icon, stats) => inviteFromInfo({ server: { name: 'orbit', icon, banner: '' }, stats }, O);
+  assert.deepEqual(info('/icon.png', { connected_users: 3, total_users: 7 }), { name: 'orbit', icon: `${O}/icon.png`, banner: null, online: 3, members: 7 });
+  assert.equal(info('https://grabber.example/x.png').icon, null); // (a picture on someone else's site would say who saw the invite)
+  assert.equal(info('http://avatars.rotur.dev/x').icon, null);
+  assert.equal(info('https://avatars.rotur.dev/x').icon, 'https://avatars.rotur.dev/x');
+  assert.equal(inviteFromInfo({}, O), null);
+  assert.deepEqual(inviteFromPage({ title: 'orbit | originChats', description: '3 online · 7 members · 1 channels' }), { name: 'orbit', icon: null, banner: null, online: 3, members: 7 });
+  assert.equal(inviteFromPage({ title: 'originChats' }), null);
+  assert.equal(ocHosted('orbit.host.originchats.com'), true);
+  assert.equal(ocHosted('eviloriginchats.com'), false);
+});
+test("a link's preview from an originChats server is a small card, a bot's embed stays one", async () => {
+  const { embedIn } = await import('../src/chat/oc/map.js');
+  const e = { type: 'link', url: 'https://a.example/p', title: 'Post', description: 'hi', image: { url: 'https://a.example/i.png' }, site_name: 'a', footer: { text: 'a' }, provider: { name: 'a' } };
+  assert.deepEqual(embedIn(e).link, { site: 'a', title: 'Post', url: 'https://a.example/p', description: 'hi', color: null, image: 'https://a.example/i.png' });
+  assert.equal(embedIn({ ...e, type: 'rich' }).link, undefined);
 });

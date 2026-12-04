@@ -9,9 +9,10 @@ import { userById, channelById, parseEmberLink, ocEmojiName } from './tokens.js'
 import { OC_EMOJI, emberEmoji, ocEmojiPicture } from './oc/emojiLinks.js';
 import { viaProxy } from './mediaProxy.js';
 import { stickerOfBody } from './stickerLink.js';
-import { ocGif } from './linkPatterns.js';
+import { ocGif, LEGACY_MENTION } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
-import { openOcPlace } from './instances.js';
+import { joinAndOpen, openOcPlace } from './instances.js';
+import { parseOcInvite } from './oc/text.js';
 import { ask, customEmoji, loadEmojis, useChat, hashFor, fullHandle } from './store.js';
 import { NameText } from './displayNames.js';
 import { Twemoji } from './emoji.jsx';
@@ -224,12 +225,13 @@ const RULES = [
   // <link>: without its brackets when it's a pill (originChats writes them like that)
   [/<(https?:\/\/[^\s<>]+)>/, (m, ctx, k) => { const link = ctx?.bio ? null : parseEmberLink(m[1]); return link ? <EmberLinkPill key={k} href={m[1]} link={link} ctx={ctx} /> : <span key={k}>&lt;{format(m[1], ctx, k)}&gt;</span>; }],
   [URL_RE, (m, ctx, k) => (ctx?.bio ? null : parseEmberLink(m[0])) ? <EmberLinkPill key={k} href={m[0]} link={parseEmberLink(m[0])} ctx={ctx} /> : <a key={k} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" onClick={e => { if (inAppLink(m[0], ctx, e.currentTarget)) e.preventDefault(); }}>{m[0]}</a>],
-  // plain @name / #name: only in messages from before tokens (and bios); anywhere else it's just text
-  [/(?:^|(?<=[\s(]))@([A-Za-z0-9_.-]{2,32})/, (m, ctx, k) => {
+  // plain @name / #name: only in messages from before tokens (and bios); anywhere else it's just text. The lines that say who joined
+  // have @name@home for somebody from another homeserver: one mention, shown as @name~home
+  [LEGACY_MENTION, (m, ctx, k) => {
     if (!ctx?.legacy) return m[0];
     const me = ctx?.me && m[1].toLowerCase() === ctx.me.toLowerCase();
     const blocked = !me && !!ctx?.isBlocked?.(m[1]); // somebody I blocked, in a server: no name
-    return <button type="button" key={k} className={`vc-mention${me ? ' me' : ''}${blocked ? ' blocked' : ''}`} onClick={e => ctx?.onUser?.(m[1], e.currentTarget)} title={blocked ? undefined : `@${ctx?.handleOf?.(m[1]) || m[1]}`}>@{blocked ? 'Blocked User' : <NameText u={ctx?.personOf?.(m[1]) || { username: m[1], kind: 'local', inst: true }} fallback={m[1]} />}</button>;
+    return <button type="button" key={k} className={`vc-mention${me ? ' me' : ''}${blocked ? ' blocked' : ''}`} onClick={e => ctx?.onUser?.(m[1], e.currentTarget)} title={blocked ? undefined : `@${ctx?.handleOf?.(m[1]) || m[1]}`}>@{blocked ? 'Blocked User' : m[1].includes('@') ? m[1].replace('@', '~') : <NameText u={ctx?.personOf?.(m[1]) || { username: m[1], kind: 'local', inst: true }} fallback={m[1]} />}</button>;
   }],
   [/(?:^|(?<=[\s(]))#([a-z0-9_-]{1,40})/, (m, ctx, k) => {
     if (!ctx?.legacy) return m[0];
@@ -393,6 +395,8 @@ export function inAppLink(href, ctx, el) {
   try { u = new URL(href, location.href); } catch { return false; }
   const oc = parseEmberLink(href);
   if (oc?.oc) { openOcPlace(oc); return true; }
+  const inv = parseOcInvite(href); // (an invite to an originChats server)
+  if (inv) { joinAndOpen(inv.origin, inv.invite, undefined, { oc: true }); return true; }
   if (u.host !== location.host) return false;
   if (u.pathname === '/chat' || u.pathname === '/chat/' || (onEmberHost() && u.pathname === '/')) { ctx?.onLink?.(u.hash || '#/home'); return true; }
   const prof = /^\/u\/([^/]+)\/?$/.exec(u.pathname);

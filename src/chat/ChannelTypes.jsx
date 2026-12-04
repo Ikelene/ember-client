@@ -9,6 +9,7 @@ import { useChat, useScopeStatus, scopeTip, scopeBlocked, toast, errorText, ask 
 import { renderBody } from './text.jsx';
 import { viewPicture } from './mediaViewer.js';
 import { SaveButton } from './SaveMedia.jsx';
+import { LinkCard } from './LinkEmbeds.jsx';
 import { has, P } from './perms.js';
 import { Dialog } from './Dialogs.jsx';
 import { instOpt, isInst, instOf, bare } from './ids.js';
@@ -572,7 +573,7 @@ function PayRequest({ channel, it, req, onDone }) {
 const hex = n => `#${Number(n).toString(16).padStart(6, '0')}`;
 export function Embeds({ list, ctx }) {
   if (!list?.length) return null;
-  return list.map((e, i) => (
+  return list.map((e, i) => (e.link ? <LinkCard key={i} e={e.link} /> : (
     <div key={i} className="vc-embed hook" style={e.color != null ? { '--ec': hex(e.color) } : undefined}>
       <div className="vc-embed-main">
         {e.author && (
@@ -600,5 +601,5 @@ export function Embeds({ list, ctx }) {
       </div>
       {e.thumbnail && <img className="vc-embed-thumb vc-viewable" src={e.thumbnail.url} alt="" loading="lazy" onClick={() => viewPicture(e.thumbnail.url)} />}
     </div>
-  ));
+  )));
 }

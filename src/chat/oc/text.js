@@ -46,3 +46,23 @@ export function parseOcInvite(input) {
   return { origin: `https://${host.toLowerCase()}`, invite: code ? decodeURIComponent(code) : null };
 }
 export const ocInviteLink = origin => `https://originchats.com/invite/${String(origin).replace(/^https?:\/\//, '')}`;
+// what to give people for a server that originChats' app reaches at this address (a link only knows a bare host; an address with a
+// path is typed into their app's window for adding a server)
+export const ocShare = address => (address.includes('/') ? address : ocInviteLink(address));
+// servers originChats runs itself: their owners don't see who visits
+export const ocHosted = host => /(^|\.)originchats\.com$/i.test(String(host));
+// What an invite's card shows -> { name, icon, banner, online, members } or null. From the server's own /info:
+export function inviteFromInfo(d, origin) {
+  if (!d?.server?.name) return null;
+  // (pictures only from the server itself or originChats: one anywhere else would tell that place who saw the invite)
+  const pic = v => { try { const u = new URL(String(v), origin); return v && u.protocol === 'https:' && !/["\\]/.test(u.href) && (u.origin === origin || ocHosted(u.hostname) || /(^|\.)rotur\.dev$/.test(u.hostname)) ? u.href : null; } catch { return null; } };
+  const num = v => (Number.isFinite(v) && v >= 0 ? v : null);
+  return { name: String(d.server.name).slice(0, 100), icon: pic(d.server.icon), banner: pic(d.server.banner), online: num(d.stats?.online_users ?? d.stats?.connected_users), members: num(d.stats?.total_users) };
+}
+// or from the preview of originChats' invite page ("orbit | originChats", "3 online · 7 members · 1 channels")
+export function inviteFromPage(e) {
+  const name = /^(.+?)\s*\|\s*originChats$/i.exec(String(e?.title || ''))?.[1];
+  if (!name) return null;
+  const n = word => { const m = new RegExp(`(\\d[\\d,]*)\\s+${word}`, 'i').exec(String(e.description || '')); return m ? Number(m[1].replace(/,/g, '')) : null; };
+  return { name: name.slice(0, 100), icon: null, banner: null, online: n('online'), members: n('members?') };
+}

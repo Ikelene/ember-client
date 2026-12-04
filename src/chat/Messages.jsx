@@ -87,6 +87,9 @@ import { cleanText, hasTracking } from './cleanLinks.js';
 import { isSpoiler, spoilerName, shownName, nameInLink } from './spoiler.js';
 import { renderBody, timeOf, stampOf, dayOf } from './text.jsx';
 import { embedLabel } from './inviteLink.js';
+import { OcInviteCards } from './oc/OcInviteCard.jsx';
+import { parseOcInvite } from './oc/text.js';
+import { isOcOrigin } from './oc/index.js';
 import { fmtSize, KIND_OF } from './fileKinds.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { messageMenu, userMenu, openMenu } from './menus.js';
@@ -498,6 +501,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
       .catch(e => { setTr(null); toast(e.message === 'translate_unavailable' ? "Translation isn't available right now." : e.message === 'rate_limited' ? 'Too many translations - try again in a minute.' : "Couldn't translate that."); });
   };
   const { nodes, images, media, jumbo, links, invites, sticker: pSticker } = useMemo(() => renderBody(m.body, isLegacyMessage(m) ? { ...ctx, legacy: true } : ctx), [m.body, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ocInvites = links.some(parseOcInvite), previews = ocInvites ? links.filter(u => !parseOcInvite(u)) : links; // (invites to originChats servers have their own card, everywhere)
   const mentionsMe = isMention(m);
   const nameKey = useNameStyle(view.sid, aliasMember || author); // (an unmarked alias that matched a member: their colour + role icon)
   const distrust = useDistrust(m);
@@ -619,8 +623,9 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         {tr && <Translation tr={tr} ctx={ctx} onHide={() => setTr(null)} />}
         {m.poll && <Poll m={m} ctx={ctx} />}
         <GameInvites invites={invites} />
-        <Embeds list={m.embeds} ctx={ctx} />
-        {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.embeds?.length && !m.pending && !m.suppress_embeds && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={links} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={links} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
+        <Embeds list={ocInvites ? m.embeds?.filter(e => !parseOcInvite(e.url)) : m.embeds} ctx={ctx} />
+        {ocInvites && <OcInviteCards urls={links} inst={view.kind === 'dm' || isOcOrigin(m.inst) ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} look={linkPreviews && !view.dm && (!m.suppress_embeds || isOcOrigin(m.inst))} />}
+        {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.embeds?.length && !m.pending && !m.suppress_embeds && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={previews} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={previews} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
         <E2eeMessageNote m={m} view={view} />
         {(m.sticker || pSticker) && <StickerView s={m.sticker || pSticker} sid={m.sticker ? view.sid : null} />}
         <OpenedAttachments list={[...(m.attachments || []), ...media]} extra={images} m={m} Attachments={Attachments} />

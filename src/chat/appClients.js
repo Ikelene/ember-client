@@ -11,6 +11,7 @@ export const EMBER_APP_ID = 'app_e3be4c1d7a9f02b65c88';
 const APP_ID = /^app_[0-9a-f]{8,40}$/;
 
 const EMBER_SITES = new Set(['ember.nookara.cc', 'nookara.cc', OLD_HOST]); // where Ember (web, desktop, Android) runs
+const OC_SITES = new Set(['originchats.com']); // originChats' own app: no Nookara App, but no stranger either (ember-server originchats/)
 const hostOf = u => { try { return new URL(String(u)).host.toLowerCase(); } catch { return ''; } };
 const baseHost = h => String(h || '').replace(/^www\./, '');
 // same site: equal hosts, or one a subdomain of the other's site (ember.nookara.cc and nookara.cc)
@@ -33,6 +34,7 @@ export function describeVia(via, lookup = () => undefined, fromInstance = false)
     }
     if (info === undefined) return { name: id === EMBER_APP_ID ? 'Ember' : (domain || 'A Nookara app'), verified: false, icon: null, domain, known: true, registered: true, app: id };
   }
+  if (OC_SITES.has(baseHost(hostOf(via.url)))) return { name: 'originChats', verified: false, icon: null, domain, known: true, registered: false, app: null, oc: true };
   return { name: domain || (via.kind === 'bot' ? 'Bot connection' : 'Unknown client'), verified: false, icon: null, domain: '', known: false, registered: false, app: null };
 }
 

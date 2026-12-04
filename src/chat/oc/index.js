@@ -41,10 +41,10 @@ const validator = async k => {
   return d.validator;
 };
 // which homeservers answer /emojis/<id> (an older one would leave a broken picture there, so it stays :name:)
-const answers = host => [...connections.values()].some(c => c.info?.features?.emoji_links === true && new URL(c.origin).host === host);
+const answers = host => [...connections.values()].some(c => c.info?.features?.emoji_numbers === true && new URL(c.origin).host === host);
 const emojiUrl = eid => getState().emojiUrls[eid];
 const emojiNamed = eid => { const s = getState(); return [...(s.personalEmojis?.list || []), ...(s.emojis || []).flatMap(x => x.emojis || [])].find(e => e.eid === eid)?.name; };
-const emojiLink = (eid, name) => linkOf(eid, emojiNamed(eid) || name, emojiUrl(eid), answers);
+const emojiLink = eid => linkOf(eid, emojiUrl(eid), answers);
 
 // my status goes along to every originChats server I'm connected to. Its text only when my profile is public: with a friends-only
 // one Nookara shows it to friends alone, and over there everybody would read it
@@ -70,7 +70,7 @@ const watch = () => {
 };
 export function makeOc(origin, onSession) { watch(); queueMicrotask(tell); return newClient(origin, onSession); }
 const newClient = (origin, onSession) => new OcClient(origin, {
-  WebSocket: globalThis.WebSocket, validator, onSession, onEmojis: addEmojiUrls, emojiUrl, emojiLink, device: isMobileDevice() ? 'mobile' : 'computer', via: 'ember',
+  WebSocket: globalThis.WebSocket, validator, onSession, onEmojis: addEmojiUrls, emojiUrl, emojiLink, emojiName: emojiNamed, device: isMobileDevice() ? 'mobile' : 'computer', via: 'ember',
   load: name => read(origin)[name] ?? null,
   save: (name, value) => { const all = read(origin); if (value == null) delete all[name]; else all[name] = value; try { localStorage.setItem(key(origin), JSON.stringify(all)); } catch { /* full */ } },
 });

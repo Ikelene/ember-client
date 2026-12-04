@@ -160,7 +160,7 @@ function DesktopTitle() {
         : view.kind === 'modmail' ? 'Nookara Moderator Chat'
           : view.kind === 'notes' ? 'Personal Notes'
           : view.kind === 'home' ? 'Home' : '';
-  const raw = view.kind === 'channel' || view.kind === 'server' ? srvIcon : view.kind === 'dm' ? (view.username === 'System' ? `${EMBER_ASSETS}/logo-256.png` : pfp) : view.kind === 'modmail' ? `${EMBER_ASSETS}/logo-256.png` : null;
+  const raw = view.kind === 'channel' || view.kind === 'server' ? srvIcon : view.kind === 'dm' ? (view.username === 'System' ? `${EMBER_ASSETS}/logo-256.png?v=3` : pfp) : view.kind === 'modmail' ? `${EMBER_ASSETS}/logo-256.png?v=3` : null;
   const icon = raw ? new URL(raw, location.origin).href : '';
   useEffect(() => { desktopBridge()?.setTitle?.(text, icon); }, [text, icon]);
   return null;
@@ -363,7 +363,7 @@ export default function Chat() {
     const link = document.querySelector('link[rel~="icon"]');
     const old = { title: document.title, href: link?.href };
     document.title = 'Ember';
-    if (link) link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=2`;
+    if (link) link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=3`;
     return () => { document.title = old.title; if (link && old.href) link.href = old.href; };
   }, []);
   return <CrashGuard><ChatPage /></CrashGuard>;
@@ -373,7 +373,7 @@ let faceImg = null;
 function drawTabIcon(count, pings) {
   const link = document.querySelector('link[rel~="icon"]');
   if (!link) return;
-  if (!count && !pings) { link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=2`; return; }
+  if (!count && !pings) { link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=3`; return; }
   const paint = () => {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -399,7 +399,7 @@ function drawTabIcon(count, pings) {
     try { link.href = c.toDataURL('image/png'); } catch { /* fine */ }
   };
   if (faceImg?.complete && faceImg.naturalWidth) { paint(); return; }
-  if (!faceImg) { faceImg = new Image(); faceImg.src = `${EMBER_ASSETS}/favicon-circle-64.png?v=2`; }
+  if (!faceImg) { faceImg = new Image(); faceImg.src = `${EMBER_ASSETS}/favicon-circle-64.png?v=3`; }
   faceImg.addEventListener('load', () => { const t = drawTabIcon.want; if (t) drawTabIcon(t[0], t[1]); }, { once: true });
 }
 function useTabBadge() {

@@ -2,8 +2,8 @@ import { EMBER_MARK } from './emberLogo.js';
 export function EmberLogo({ size = 16, tile = false, className = '' }) {
   return (
     <svg className={`bf-logo ${tile ? 'tile' : ''} ${className}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      {tile && <rect width="100" height="100" rx="22" fill="#141417" />}
-      <path d={EMBER_MARK} fill="none" stroke="currentColor" strokeWidth={tile ? 7.5 : 8.5} strokeLinejoin="round" strokeLinecap="round" transform={tile ? 'translate(50 50) scale(.84) translate(-50 -50)' : undefined} />
+      {tile && <rect width="100" height="100" fill="#151315" />}
+      <path d={EMBER_MARK} fill="currentColor" fillRule="evenodd" transform={tile ? 'translate(50 50) scale(.74) translate(-50 -50)' : undefined} />
     </svg>
   );
 }

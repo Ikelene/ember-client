@@ -983,8 +983,8 @@ export async function openOcPlace(link) {
   openLink(`${link.hash}${at.mid ? `/${at.mid}` : ''}`);
 }
 // Join buttons (invite embeds, the invite pop-up, Discover): straight in when it can, the Add a server dialog when it can't
-export async function joinAndOpen(origin, code, sid) {
-  if (isOc(origin) || isOcOrigin(normOrigin(origin))) { dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'oc-join', origin: normOrigin(origin), invite: code } })); return false; }
+export async function joinAndOpen(origin, code, sid, { oc = false } = {}) {
+  if (oc || isOc(origin) || isOcOrigin(normOrigin(origin))) { dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'oc-join', origin: normOrigin(origin), invite: code } })); return false; }
   const dialog = () => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'add-instance', url: origin, ...(code ? { invite: code } : {}), ...(sid != null ? { server: String(sid) } : {}) } }));
   let r = null;
   try { r = await quickJoin(origin, code, sid); }

@@ -7,7 +7,7 @@ import {
   NOOKARA_HOST, BASE_PERMS, MessageIds, allows, attachmentIn, attachmentOut, authCode, bitNames, channelBits, cidOf, eidOf, embedIn, infoFrom, keyIsFor, layout, overwriteFor, threadTags,
   personOf, reactionIn, rolesFrom, sidOf, splitHost, statusIn, textIn, textOut,
 } from './map.js';
-import { emberEmoji } from './emojiLinks.js';
+import { asNumber, emberEmoji } from './emojiLinks.js';
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
@@ -186,7 +186,7 @@ export class OcClient {
     const ours = host === this.host ? null : emberEmoji(host, id, x => this.env.emojiUrl?.(x));
     const eid = ours?.eid || eidOf(host, id), old = this.emojiRefs.get(eid);
     if (old && !name) return old;
-    if (ours) name ||= ours.name;
+    if (ours) name ||= (ours.eid && this.env.emojiName?.(ours.eid)) || ours.name;
     if (ours?.eid) { const e = { eid, name: cleanName(name), url: this.env.emojiUrl(eid), animated: false, host, id }; this.emojiRefs.set(eid, e); return e; }
     const e = { eid, name: cleanName(name), url: `${this.#web(host)}/emojis/${encodeURIComponent(id)}`, animated: !!animated, host, id };
     this.emojiRefs.set(eid, e);
@@ -194,7 +194,7 @@ export class OcClient {
     return e;
   }
   // a custom emoji from Ember's picker -> { host, id }: this server's own, one seen in a message, or one of my other servers' (emojiLinks.js)
-  #emojiRef(eid, name) { return this.emojiRefs.get(eid) || this.env.emojiLink?.(eid, name) || null; }
+  #emojiRef(eid) { const r = this.emojiRefs.get(eid) || this.env.emojiLink?.(eid); return r ? { host: r.host, id: r.host === this.host ? r.id : asNumber(r.id) } : null; }
   #tokens() {
     return {
       person: oid => this.person(oid, oid.includes('~') ? oid : null), byName: n => { const u = this.named(n); return u ? this.view(u) : null; },
@@ -206,7 +206,7 @@ export class OcClient {
   out(text) {
     return textOut(text, {
       oidOf: id => this.byEmber.get(id) || null, roleId: rid => this.roles.find(r => r.view.rid === rid)?.oid || null,
-      place: cid => this.places.get(cid) || null, host: this.host, emojiRef: (eid, name) => this.#emojiRef(eid, name),
+      place: cid => this.places.get(cid) || null, host: this.host, emojiRef: eid => this.#emojiRef(eid),
     });
   }
 

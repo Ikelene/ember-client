@@ -4,6 +4,7 @@
 //   https://<instance>/invite/<code>                                  (the instance's own invite page)
 // The server (unfurl.js) makes the card data - the instance is asked from Nookara, never from the browser.
 import { shortLinkHash } from './shortLinks.js';
+import { parseOcInvite } from './oc/text.js';
 import { parseAddress, parseInviteUrl, parseInviteLink } from './addresses.js';
 const NOOKARA_HOST =/^(www\.)?((?:ember\.)?nookara\.cc|velora\.ikelene\.net)$/i;
 const CODE = '[A-Za-z0-9]{4,32}';
@@ -133,7 +134,7 @@ export function addressInviteRef(href) {
 }
 // what a link to a card is called where the card itself isn't shown (a reply preview)
 export function embedLabel(href) {
-  if (inviteRef(href)?.sure || addressInviteRef(href)?.sure) return 'Server Invite';
+  if (inviteRef(href)?.sure || addressInviteRef(href)?.sure || parseOcInvite(href)) return 'Server Invite';
   if (paymentRef(href)) return 'Payment';
   if (glintRef(href)) return 'Glint Clip';
   if (driveRef(href)) return 'Nookara Drive';
@@ -144,5 +145,5 @@ export function embedLabel(href) {
 export function isHiddenInviteLine(line) {
   const t = String(line || '').trim();
   if (!/^https?:\/\/\S+$/.test(t)) return false;
-  return !!(inviteRef(t)?.sure || addressInviteRef(t)?.sure || paymentRef(t) || glintRef(t) || driveRef(t)?.sure || forumRef(t));
+  return !!(inviteRef(t)?.sure || addressInviteRef(t)?.sure || parseOcInvite(t) || paymentRef(t) || glintRef(t) || driveRef(t)?.sure || forumRef(t));
 }

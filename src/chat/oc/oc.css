@@ -84,3 +84,5 @@ html.vc-rounded .oc-post { border-radius: calc(10px * var(--rk, 1)); }
 html.vc-rounded :is(.oc-sort, .oc-crumb) { border-radius: calc(8px * var(--rk, 1)); overflow: hidden; }
 html.vc-rounded .oc-tag { border-radius: calc(6px * var(--rk, 1)); }
 .oc-post-form { margin-top: 12px; }
+.vc-invite-info .oc-invite-line { flex-wrap: wrap; row-gap: 3px; }
+.vc-invite-info .oc-chip { color: var(--oc-ink); font-size: 11px; gap: 4px; }

@@ -1,6 +1,7 @@
 // Appearance settings for the Modern look (Theme + Text & layout pages), kept per device in localStorage 'bf_look'.
 // applyLook() writes them onto <html> (CSS variables + a few classes) while Modern is on, and clears them in Classic, which
 // always looks exactly as it did. A few behaviour settings (blocked messages, client icons) apply in both looks.
+import { syncAccentInk } from '../accentInk.js';
 const KEY = 'bf_look';
 const BG_KEY = 'bf_look_bg';     // background image (data URL), kept apart because it's big
 const FONT_KEY = 'bf_look_font'; // a custom .ttf (data URL)
@@ -80,7 +81,8 @@ function loadCustomFont() {
 const VARS = ['--m-app', '--m-side', '--m-main', '--m-raised', '--m-hover', '--m-on', '--m-text-color', '--rk', '--m-text', '--m-emoji', '--m-jumbo', '--m-gap-msg', '--m-font', '--m-mention', '--m-bgimg'];
 const hexOk = v => /^#[0-9a-f]{6}$/i.test(v || '');
 const mix = (a, b, p) => `color-mix(in srgb, ${a} ${100 - p}%, ${b} ${p}%)`;
-export function applyLook() {
+export function applyLook() { writeLook(); syncAccentInk(); }
+function writeLook() {
   const root = document.documentElement;
   const body = document.body;
   const modern = root.classList.contains('vc-rounded');
