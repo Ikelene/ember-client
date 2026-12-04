@@ -29,7 +29,7 @@
 .sx-switch { position: relative; width: 42px; height: 24px; padding: 0; background: var(--surface-3, #26262b); border: 1px solid var(--border-2); cursor: pointer; transition: background .18s; }
 .sx-switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: var(--dim); transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .18s; }
 .sx-switch.on { background: var(--accent); border-color: var(--accent); }
-.sx-switch.on i { transform: translateX(18px); background: #fff; }
+.sx-switch.on i { transform: translateX(18px); background: var(--accent-ink, #fff); }
 .sx-reset { display: flex; justify-content: flex-end; }
 .sx-preview { position: relative; padding: 16px; background: #0a0a0c; border: 1px solid var(--border); overflow: hidden; }
 .sx-preview-tag { position: absolute; top: 8px; right: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
@@ -67,6 +67,7 @@ html.vc-rounded .sx-opt-art { border-bottom: 0; background: rgba(255, 255, 255, 
 html.vc-rounded .sx-opt-txt b { font-size: 14.5px; font-weight: 600; }
 html.vc-rounded .sx-opt-txt small { font-size: 12.5px; }
 html.vc-rounded .sx-switch { border-radius: 99px; border: 0; background: var(--m-on); width: 44px; height: 26px; }
+html.vc-rounded .sx-switch.on, html.vc-rounded.vc-light .sx-switch.on { background: var(--accent); } /* the line above was hiding it */
 html.vc-rounded .sx-switch i { border-radius: 50%; width: 20px; height: 20px; }
 html.vc-rounded .sx-preview { border: 0; border-radius: calc(12px * var(--rk, 1)); background: var(--m-app); }
 html.vc-rounded .pv-hl { border-radius: calc(8px * var(--rk, 1)); }
