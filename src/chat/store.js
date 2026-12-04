@@ -17,6 +17,7 @@ import { callLinePlain } from './callText.js';
 import { applyIdentity, applyNick } from './identity.js';
 import { applyUserUpdate, instancesWithAccount } from './userUpdate.js';
 import { findPending, dropSettled, wireText, settle } from './pending.js';
+import { mergePoll } from './pollsCore.js';
 import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey, nsChannel } from './ids.js';
 import { cleanBridges, applyFrame } from './bridgedMembers.js';
 import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, createErrorText, newInviteUrl, inviteRouteLink, inviteRoute, anyInvite } from './addresses.js';
@@ -470,7 +471,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
-const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
+const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_poll', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE, 'web_build']); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
@@ -580,7 +581,7 @@ function onEvent(m, inst = NOOKARA) {
     }
     case 'chat_message_update':
       if (m.message?.enc) { openSdm(m.message).then(o => set(s => ({ msgs: upd(s.msgs, `c:${o.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === o.id ? { ...o, reactions: o.reactions || x.reactions } : x)) }) }))); break; }
-      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions } : x)) }) }));
+      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions, ...(m.message.poll ? { poll: mergePoll(m.message.poll, x.poll) } : {}) } : x)) }) }));
       watchSignature(m.message);
       break;
     case 'modmail': { // a moderator message to me
@@ -630,6 +631,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'chat_reactions':
       set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, reactions: m.reactions.length ? m.reactions : undefined } : x)) }) }));
       break;
+    case 'chat_poll': setPoll(m, m.poll); break;
     case 'chat_message_delete':
       set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.filter(x => x.id !== m.id) }) }));
       break;
@@ -1938,6 +1940,27 @@ export async function editMessage(id, text, m) {
     await patch(undefined);
   }
 }
+// a poll's new numbers (PROTOCOL §6.9): what I picked stays when they don't say
+export function setPoll(m, poll) {
+  set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, poll: mergePoll(poll, x.poll) } : x)) }) }));
+}
+// a poll in a server: the question is the message (signed like one). It shows up when the server has it
+export async function sendPoll(v, question, poll, replyTo) {
+  const inst = instOf(v.cid), info = signingInfo(v.sid);
+  let signature;
+  if (info.can) {
+    try { signature = await signMessage({ instance: inst, community: bare(v.sid), channel: bare(v.cid), author: nookaraId(connections.get(inst).user), body: normBody(question), attachments: [], reply_to: replyTo?.id ?? null, edit_of: null }, connections.get(inst).info); }
+    catch { if (!(await askSendUnsigned())) throw new Error('sign_failed'); }
+  }
+  const post = sig => apiFetch(`/chat/channels/${v.cid}/messages`, { method: 'POST', body: JSON.stringify({ message: question, poll, reply_to: replyTo?.id, signature: sig, ...(state.settings?.share_client === false ? { hide_client: true } : {}) }) });
+  try { await post(signature); } catch (e) {
+    if (!signature || !SIGN_REFUSED.has(e.message)) throw e;
+    refreshSigningKey();
+    if (!(await askSendUnsigned())) throw new Error('sign_failed');
+    await post(undefined);
+  }
+  dispatchEvent(new CustomEvent('vc-sent', { detail: keyOf(v) }));
+}
 export async function deleteMessage(v, m) {
   if (v.kind === 'channel') await apiFetch(`/chat/messages/${m.id}`, { method: 'DELETE', inst: isInst(v.cid) ? instOf(v.cid) : undefined });
   else if (v.kind === 'dm') {
@@ -2893,7 +2916,7 @@ export function errorText(code) {
     console_needs_ember: 'Commands can only be run from Ember itself.', bad_purpose: 'Pick what the channel is for.', not_linked: "That server isn't linked any more.", claim_not_found: 'That code is gone - get a new one.',
     plan_feature: "Not included in this server's plan.", plan_limit: "This server's plan limit is reached.", member_cap_reached: "This server is full for its plan.", read_only: 'This server is read-only right now.',
     password_required: 'This server needs a password to join.', wrong_password: "That password isn't right.", invite_only: 'This server only lets people in with an invite link.', not_on_allowlist: "You're not on this server's list of people who can join.", server_full: 'This server is full.',
-    bot_offline: "That bot isn't online right now.", unknown_command: "That command isn't available here (any more).", unknown_component: "That button doesn't work any more.", unknown_interaction: 'That form expired - run the command again.',
+    bot_offline: "That bot isn't online right now.", bot_timeout: "The bot didn't answer in time.", poll_closed: 'That poll is over.', poll_has_votes: "People already voted, so the question can't change.", poll_anonymous: 'That poll is anonymous.', invalid_poll: "That poll doesn't work: it needs a question and 2 to 10 different answers.", unknown_command: "That command isn't available here (any more).", unknown_component: "That button doesn't work any more.", unknown_interaction: 'That form expired - run the command again.',
     timed_out: "You're timed out here for now - try again later.", automod_blocked: "AutoMod blocked that message: it has a word this server doesn't allow.", slow_down: "You're sending messages too fast - wait a moment.",
     upload_rate_limited: "You're uploading too fast - wait a minute.", upload_quota: "You've stored as many files as this server lets each member keep. Delete some first.", file_type_not_allowed: "This server doesn't take that kind of file.", storage_full: "This server's storage is full.", image_too_large: 'That picture is too big to process.',
     instance_admin_only: 'Only the homeserver admins can change that setting.', join_password_required: 'Set a password first.', invalid_join_password: 'Passwords are 4-200 characters.', cannot_report_yourself: "You can't report yourself.", nothing_to_report: 'Pick a message or a member to report.', report_not_found: "That report doesn't exist any more.",

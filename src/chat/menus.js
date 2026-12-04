@@ -1,7 +1,7 @@
 // The right-click menus' items (servers, channels, messages, people) and openMenu, which shows one; Menu.jsx draws them.
 import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, toggleBlock, notifyOf, setNotify } from './store.js';
 import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuItems, modMenuItems } from './perms.js';
-import { CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
+import { ChartBar, CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
 import { homeDomainOf, homeLine } from './homeservers.js';
 import { isOc, setInstancePrefs } from './instances.js';
@@ -161,7 +161,7 @@ export function channelMenu(e, c, sid, { admin, onEdit, onDelete, more = [] } = 
 
 // a message: the main things up top (reply, forward, react), then save / translate, then Copy and More actions as submenus,
 // and Delete on its own at the bottom
-export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, canReply, canEdit, canCopyLink, onForward, canPin, onPin, onReact, onInfo, onSave, saved, onTranslate, translated, me } = {}) {
+export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, canReply, canEdit, onEndPoll, canCopyLink, onForward, canPin, onPin, onReact, onInfo, onSave, saved, onTranslate, translated, me } = {}) {
   const sel = String(getSelection?.() || '').trim();
   const link = e.target.closest?.('a[href]');
   const img = e.target.closest?.('img');
@@ -204,6 +204,7 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
     mediaSrc && 'sep',
     canReply && { label: 'Reply', icon: Reply, onClick: onReply },
     canEdit && { label: 'Edit message', icon: Pencil, onClick: onEdit },
+    onEndPoll && { label: 'End poll', icon: ChartBar, onClick: onEndPoll },
     onForward && { label: 'Forward', icon: Forward, onClick: onForward },
     onReact && { label: 'React', icon: SmilePlus, onClick: onReact },
     m.reactions?.length > 0 && { label: 'View Reactions', icon: Users, onClick: () => openReactionsView(m) },

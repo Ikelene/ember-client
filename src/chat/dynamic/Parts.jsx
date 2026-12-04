@@ -10,7 +10,7 @@ import './dynamic.css';
 
 const Ctx = createContext(null);
 const ERRORS = {
-  unknown_action: 'This just changed. Have another look and try again.', action_disabled: "That can't be used right now.", plugin_offline: "The plugin isn't connected right now.",
+  bot_offline: "That bot isn't online right now.", unknown_action: 'This just changed. Have another look and try again.', action_disabled: "That can't be used right now.", plugin_offline: "The plugin isn't connected right now.",
   plugin_timeout: "The plugin didn't answer in time.", invalid_values: 'Check what you filled in.', rate_limited: 'Slow down a little.', too_many_plugins: 'This server already has as many plugins as it can.',
   not_connected: "That plugin isn't connected any more.", already_linked: 'That plugin was just linked somewhere else.', not_linked: "That plugin isn't linked here any more.", plugin_not_linked: "That plugin isn't linked here any more.",
 };

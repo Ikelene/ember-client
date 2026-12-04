@@ -26,6 +26,9 @@ import { PlatformIcon } from './platforms.jsx';
 import { PLATFORM_NAMES } from './platformNames.js';
 import { GameEventLine } from './GameServer.jsx';
 import { MessageParts } from './dynamic/DynamicChannel.jsx';
+import { NewPoll, Poll } from './Polls.jsx';
+import { endPoll, isOver, usePolls } from './polls.js';
+import { ChartBar } from 'lucide-react';
 import { Badge as PluginBadge } from './dynamic/Parts.jsx';
 import { PluginIcon } from './dynamic/icons.jsx';
 import { BotTag } from './Bots.jsx';
@@ -55,6 +58,8 @@ import { saveRef, savedIdOf, saveMessage, unsaveMessage, translate, langName } f
 import { getLook, subscribeLook } from './look.js';
 import { Smile, File as FileIcon, Coins, MessageSquareQuote, Forward } from 'lucide-react';
 import { messageCaps, reactionId, pinPath } from './msg-actions.js';
+
+const askEndPoll = m => ask({ title: 'End this poll?', text: 'Nobody can vote after that, and the result is posted here.', confirm: 'End poll' }).then(yes => yes && endPoll(m).catch(e => toast(errorText(e.message))));
 
 // a "GIF" picture-frame icon (drawn, not text) for the GIF picker button
 function GifIcon() {
@@ -541,7 +546,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   if (m.system) {
     return (
       <div className={`vc-msg vc-sys vl-in${m.sys_kind ? ` k-${m.sys_kind}` : ''}`}>
-        <span className="vc-sys-ico">{m.sys_kind === 'join' ? <ArrowRight size={15} /> : m.sys_kind === 'leave' ? <ArrowLeft size={15} /> : m.sys_kind === 'pin' ? <Pin size={14} /> : <CornerUpRight size={14} />}</span>
+        <span className="vc-sys-ico">{m.sys_kind === 'join' ? <ArrowRight size={15} /> : m.sys_kind === 'leave' ? <ArrowLeft size={15} /> : m.sys_kind === 'pin' ? <Pin size={14} /> : m.sys_kind === 'poll' ? <ChartBar size={15} /> : <CornerUpRight size={14} />}</span>
         <div className="vc-sys-body">{nodes}{m.sys_kind === 'pin' && <> <button type="button" className="vc-sys-link" onClick={() => dispatchEvent(new Event('vc-open-pins'))}>See all pinned messages</button></>}<span className="vc-time">{stampOf(m.created_at)}</span></div>
       </div>
     );
@@ -552,7 +557,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         if (m.ephemeral) { openMenu(e, [{ label: 'Dismiss message', icon: X, onClick: () => dismissEphemeral(view, m) }]); return; }
         const reactionAnchor = rootRef.current.getBoundingClientRect();
         messageMenu(e, m, view, {
-          me: ctx.me, canReply: canReplyHere, onReply: () => onReply(m), canEdit: caps.edit, onEdit: () => setEditing(m.id), onForward: caps.forward ? forward : null, canCopyLink: caps.copyLink,
+          me: ctx.me, canReply: canReplyHere, onReply: () => onReply(m), canEdit: caps.edit && !m.poll?.voters, onEndPoll: m.poll && !isOver(m.poll) && (mine || canMod) ? () => askEndPoll(m) : null, onEdit: () => setEditing(m.id), onForward: caps.forward ? forward : null, canCopyLink: caps.copyLink,
           canPin: caps.pin && !hook, onPin: togglePin,
           canDelete: caps.del, onDelete: () => remove({ shiftKey: false }),
           onReact: canReact ? () => openReactionPicker(reactId, reactionAnchor, instOpt(m.channel)) : null,
@@ -609,9 +614,10 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         )}
         {masked ? <button type="button" className="vc-blocked-cover" onClick={() => setUnmasked(true)}>Message from someone you blocked - click to show</button> : <>
         {m.interaction?.thinking ? <Thinking m={m} /> : editing ? <EditMessageInput m={m} view={view} onSave={saveEdit} onCancel={() => setEditing(null)} /> : (
-          (nodes.length > 0) && <div className={`vc-text${jumbo ? ' jumbo' : ''}`}>{nodes}{!head && <SigBadge m={m} inStack />}{m.edited_at && <span className="vc-edited" title={stampOf(m.edited_at)}>(edited)</span>}</div>
+          (nodes.length > 0) && <div className={`vc-text${m.poll ? ' vc-poll-q' : jumbo ? ' jumbo' : ''}`}>{nodes}{!head && <SigBadge m={m} inStack />}{m.edited_at && <span className="vc-edited" title={stampOf(m.edited_at)}>(edited)</span>}</div>
         )}
         {tr && <Translation tr={tr} ctx={ctx} onHide={() => setTr(null)} />}
+        {m.poll && <Poll m={m} ctx={ctx} />}
         <GameInvites invites={invites} />
         <Embeds list={m.embeds} ctx={ctx} />
         {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.embeds?.length && !m.pending && !m.suppress_embeds && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={links} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={links} inst={view.kind === 'dm' ? undefined : instOpt(m.channel)} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
@@ -1033,6 +1039,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const saveFile = useRef(null);
   const camera = useRef(null); // the + menu's "Take a photo" (phones): the camera app straight away, the photo lands in the tray
   const destOnce = useRef(null); // the + menu's "Upload to ... storage": where the next picked files go
+  const canPoll = usePolls(view.kind === 'channel' ? view.sid : null) && !view.dm, [polling, setPolling] = useState(null); // the poll being made: { question }
   const [picker, setPicker] = useState(false); // false | 'saved' | 'clips' (the tab it opens on)
   const [glintIntro, setGlintIntro] = useState(false);
   const [emoji, setEmoji] = useState(false);
@@ -1294,6 +1301,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     loadMyClips(); // (cached for the session) so the Glint choice below knows straight away
     const pickOnce = dest => { destOnce.current = dest; file.current?.click(); };
     const mine = rememberedUploadDest();
+    const pollItem = canPoll && { label: 'Make a poll', hint: 'Ask something and let people vote', icon: ChartBar, onClick: () => setPolling({ question: (ta.current ? serialize(ta.current) : text).trim() }) };
+    if (!canAttach && view.kind === 'channel') { openMenu({ clientX: r.left, clientY: Math.max(6, r.top - 60), preventDefault() {}, stopPropagation() {} }, [pollItem]); return; }
     openMenu({ clientX: r.left, clientY: Math.max(6, r.top - 150), preventDefault() {}, stopPropagation() {} }, [
       ...(isMobileDevice() ? [{ label: 'Take a photo', hint: 'Opens your camera and attaches the picture', icon: Camera, onClick: () => camera.current?.click() }] : []),
       ...(onNookara ? [ // DMs / group chats: pick where these files go (just this once - the remembered choice stays)
@@ -1305,6 +1314,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
       ]),
       { label: <span className="vc-ctx-newlabel">Attach a Glint clip <NewTag /></span>, hint: 'One of your game clips', icon: GlintMark,
         onClick: async () => { const list = liveClips(await loadMyClips()); setEmoji(false); if (list.length) setPicker('clips'); else setGlintIntro(true); } },
+      pollItem,
     ]);
   }
   // Voice messages. An empty box turns the send button into the record button. The input decides how it works, not the screen size:
@@ -1439,8 +1449,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
         </div>
       )}
       <div className={`vc-composer${replyTo || srActive ? ' replying' : ''}${voice.active ? ' recording' : ''}${sendOff ? ' connecting' : ''}`} aria-disabled={sendOff || undefined}>
-        {(view.kind !== 'channel' || canAttach) && view.username !== 'System' && !voice.active && (
-          <button type="button" className="vc-ico-btn" title="Upload a file" onClick={uploadMenu}><Plus size={18} /></button>
+        {(view.kind !== 'channel' || canAttach || (canPoll && !sendOff && !locked)) && view.username !== 'System' && !voice.active && (
+          <button type="button" className="vc-ico-btn" title={canPoll ? 'Upload a file or make a poll' : 'Upload a file'} onClick={uploadMenu}><Plus size={18} /></button>
         )}
         {mq && <MentionPicker items={mitems} sel={msel} setSel={setMsel} onPick={pickMention} sid={view.sid} />}
         {slashQ === '' && cdata && !centries.length && <div className="vc-mentions vc-cmd-picker vc-cmd-empty">No bot commands in this server yet. Bots can add slash commands, and they will show up here.</div>}
@@ -1507,6 +1517,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
             if (voice.active) sendVoice(); else if (canVoice) { setVoiceHolding(false); voice.start(); } else if (cmd) cmdSubmit.current?.(); else submit();
           }}>{voice.active && !voiceHolding ? <SendHorizontal size={18} /> : canVoice || voice.active ? <AudioLines size={18} /> : <SendHorizontal size={18} />}</button>
         {!docked && mediaEl}
+        {polling && <NewPoll view={view} question={polling.question} replyTo={replyTo} onClose={() => setPolling(null)} onSent={() => { if (polling.question) { if (ta.current) ta.current.textContent = ''; setText(''); setDraft(key, ''); } setReplyTo?.(null); }} />}
         {glintIntro && <GlintIntro onClose={() => setGlintIntro(false)} />}
       </div>
       <Typing view={view} />
