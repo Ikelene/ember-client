@@ -37,31 +37,7 @@
 
 /* ── Inbox ── */
 .vc-inbox { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.vc-inbox-subs { flex: none; display: flex; gap: 4px; padding: 2px 10px 8px; overflow-x: auto; scrollbar-width: none; }
-.vc-inbox-subs button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; background: none; border: 1px solid var(--border); color: var(--dim); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.vc-inbox-subs button span { display: none; }
-.vc-inbox-subs button.on span { display: inline; }
-.vc-inbox-subs button.on { color: #fff; border-color: var(--accent); background: var(--accent-dim); }
-.vc-inbox-subs button i { min-width: 16px; padding: 0 4px; background: var(--red); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; text-align: center; }
-.vc-inbox-row { position: relative; display: flex; align-items: stretch; margin: 2px 0; border-left: 2px solid transparent; }
-.vc-inbox-row:hover { background: rgba(255, 255, 255, .04); }
-.vc-inbox-row.unread { border-left-color: var(--accent); }
-.vc-inbox-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 9px 8px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; }
-.vc-inbox-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.vc-inbox-top b { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
-.vc-inbox-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
-.vc-inbox-top time { flex: none; color: var(--muted); font-size: 11px; }
-.vc-inbox-text { color: var(--dim); font-size: 13px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.vc-inbox-row.unread .vc-inbox-text { color: var(--text); }
-.vc-inbox-ico, .vc-inbox-srv { flex: none; width: 22px; height: 22px; display: grid; place-items: center; overflow: hidden; background: var(--surface-3); color: var(--accent); }
-.vc-inbox-srv > *, .vc-inbox-srv .vc-srv-ico { width: 100%; height: 100%; font-size: 9px; }
-.vc-inbox-srv img { width: 100%; height: 100%; object-fit: cover; }
-.vc-inbox-x { flex: none; align-self: flex-start; margin: 6px 4px 0 0; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; opacity: 0; }
-.vc-inbox-row:hover .vc-inbox-x { opacity: 1; }
-.vc-inbox-x:hover { color: #f0a5a5; }
 .vc-inbox-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 16px; color: var(--muted); font-size: 13.5px; text-align: center; }
-.vc-inbox-bar { display: flex; align-items: center; gap: 6px; padding: 0 2px 6px; }
-.vc-inbox-notifs .vc-notifs-list { max-height: none; overflow: visible; padding: 0; }
 .vc-link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .vc-link-btn:hover:not(:disabled) { color: #fff; }
 .vc-link-btn:disabled { opacity: .4; cursor: default; }
@@ -160,18 +136,6 @@ html.vc-rounded .vc-panel-search input { font-size: 15px; }
 html.vc-rounded .vc-panel-scope button { border: 0; border-radius: 99px; background: var(--m-raised); padding: 5px 12px; font-size: 13px; }
 html.vc-rounded .vc-panel-scope button.on { background: var(--accent-dim); box-shadow: inset 0 0 0 1px var(--accent); }
 html.vc-rounded .vc-mgroup-head { font-size: 11.5px; letter-spacing: .05em; padding: 16px 8px 6px; }
-html.vc-rounded .vc-inbox-subs button { border: 0; border-radius: 99px; background: var(--m-raised); padding: 6px 11px; font-size: 13px; }
-html.vc-rounded .vc-inbox-subs button.on { background: var(--accent-dim); box-shadow: inset 0 0 0 1px var(--accent); }
-html.vc-rounded .vc-inbox-subs button i { border-radius: 99px; }
-html.vc-rounded .vc-inbox-row { border-left: 0; border-radius: calc(8px * var(--rk, 1)); }
-html.vc-rounded .vc-inbox-row:hover { background: var(--m-hover); }
-html.vc-rounded .vc-inbox-row.unread { box-shadow: inset 3px 0 0 var(--accent); }
-html.vc-rounded .vc-inbox-main { padding: 10px; }
-html.vc-rounded .vc-inbox-top b { font-size: 14.5px; font-weight: 600; }
-html.vc-rounded .vc-inbox-text { font-size: 14px; }
-html.vc-rounded .vc-inbox-top .vc-av, html.vc-rounded .vc-inbox-top .vc-av img { border-radius: 50%; }
-html.vc-rounded .vc-inbox-ico, html.vc-rounded .vc-inbox-srv { border-radius: calc(6px * var(--rk, 1)); }
-html.vc-rounded .vc-inbox-x { border-radius: calc(6px * var(--rk, 1)); }
 html.vc-rounded .vc-tools-float { top: -18px; right: 22px; }
 html.vc-rounded .vc-msg.hov { background: rgba(255, 255, 255, .03); }
 html.vc-rounded .vc-translation { border-left: 0; border-radius: calc(8px * var(--rk, 1)); background: var(--m-raised); box-shadow: inset 3px 0 0 var(--accent); padding: 8px 12px; }
@@ -352,12 +316,6 @@ html.vc-rounded .vc-msg-head .vc-time { margin-left: 2px; }
 .vc-msg-head .vc-via.icon-only, .vc-msg-head .vc-sig, .vc-msg-head .vc-role-ico, .vc-msg-head .vc-rank-badge, .vc-msg-head .vc-bot-tag { align-self: center; }
 html.vc-rounded .vc-msg-head { align-items: center; }
 
-/* one merged Inbox feed: notification icons sit at the row's avatar size, read mentions under a small divider */
-.vc-inbox-top .vc-notif-av { width: 22px; height: 22px; }
-.vc-inbox-top .vc-notif-av.ico svg { width: 13px; height: 13px; }
-.vc-inbox-sep { padding: 12px 4px 6px; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-html.vc-rounded .vc-inbox-top .vc-notif-av, html.vc-rounded .vc-inbox-top .vc-notif-av img { border-radius: 50%; }
-html.vc-rounded .vc-inbox-sep { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
 
 /* a server's own icon in a "pick a server" menu (ServerIcon.jsx serverMenuIcon) */
 .vc-srv-menu-ico { flex: none; font-size: 7.5px; letter-spacing: -.02em; background: var(--surface-3, #232327); color: var(--text); }

@@ -4,7 +4,7 @@ import { siteHref } from './hosts.js';
 // clicking one marks it read and follows its link. Everything else (history, settings) lives on the site under /me.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, Settings, Megaphone, ShieldAlert, Coins, UserPlus, ShoppingBag, Gem, Award, Server, LifeBuoy, UserCheck, MessageCircle, Gift, Info, Star, Heart, CheckCheck } from 'lucide-react';
+import { Bell, Settings, Megaphone, ShieldAlert, Coins, UserPlus, ShoppingBag, Gem, Award, Server, LifeBuoy, UserCheck, MessageCircle, Gift, Info, Star, Heart, CheckCheck, Flag, HardDrive, MessagesSquare, AppWindow, TriangleAlert } from 'lucide-react';
 import { useChat, getState, loadNotifs, closeNotifs, readNotifs, seeNotifs, followNotifLink } from './store.js';
 import { ago } from './ago.js';
 
@@ -12,6 +12,7 @@ import { ago } from './ago.js';
 const ICONS = {
   megaphone: Megaphone, 'shield-alert': ShieldAlert, coins: Coins, 'user-plus': UserPlus, 'shopping-bag': ShoppingBag, gem: Gem, award: Award,
   server: Server, 'life-buoy': LifeBuoy, 'user-check': UserCheck, 'message-circle': MessageCircle, gift: Gift, info: Info, star: Star, heart: Heart, bell: Bell,
+  flag: Flag, 'hard-drive': HardDrive, 'messages-square': MessagesSquare, 'app-window': AppWindow, 'triangle-alert': TriangleAlert,
 };
 
 // title / body are plain text with **bold** only: split on the pairs and build text + <b> (never HTML).
@@ -22,10 +23,15 @@ export function NotifText({ text }) {
   return parts.map((p, i) => <Fragment key={i}>{i % 2 === 0 ? p : open && i === parts.length - 1 ? `**${p}` : <b>{p}</b>}</Fragment>);
 }
 
-export function NotifIcon({ n }) {
+// about your account's safety or a moderator's decision: these stand out from the rest
+const WARN = new Set(['moderation', 'devices', 'staff_alerts', 'staff_reports']);
+export const notifTone = n => (WARN.has(n?.category) ? 'warn' : '');
+
+// mark: someone's picture also gets the category's icon in its corner
+export function NotifIcon({ n, mark = false }) {
   const [bad, setBad] = useState(false);
   const Icon = ICONS[n.icon] || Bell;
-  if (n.actor?.pfp_url && !bad) return <span className="vc-notif-av"><img src={n.actor.pfp_url} alt="" loading="lazy" onError={() => setBad(true)} /></span>;
+  if (n.actor?.pfp_url && !bad) return <span className="vc-notif-av"><img src={n.actor.pfp_url} alt="" loading="lazy" onError={() => setBad(true)} />{mark && <i className="vc-notif-mark"><Icon size={10} /></i>}</span>;
   return <span className="vc-notif-av ico"><Icon size={17} /></span>;
 }
 

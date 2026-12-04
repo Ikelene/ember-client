@@ -602,8 +602,9 @@ html.vc-rounded.vc-light .vc-panel-tabs > button:hover { background: rgba(0, 0, 
 html.vc-rounded.vc-light .vc-panel-tabs > button.on { color: #16161b; background: rgba(0, 0, 0, 0.096); }
 html.vc-rounded.vc-light .vc-panel-head b { color: #16161b; }
 html.vc-rounded.vc-light .vc-panel-search { background: #f9f9fc; }
-html.vc-rounded.vc-light .vc-inbox-row:hover { background: rgba(0, 0, 0, 0.048); }
-html.vc-rounded.vc-light .vc-inbox-x:hover { color: #8b6060; }
+html.vc-rounded.vc-light .vc-in-seg button.on { color: #16161b; }
+html.vc-rounded.vc-light .vc-in-row:hover { background: rgba(0, 0, 0, 0.048); }
+html.vc-rounded.vc-light .vc-in-row.warn .vc-notif-av.ico { background: rgba(180, 110, 0, .12); color: #94590a; }
 html.vc-rounded.vc-light .vc-link-btn:hover:not(:disabled) { color: #16161b; }
 html.vc-rounded.vc-light .vc-msg.hov { background: rgba(0, 0, 0, 0.03); }
 html.vc-rounded.vc-light .vc-translation { background: rgba(0, 0, 0, 0.036); }

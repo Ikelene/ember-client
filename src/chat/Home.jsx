@@ -14,7 +14,7 @@ import { Avatar } from './Profile.jsx';
 import { subtitle } from './profiles.jsx';
 import { NookaraConnNote } from './Parts.jsx';
 import Dashboard from './Dashboard.jsx';
-import { SavedList } from './SidePanel.jsx';
+import { SavedList } from './Inbox.jsx';
 import { HomeShortcuts, PinnedHome } from './PinItems.jsx';
 import './dashboard.css';
 import './home.css';

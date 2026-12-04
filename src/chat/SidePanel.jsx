@@ -1,22 +1,17 @@
 // The right-hand side panel: one place for the people here, pinned messages, your Inbox and search, switched by the icon
 // tabs along its top. Server channel: Members / Pins / Inbox / Search. DM: Profile / Pins / Inbox. Group chat: Members / Pins / Inbox.
-// The Inbox is one feed (unread mentions, chats, channels and notifications together) plus Saved; it took over the bell.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Bookmark, CheckCheck, Inbox as InboxIco, Pin, Search, Settings, UserRound, Users, UsersRound, X, Hash, ShieldCheck } from 'lucide-react';
+// The Inbox (Inbox.jsx) has requests, unread messages and notifications, plus Saved; it took over the bell.
+import { useEffect, useRef, useState } from 'react';
+import { Inbox as InboxIco, Pin, Search, UserRound, Users, X, Hash } from 'lucide-react';
 import { apiFetch } from '../api.js';
-import { useChat, getState, go, jumpToMessage, toast, errorText, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markChannelRead, markServerRead, keyOf } from './store.js';
+import { getState, jumpToMessage, toast, errorText, keyOf } from './store.js';
 import { MemberList } from './Parts.jsx';
-import { serverUnreadCount } from './unread.js';
 import { PinsPanel } from './MsgTools.jsx';
 import { ProfileCard, Avatar } from './Profile.jsx';
-import { NotifIcon, NotifText } from './Notifications.jsx';
-import { ago } from './ago.js';
-import { ServerIcon } from './ServerIcon.jsx';
 import { snippet } from './dashboard.js';
-import { loadMentions, loadSaved, unsaveMessage } from './inbox.js';
-import { siteHref } from './hosts.js';
 import { stampOf } from './text.jsx';
 import { shownName } from './aliases.js';
+import { Inbox, InboxRow, InboxNote } from './Inbox.jsx';
 import { useInboxCount } from './inboxCount.js';
 import { SearchOptions, hasFilters } from './SearchOptions.jsx';
 
@@ -77,153 +72,6 @@ function PanelHead({ title, count, children }) {
   return <div className="vc-panel-head"><b>{title}</b>{count != null && <span className="vc-panel-count">{count}</span>}<span className="grow" />{children}</div>;
 }
 
-// ── Inbox ──
-// One feed, no sub-tabs: unread mentions, unread chats/channels and unread notifications together, newest first, then
-// mentions you've already read under "Earlier mentions". Saved messages are a separate list behind the bookmark toggle.
-function Inbox() {
-  const [saved, setSavedRaw] = useState(() => { try { return localStorage.getItem('bf_inbox_tab') === 'saved'; } catch { return false; } });
-  const setSaved = v => { setSavedRaw(v); try { localStorage.setItem('bf_inbox_tab', v ? 'saved' : 'all'); } catch { /* fine */ } };
-  return (
-    <div className="vc-inbox">
-      <PanelHead title={saved ? 'Saved' : 'Inbox'} />
-      <div className="vc-inbox-subs" role="tablist">
-        <button type="button" role="tab" aria-selected={!saved} className={!saved ? 'on' : ''} onClick={() => setSaved(false)} title="Inbox"><InboxIco size={14} /><span>Inbox</span></button>
-        <button type="button" role="tab" aria-selected={saved} className={saved ? 'on' : ''} onClick={() => setSaved(true)} title="Saved"><Bookmark size={14} /><span>Saved</span></button>
-      </div>
-      <div className="vc-panel-scroll">{saved ? <SavedList /> : <InboxFeed />}</div>
-    </div>
-  );
-}
-
-function InboxRow({ face, icon, title, where, time, text, unread, onClick, onRemove }) {
-  return (
-    <div className={`vc-inbox-row${unread ? ' unread' : ''}`}>
-      <button type="button" className="vc-inbox-main" onClick={onClick}>
-        <span className="vc-inbox-top">
-          {face ? <Avatar user={face} size={22} /> : icon}
-          <b>{title}</b>
-          {where && <small className="vc-inbox-where">{where}</small>}
-          <span className="grow" />
-          {time && <time>{time}</time>}
-        </span>
-        {text && <span className="vc-inbox-text">{text}</span>}
-      </button>
-      {onRemove && <button type="button" className="vc-inbox-x" title="Remove from saved" onClick={onRemove}><X size={14} /></button>}
-    </div>
-  );
-}
-const Note = ({ icon: Icon, children }) => <div className="vc-inbox-empty"><Icon size={22} /><span>{children}</span></div>;
-const msOf = t => { const n = typeof t === 'number' ? t : Date.parse(t || ''); return Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : 0; };
-
-function InboxFeed() {
-  const box = useChat(s => s.inboxMentions);
-  const notifs = useChat(s => s.notifs);
-  const unreadRows = useUnreadRows();
-  useEffect(() => { if (!box || Date.now() - (box.at || 0) > 15000) loadMentions(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { loadNotifs(); return () => closeNotifs(); }, []);
-  const mentions = box?.list;
-  const nlist = notifs?.list;
-  const rows = useMemo(() => {
-    const fresh = [];
-    const earlier = [];
-    (mentions || []).forEach(m => (m.unread ? fresh : earlier).push({ k: `m:${m.id}`, at: msOf(m.created_at), unread: m.unread, face: m.author, title: shownName(m), where: `#${m.channel_name} · ${m.server_name}`, time: ago(m.created_at), text: snippet(m.body, m.server) || (m.attachments?.length ? 'Sent an attachment' : ''), open: () => jumpToMessage({ kind: 'channel', sid: m.server, cid: m.channel }, m.id) }));
-    (nlist || []).forEach(n => fresh.push({ k: `n:${n.id}`, at: msOf(n.created_at), unread: true, icon: <NotifIcon n={n} />, title: <NotifText text={n.title} />, where: 'Notification', time: ago(n.created_at), text: n.body ? <NotifText text={n.body} /> : '', open: () => { readNotifs([n.id]); if (n.link) followNotifLink(n.link); } }));
-    unreadRows.forEach(r => fresh.push({ ...r, k: `u:${r.k}`, at: r.at || 0, unread: true, open: () => go(r.go) }));
-    // newest first; chats/channels with no time go after the dated ones, the ones with pings first
-    fresh.sort((a, b) => (b.at - a.at) || ((b.ping || 0) - (a.ping || 0)));
-    earlier.sort((a, b) => b.at - a.at);
-    return { fresh, earlier };
-  }, [mentions, nlist, unreadRows]);
-  const loading = box?.loading || notifs?.loading;
-  const anyUnread = rows.fresh.length > 0;
-  const markAll = () => {
-    readNotifs('all');
-    unreadRows.forEach(r => { if (r.go.kind === 'channel') markChannelRead(r.go.cid, r.go.sid); else if (r.go.kind === 'server') markServerRead(r.go.sid); });
-  };
-  const row = r => <InboxRow key={r.k} unread={r.unread} face={r.face} icon={r.icon} title={r.title} where={r.where} time={r.time} text={r.text} onClick={r.open} />;
-  return (
-    <>
-      <div className="vc-inbox-bar">
-        <button type="button" className="vc-link-btn" disabled={!anyUnread} onClick={markAll}><CheckCheck size={14} /> Mark all read</button>
-        <span className="grow" />
-        <a className="vc-link-btn" href={siteHref('/me#notifications')} target="_blank" rel="noopener noreferrer">All notifications</a>
-        <a className="vc-ico-btn" href={siteHref('/me#settings/notifications')} target="_blank" rel="noopener noreferrer" title="Notification settings"><Settings size={15} /></a>
-      </div>
-      {rows.fresh.map(row)}
-      {!loading && !anyUnread && <Note icon={CheckCheck}>You're all caught up.</Note>}
-      {rows.earlier.length > 0 && <div className="vc-inbox-sep">Earlier mentions</div>}
-      {rows.earlier.map(row)}
-      {loading && <div className="vc-loading"><i /><i /><i /></div>}
-      {(box?.error || notifs?.error) && <Note icon={InboxIco}>Part of your inbox couldn't load. <button type="button" className="vc-link-btn" onClick={() => { if (box?.error) loadMentions(); if (notifs?.error) loadNotifs(); }}>Try again</button></Note>}
-      {!loading && (box?.has_more || notifs?.cursor) && <button type="button" className="vc-more" onClick={() => { if (box?.has_more) loadMentions({ more: true }); if (notifs?.cursor) loadNotifs({ more: true }); }}>Load more</button>}
-    </>
-  );
-}
-
-// everything waiting: DMs, group chats, moderator chat, and channels (or whole servers whose channels aren't loaded yet)
-function useUnreadRows() {
-  const dms = useChat(s => s.dms);
-  const groups = useChat(s => s.groups);
-  const unread = useChat(s => s.unread);
-  const modmail = useChat(s => s.modmail);
-  const servers = useChat(s => s.servers);
-  const detail = useChat(s => s.detail);
-  const unreadN = useChat(s => s.unreadN);
-  const mentions = useChat(s => s.mentions);
-  const people = useChat(s => s.people);
-  useChat(s => s.notify);
-  return useMemo(() => {
-    const rows = [];
-    if (modmail?.unread) rows.push({ k: 'mm', icon: <span className="vc-inbox-ico"><ShieldCheck size={14} /></span>, title: 'Nookara Moderator Chat', text: `${modmail.unread} new`, n: modmail.unread, go: { kind: 'modmail' } });
-    dms.forEach(c => { if (c.unread || unread[`d:${c.username.toLowerCase()}`]) rows.push({ k: `d:${c.username}`, face: c.username === 'System' ? null : { username: c.username, pfp: c.pfp || people[c.username]?.pfp }, icon: <span className="vc-inbox-ico"><Bell size={14} /></span>, title: c.username === 'System' ? 'Nookara' : c.username, where: 'Direct message', at: msOf(c.last_message?.sent_at), time: c.last_message?.sent_at ? ago(c.last_message.sent_at) : '', text: snippet(c.last_message?.body), n: c.unread || 1, go: { kind: 'dm', username: c.username } }); });
-    groups.forEach(g => { if (unread[`g:${g.room}`]) rows.push({ k: `g:${g.room}`, icon: <span className="vc-inbox-ico"><UsersRound size={14} /></span>, title: g.name, where: 'Group chat', n: 1, go: { kind: 'group', room: g.room } }); });
-    servers.forEach(s => {
-      if (isMuted(s.sid)) return;
-      const icon = <span className="vc-inbox-srv"><ServerIcon src={s.icon} name={s.name} /></span>;
-      const chans = detail[s.sid]?.channels;
-      if (chans) {
-        chans.forEach(c => {
-          if (isMuted(c.cid)) return;
-          const n = (c.unread ? c.unread_count || 0 : 0) + (unreadN[c.cid]?.n || 0);
-          const ping = (c.mentions || 0) + (mentions[c.cid] || 0);
-          if (n || c.unread || unread[`c:${c.cid}`]) rows.push({ k: c.cid, icon, title: `#${c.name}`, where: s.name, text: ping ? `${ping} mention${ping === 1 ? '' : 's'} · ${n || 'new'} message${n === 1 ? '' : 's'}` : `${n || 'New'} message${n === 1 ? '' : 's'}`, n: n || 1, ping, go: { kind: 'channel', sid: s.sid, cid: c.cid } });
-        });
-      } else {
-        // channels not loaded: muted channels don't count here either (unread.js; Ikelene 2026-11-22)
-        const n = serverUnreadCount(s, { unread, unreadN, muted: cid => isMuted(cid) });
-        if (n || s.mentions) rows.push({ k: s.sid, icon, title: s.name, text: `${n || 'New'} message${n === 1 ? '' : 's'}`, n: n || 1, ping: s.mentions || 0, go: { kind: 'server', sid: s.sid } });
-      }
-    });
-    return rows.sort((a, b) => (b.ping || 0) - (a.ping || 0));
-  }, [dms, groups, unread, modmail, servers, detail, unreadN, mentions, people]);
-}
-export function SavedList() {
-  const box = useChat(s => s.savedMsgs);
-  useEffect(() => { loadSaved(); }, []);
-  const list = box?.list || [];
-  const open = x => {
-    const m = x.message;
-    if (x.kind === 'channel') jumpToMessage({ kind: 'channel', sid: m.server, cid: m.channel }, m.id);
-    else if (x.kind === 'dm') jumpToMessage({ kind: 'dm', username: x.with }, m.id);
-    else go({ kind: 'group', room: m.room });
-  };
-  return (
-    <>
-      {list.map(x => {
-        if (x.missing || x.hidden || !x.message) return <InboxRow key={x.id} icon={<span className="vc-inbox-ico"><Bookmark size={14} /></span>} title={x.hidden ? 'A direct message' : 'Message unavailable'} text={x.hidden ? "This app can't read your DMs." : 'It was deleted, or you no longer have access to it.'} time={ago(x.saved_at)} onRemove={() => unsaveMessage(x.id)} />;
-        const m = x.message;
-        const where = x.kind === 'channel' ? `#${m.channel_name} · ${m.server_name}` : x.kind === 'dm' ? `DM with ${x.with}` : m.room_name || 'Group chat';
-        const author = x.kind === 'group' ? { username: m.user, pfp: getState().people[m.user]?.pfp } : m.author;
-        return <InboxRow key={x.id} face={author} title={author?.username || 'Someone'} where={where} time={ago(m.created_at || x.saved_at)} text={snippet(m.body ?? m.message) || 'Attachment'} onClick={() => open(x)} onRemove={() => unsaveMessage(x.id)} />;
-      })}
-      {box?.loading && <div className="vc-loading"><i /><i /><i /></div>}
-      {box && !box.loading && !list.length && !box.error && <Note icon={Bookmark}>Nothing saved yet. Right-click a message and pick Save message.</Note>}
-      {box?.error && <Note icon={Bookmark}>Couldn't load your saved messages.</Note>}
-      {box?.has_more && !box.loading && <button type="button" className="vc-more" onClick={() => loadSaved({ more: true })}>Load more</button>}
-    </>
-  );
-}
-
 // ── Search (this server, or just this channel) ──
 function SearchTab({ view, channel, detail }) {
   const [q, setQ] = useState('');
@@ -273,7 +121,7 @@ function SearchTab({ view, channel, detail }) {
           <InboxRow key={m.id} face={m.author} title={shownName(m)} where={m.channel_name ? `#${m.channel_name}` : ''} time={stampOf(m.created_at)} text={snippet(m.body, view.sid) || (m.attachments?.length ? `[${m.attachments.length} attachment${m.attachments.length === 1 ? '' : 's'}]` : '')}
             onClick={() => jumpToMessage({ kind: 'channel', sid: view.sid, cid: m.channel, ...(view.dm ? { dm: view.dm } : {}) }, m.id)} />
         ))}
-        {res?.results && !res.results.length && <Note icon={Search}>Nothing found.</Note>}
+        {res?.results && !res.results.length && <InboxNote icon={Search}>Nothing found.</InboxNote>}
       </div>
     </div>
   );

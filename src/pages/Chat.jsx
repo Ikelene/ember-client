@@ -91,6 +91,7 @@ import '../chat/chat.css';
 import '../chat/rounded.css';
 import '../chat/modern.css';
 import '../chat/panel.css';
+import '../chat/inbox.css';
 import '../chat/light.css';
 import '../chat/boot.css';
 import { MaskIcon } from '../chat/Alias.jsx';
