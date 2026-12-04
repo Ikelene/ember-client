@@ -4,10 +4,16 @@
 // A Nookara session (legacy) keeps its own path - the instance token, or the server's own login - except on a v2 homeserver
 // that lets other homeservers' accounts in: there Nookara signs the token ('nookara') and the trade is the same.
 import { tokenSource, remoteUrlOf, sessionTag, nookaraTag } from './social.js';
-import { currentOrigin, getSession, refresh, remoteSignIn, remoteExchange } from './homeserver.js';
+import { currentOrigin, currentAccount, getSession, refresh, remoteSignIn, remoteExchange, roturSession } from './homeserver.js';
+import { isRotur, roturMethod } from './rotur.js';
 
 // -> 'legacy' | 'home' | 'remote' | 'nookara'. ownLogin: signed in there with one of its own accounts already
-export const sourceFor = (origin, info, legacy, ownLogin = false) => tokenSource({ legacy, home: currentOrigin(), origin, info, ownLogin });
+// (a rotur account has no homeserver that signs for it: it gets in, as 'remote', where rotur is a login method, with a sign-in there)
+export const sourceFor = (origin, info, legacy, ownLogin = false) => {
+  const home = currentOrigin();
+  if (!legacy && origin && home && origin !== home && isRotur(currentAccount())) return roturMethod(info) || roturSession(origin) ? 'remote' : 'legacy';
+  return tokenSource({ legacy, home, origin, info, ownLogin });
+};
 // the tag sessions stored for this origin must carry to be used (null on the legacy path, which has its own)
 export const tagFor = (origin, info, legacy, nookaraKey) => { const source = sourceFor(origin, info, legacy); return source === 'nookara' ? nookaraTag(nookaraKey) : sessionTag(source, getSession(currentOrigin())?.account); };
 // A Nookara session on another homeserver: ask(audience) gets the token from Nookara (POST /api/v2/auth/remote-token with the
@@ -39,6 +45,13 @@ export async function openSession(origin, info, { legacy = false, renew = false,
   const tag = tagFor(origin, info, legacy);
   if (source === 'home') {
     const s = renew ? await refresh(home) : getSession(home);
+    return { source, session: s.access_token, account: s.account, tag };
+  }
+  if (isRotur(currentAccount())) {
+    const ask = () => Object.assign(new Error('rotur_sign_in'), { code: 'rotur_sign_in', status: 403 }); // (only a click can: RoturSignIn.jsx)
+    let s = roturSession(origin);
+    if (!s) throw ask();
+    if (renew) try { s = await refresh(origin); } catch (e) { if (e?.code === 'unreachable' || e?.status >= 500) throw e; throw ask(); }
     return { source, session: s.access_token, account: s.account, tag };
   }
   const r = await remoteSignIn(origin, { origin: home, remoteUrl: remoteUrlOf(origin, info) });

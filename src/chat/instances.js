@@ -10,8 +10,9 @@ import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
 import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
 import { isV2, hasSeveral, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
-import { locate, currentOrigin, onSignedOut } from './homeserver.js';
+import { locate, currentOrigin, onSignedOut, roturSession } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
+import { askRotur } from './roturAsk.js';
 import { SOCIAL_EVENTS, isTradedTag } from './social.js';
 import { EMBER_API, INST_AUTH_NOOKARA, WELL_KNOWN, isInstanceSoftware, isNookara, nookaraInfo } from '../compat.js';
 import { nookaraFlagEvent } from './nkFlags.js';
@@ -351,6 +352,7 @@ export function retryInstances(origin) {
   if (held) return;
   for (const c of connections.values()) {
     if ((origin && c.origin !== origin) || c.busy || (c.ws && c.ws.readyState <= 1) || !['closed', 'error'].includes(c.status)) continue;
+    if (c.error === 'rotur_sign_in' && !roturSession(c.origin)) continue; // (only a sign-in helps: its button stays put)
     clearTimeout(c.timer); c.retry = 0;
     connect(c.origin);
   }
@@ -848,12 +850,15 @@ export const instanceConn = origin => connections.get(origin);
 // can this server be connected without asking for a login: it is my homeserver, or it lets other homeservers' accounts in
 export const canHomeConnect = (origin, info) => sourceFor(origin, info, !!getToken()) !== 'legacy';
 // put it on the rail and sign in there with the homeserver session. -> the connection; throws Error(code) when it says no
-export async function homeConnect(origin, info) {
+// want: { invite, server } being joined, so a rotur sign-in that has to leave the page can come back to it
+export async function homeConnect(origin, info, want) {
   if (!canHomeConnect(origin, info)) throw new Error('instance_not_connected');
   const c = addConnection(origin, info);
   c.info = info || c.info; c.dmHost = false;
   if (!c.session) {
-    try { if (!(await ensureHome(c, srcOf(c)))) throw Object.assign(new Error(c.error || 'remote_accounts_off'), { status: 403, refused: true }); }
+    const enter = async () => { if (!(await ensureHome(c, srcOf(c)))) throw Object.assign(new Error(c.error || 'remote_accounts_off'), { status: 403, refused: true }); };
+    // (a rotur account signs in on each homeserver once: asked for now, and then in)
+    try { try { await enter(); } catch (e) { if (e?.message !== 'rotur_sign_in' || !(await askRotur(origin, c.info, want))) throw e; await enter(); } }
     catch (e) { if (!getState().servers.some(x => x.inst === origin)) removeInstance(origin, { sync: false }); throw e; }
   }
   await saveList();
@@ -933,7 +938,7 @@ export async function quickJoin(input, code, sid) {
   if (!code && com && com.join_policy !== 'open' && !direct) return null; // (a server it doesn't list: only asking tells)
   try {
     let c = connections.get(d.origin);
-    if (!c?.session && viaHome) c = await homeConnect(d.origin, info);
+    if (!c?.session && viaHome) c = await homeConnect(d.origin, info, { ...(code ? { invite: code } : {}), ...(sid != null ? { server: String(sid) } : {}) });
     else if (!c?.session) c = await addInstance(d.origin, info, await nookaraSession(d.origin));
     else if (c.status !== 'open') await connect(d.origin);
     // in it already (with several servers there, an invite or an address is for one of them: being in another doesn't count)

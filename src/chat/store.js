@@ -29,6 +29,7 @@ import { movedHome, hostedSlug } from './moved.js';
 import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAULT_HOMESERVER, resolve as resolveHomeserver, homeInfo, remoteToken, isOwnUrl, domainReportsUrl } from './homeserver.js';
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
 import { social as socialApi, socialBase, socialFetch, createDm, setNookaraSocial, dmHostUrl } from './socialApi.js';
+import { isRotur, ROTUR_DOMAIN } from './rotur.js';
 import { emptySocial, friendLists, mergeDms, cleanDm, socialReduce, socialRefetch, dmTitle, splitHandle, stableId, cleanHandle, accountName, remoteFriendLists, splitNookaraDms, nookaraDmView, dmHandle, listPresence, rememberNames } from './social.js';
 import { attachmentRefs } from './signing-payload.js';
 import { applyFlagUpdate, applyFlagToMembers } from './accountFlags.js';
@@ -3078,6 +3079,8 @@ export const meFromHome = a => ({ id: a.id != null ? String(a.id) : undefined, u
 export const homeFrom = sess => (sess?.account ? { origin: normOrigin(sess.origin), domain: sess.domain, id: stableId(sess.account.id, sess.domain), account: sess.account } : null);
 // whose friends and DMs state.social holds: the v2 home session's account, or (signed in with Nookara) my Nookara account
 const soc = () => state.home || state.nkHome;
+// a rotur account (rotur.js) chats in servers: no homeserver keeps friends, DMs or keys for it
+const roturHome = () => isRotur(state.home?.account);
 export const socialAccount = s => s.home || s.nkHome;
 const socialCtx = extra => { const h = soc(); return { home: h?.origin, me: h?.id, domain: h?.domain, open: state.view?.dm && pageFocused() ? state.view.dm : null, now: Date.now(), ...extra }; };
 // ── signed in with Nookara: its /api/v2/social has the friends and DMs on other homeservers (routes/ember-social.js) ──
@@ -3118,7 +3121,7 @@ function startHomeKeys() {
   E2EE.init().catch(() => {});
 }
 function startHome() {
-  refreshHomeMe(); loadSocial(); startHomeKeys();
+  refreshHomeMe(); loadSocial(); if (!roturHome()) startHomeKeys();
   onSignedOut(() => { // the homeserver ended the session (or Sign out): back to signed out
     if (!state.home) return;
     const now = currentSession();
@@ -3137,13 +3140,13 @@ async function refreshHomeMe() {
   try {
     const r = await homeFetch('/api/v1/me', { credentials: 'omit', headers: { Accept: 'application/json' } });
     const u = r.ok ? (await r.json().catch(() => null))?.user : null;
-    if (u && state.home) set(st => ({ me: { ...st.me, username: u.username || st.me.username, display_name: u.display_name || st.me.display_name, pfp: absUrl(h.origin, u.pfp) ?? st.me.pfp } }));
+    if (u && state.home) set(st => ({ me: { ...st.me, username: (!roturHome() && u.username) || st.me.username, display_name: u.display_name || st.me.display_name, pfp: absUrl(h.origin, u.pfp) ?? st.me.pfp } }));
   } catch { /* offline: what the sign-in said stays */ }
 }
 // my profile on a server with its own accounts was saved (accountProfile.js): on my homeserver that is the one I go by
 export function accountProfileSaved(origin) { if (state.home?.origin === origin) refreshHomeMe(); }
 // the home homeserver's socket is up (instances.js): what changed while it was down
-export function homeConnected(origin) { if (state.home?.origin === origin) { refreshHomeMe(); loadSocial(); if (state.e2eeStatus === 'loading') E2EE.init().catch(() => {}); else E2EE.flushOutbox(); } }
+export function homeConnected(origin) { if (state.home?.origin === origin) { refreshHomeMe(); if (roturHome()) return; loadSocial(); if (state.e2eeStatus === 'loading') E2EE.init().catch(() => {}); else E2EE.flushOutbox(); } }
 // the four lists as state.social keeps them (signed in with Nookara: without the Nookara accounts, which Home lists itself)
 function setSocialLists(d, h) {
   const lists = h.nookara ? remoteFriendLists(d, h.domain) : friendLists(d, h.domain);
@@ -3171,7 +3174,7 @@ export async function loadSocialDms() {
   const open = state.view?.dm;
   set(st => ({ social: { ...st.social, dms: dms.map(x => (x.id === open ? { ...x, unread: 0, mention: false } : x)) } }));
 }
-export function loadSocial() { return Promise.all([loadSocialFriends(), loadSocialDms()]); }
+export function loadSocial() { if (roturHome()) { set(st => ({ social: { ...st.social, loaded: true } })); return Promise.resolve([]); } return Promise.all([loadSocialFriends(), loadSocialDms()]); }
 // a social_* frame from a homeserver's gateway (not a server's event: it comes as sent)
 export function socialEvent(origin, m) {
   const h = soc();
@@ -3319,11 +3322,15 @@ const SOCIAL_TEXT = {
 };
 // e.member is the id the host knows them by (l:2@b.example): with the handles that were asked for, say it by name
 const whoOf = (member, handles = []) => { const d = String(member || '').split('@')[1]; const same = handles.filter(h => String(h).split('@')[1] === d); return same.length === 1 ? same[0] : member; };
-export const socialErrorText = (e, handles) => `${e?.member ? `${whoOf(e.member, handles)}: ` : ''}${SOCIAL_TEXT[e?.error || e?.message] || "That didn't work - try again in a bit."}`; // (member: which person it was about)
+const ROTUR_OTHER = "People with a rotur account don't have friends or direct messages here. You can talk to them in servers.";
+const isRoturName = x => String(x).toLowerCase().endsWith(`@${ROTUR_DOMAIN}`);
+export const ROTUR_SOCIAL = "Rotur accounts can chat in servers here, but don't have friends or direct messages.";
+export const socialErrorText = (e, handles) => (roturHome() && (e?.error || e?.message) === 'local_accounts_only' ? ROTUR_SOCIAL : `${e?.member ? `${whoOf(e.member, handles)}: ` : ''}${SOCIAL_TEXT[e?.error || e?.message] || "That didn't work - try again in a bit."}`); // (member: which person it was about)
 export async function addSocialFriend(input, message) {
   const h = soc(), handle = cleanHandle(input, h?.domain);
   if (!h) return false;
   if (!handle) { toast('Type a name like alice or alice@example.org.'); return false; }
+  if (roturHome() || isRoturName(handle)) { toast(roturHome() ? ROTUR_SOCIAL : ROTUR_OTHER); return false; }
   try {
     const d = await socialApi.addFriend({ handle }, message);
     toast(d.status === 'friends' ? `You and ${accountName(d.friend, h.domain) || handle} are friends now!` : `Friend request sent to ${handle}.`, true);
@@ -3347,6 +3354,7 @@ export async function startSocialDm({ handles = [], ids = [], name, group } = {}
   if (!h) return null;
   const members = handles.map(x => cleanHandle(x, h.domain)).filter(Boolean);
   if (!members.length && !ids.length) { toast('Pick someone to talk to.'); return null; }
+  if (roturHome() || [...members, ...ids].some(isRoturName)) { toast(roturHome() ? ROTUR_SOCIAL : ROTUR_OTHER); return null; }
   try {
     const d = await createDm({ members, ...(ids.length ? { member_ids: ids } : {}), ...(name ? { name } : {}), ...(group ? { group: true } : {}) });
     // signed in with Nookara and everyone in it is a Nookara account: Nookara's own DM / group (its view, end-to-end encrypted)

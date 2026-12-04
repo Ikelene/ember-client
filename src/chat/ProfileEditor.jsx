@@ -1,3 +1,4 @@
+import { isRotur, ROTUR_DOMAIN } from './rotur.js';
 import { siteHref } from './hosts.js';
 import { Handle } from './Handle.jsx';
 // Settings > Profile in Ember: the Nookara profile editor (same fields + endpoints as /me#profile,
@@ -76,10 +77,11 @@ export default function ProfileEditor({ onDirty, target: open }) {
   const choose = async v => { if (v === target) return; if (dirtyRef.current && !(await askLeave())) return; dirtyRef.current = false; onDirty?.(false); setTarget(v); };
   const cur = targets.find(t => t.sid === target) || (signedIn ? null : targets.find(t => t.sid === homeTarget) || targets[0]) || null; // (a server that went away: back to the global one)
   // where the account lives (Matrix-style: the homeserver is part of who you are)
-  const livesOn = useChat(s => (s.home ? s.home.domain : s.signedIn && s.me ? nookaraDomain() : ''));
+  const rotur = useChat(s => isRotur(s.home?.account));
+  const livesOn = useChat(s => (s.home ? (isRotur(s.home.account) ? ROTUR_DOMAIN : s.home.domain) : s.signedIn && s.me ? nookaraDomain() : ''));
   const livesAs = useChat(s => (s.home ? s.home.account?.handle || '' : s.signedIn && s.me ? fullHandle(s.me.username) : '')); // (strings: a new object each time would redraw forever)
   const lives = livesOn ? { domain: livesOn, handle: livesAs } : null;
-  if (!cur && !signedIn) return <div className="inline-msg">{homeTarget ? 'Your homeserver is still connecting, or it has no profiles to edit. Try again in a moment.' : 'Sign in with Nookara to edit your profile.'}</div>;
+  if (!cur && !signedIn) return <div className="inline-msg">{rotur ? 'Your name, picture and profile come from your rotur account. Change them on rotur.dev, and they update here when you next sign in.' : homeTarget ? 'Your homeserver is still connecting, or it has no profiles to edit. Try again in a moment.' : 'Sign in with Nookara to edit your profile.'}</div>;
   return (
     <>
       {lives && <p className="vc-hint bf-pe-home"><HomeChip domain={lives.domain} /> Your account lives on {lives.domain}. Everyone sees you as <Handle handle={lives.handle} />.</p>}

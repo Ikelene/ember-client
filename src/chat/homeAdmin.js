@@ -26,6 +26,7 @@ export const CREATION_MODES = [
 export const PRESETS = [
   { key: 'password', label: 'Password', hint: 'A username and password kept on this homeserver.', method: { id: 'password', kind: 'password', name: 'Password' } },
   { key: 'nookara', label: 'Sign in with Nookara', hint: 'People use their nookara.cc account.', method: { id: 'nookara', kind: 'nookara', name: 'Nookara', issuer: 'https://nookara.cc' } },
+  { key: 'rotur', label: 'Rotur', hint: 'People use their rotur (originChats) account. Nothing to set up.', method: { id: 'rotur', kind: 'rotur', name: 'rotur' } },
   { key: 'google', label: 'Google', hint: 'OpenID Connect with Google accounts.', method: { id: 'google', kind: 'oidc', name: 'Google', issuer: 'https://accounts.google.com', scopes: 'openid profile email' } },
   { key: 'microsoft', label: 'Microsoft', hint: 'OpenID Connect with Microsoft accounts.', method: { id: 'microsoft', kind: 'oidc', name: 'Microsoft', issuer: 'https://login.microsoftonline.com/common/v2.0', scopes: 'openid profile email' } },
   { key: 'github', label: 'GitHub', hint: 'OAuth 2.0 with GitHub accounts.', method: { id: 'github', kind: 'oauth2', name: 'GitHub', authorize_url: 'https://github.com/login/oauth/authorize', token_url: 'https://github.com/login/oauth/access_token', userinfo_url: 'https://api.github.com/user', scopes: 'read:user user:email', id_field: 'id', username_field: 'login' } },
@@ -33,7 +34,9 @@ export const PRESETS = [
   { key: 'oidc', label: 'Custom OpenID Connect', hint: 'Any provider with an issuer address.', method: { id: 'sso', kind: 'oidc', name: 'Single sign-on', issuer: '', scopes: 'openid profile email' } },
   { key: 'oauth2', label: 'Custom OAuth 2.0', hint: 'Any provider: you fill in its three addresses.', method: { id: 'oauth', kind: 'oauth2', name: 'Single sign-on', authorize_url: '', token_url: '', userinfo_url: '', scopes: '', id_field: 'id', username_field: '' } },
 ];
-export const KIND_LABEL = { password: 'Password', oidc: 'OpenID Connect', oauth2: 'OAuth 2.0', nookara: 'Nookara' };
+export const KIND_LABEL = { password: 'Password', oidc: 'OpenID Connect', oauth2: 'OAuth 2.0', nookara: 'Nookara', rotur: 'Rotur' };
+// kinds with nothing to fill in, and one of each at most
+export const isPlainKind = kind => kind === 'password' || kind === 'rotur';
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const validId = id => ID.test(String(id || ''));
 // base, base-2, base-3... the first one no method has yet
@@ -43,19 +46,19 @@ export function uniqueId(base, methods = []) {
   if (!taken.has(b)) return b;
   for (let n = 2; ; n++) if (!taken.has(`${b}-${n}`)) return `${b}-${n}`;
 }
-// a new method from a preset, ready for the editor. null: there is a password method already (one at most)
+// a new method from a preset, ready for the editor. null: there is one already (password and rotur: one at most)
 export function presetMethod(key, methods = []) {
   const p = PRESETS.find(x => x.key === key);
   if (!p) return null;
-  if (p.method.kind === 'password' && methods.some(m => m.kind === 'password')) return null;
+  if (isPlainKind(p.method.kind) && methods.some(m => m.kind === p.method.kind)) return null;
   const m = { ...p.method, id: uniqueId(p.method.id, methods), enabled: true };
-  if (m.kind !== 'password') { m.client_id = ''; m.client_secret = ''; }
+  if (!isPlainKind(m.kind)) { m.client_id = ''; m.client_secret = ''; }
   return m;
 }
 // which preset a stored method looks like (for its icon / label), by what the preset fixes
 export function presetOf(m) {
   if (!m) return null;
-  if (m.kind === 'password' || m.kind === 'nookara') return m.kind;
+  if (isPlainKind(m.kind) || m.kind === 'nookara') return m.kind;
   const strip = u => String(u || '').replace(/\/+$/, '');
   const hit = PRESETS.find(p => p.method.kind === m.kind && (m.kind === 'oidc' ? p.method.issuer && strip(p.method.issuer) === strip(m.issuer) : p.method.authorize_url && strip(p.method.authorize_url) === strip(m.authorize_url)));
   return hit ? hit.key : m.kind;
@@ -80,7 +83,7 @@ const text = v => (typeof v === 'string' ? v.trim() : '');
 // one method as the PATCH wants it: nothing the server works out itself (callback_url, an issuer's endpoints)
 export function methodToSend(m) {
   const out = { id: text(m.id).toLowerCase(), kind: m.kind, name: text(m.name), enabled: m.enabled !== false };
-  if (m.kind === 'password') return out;
+  if (isPlainKind(m.kind)) return out;
   out.client_id = text(m.client_id);
   out.client_secret = secretToSend(m.client_secret);
   if (m.kind === 'oidc') out.issuer = text(m.issuer).replace(/\/+$/, '');
@@ -99,7 +102,7 @@ export function methodIssues(m, others = []) {
   const id = text(m.id).toLowerCase();
   if (!validId(id)) bad.id = 'Use 1-32 of a-z, 0-9, - and _, starting with a letter or number.';
   else if (others.some(x => x !== m && x.id === id)) bad.id = 'Another sign-in method has this id.';
-  if (m.kind === 'password') return bad;
+  if (isPlainKind(m.kind)) return bad;
   if (m.enabled !== false && !text(m.client_id)) bad.client_id = "The client id the provider gave you.";
   if (m.kind === 'oidc' && !httpsUrl(text(m.issuer))) bad.issuer = 'An https address, like https://id.example.';
   if (m.kind === 'oauth2') for (const k of URLS) if (!httpsUrl(text(m[k]))) bad[k] = 'An https address.';

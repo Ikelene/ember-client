@@ -5,9 +5,10 @@
 // people and DMs on other homeservers (PersonCard, SocialDmRow, DmFace, SocialDmHead).
 import { useEffect, useMemo, useState } from 'react';
 import { Handle } from './Handle.jsx';
-import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, ShieldAlert, UsersRound, Search, Plus, Pencil, LogOut, UserMinus, Ban, Lock } from 'lucide-react';
+import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, ShieldAlert, UsersRound, Search, Plus, Pencil, LogOut, UserMinus, Ban, Lock, MessagesSquare } from 'lucide-react';
 import { SdmHeadLock } from './E2eeMessage.jsx';
-import { useChat, go, toast, ask, getState, addSocialFriend, socialFriendAction, startSocialDm, socialDmAction, socialProfileById, socialAccount } from './store.js';
+import { useChat, go, toast, ask, getState, addSocialFriend, socialFriendAction, startSocialDm, socialDmAction, socialProfileById, socialAccount, ROTUR_SOCIAL } from './store.js';
+import { isRotur } from './rotur.js';
 import { Avatar } from './Profile.jsx';
 import { Dialog } from './Dialogs.jsx';
 import { openMenu } from './menus.js';
@@ -123,15 +124,17 @@ export function SocialSidebar() {
   const view = useChat(s => s.view);
   const dms = useChat(s => s.social.dms);
   const reqs = useChat(s => s.social.incoming.length);
+  const rotur = useChat(s => isRotur(s.home?.account));
   const [fresh, setFresh] = useState(false);
   return (
     <div className="vc-side">
-      <div className="vc-side-head"><button type="button" className="vc-quick" onClick={() => setFresh(true)}><span>New conversation</span><Plus size={15} /></button></div>
+      <div className="vc-side-head">{!rotur && <button type="button" className="vc-quick" onClick={() => setFresh(true)}><span>New conversation</span><Plus size={15} /></button>}</div>
       <div className="vc-side-scroll">
         <div className="vc-side-list">
           <button type="button" className={`vc-ch vc-home-link${view.kind === 'home' ? ' on' : ''}`} onClick={() => go({ kind: 'home' })}><House size={18} /> <span>Home</span>{reqs > 0 && <span className="vc-count">{reqs}</span>}</button>
           {dms.map(dm => <SocialDmRow key={dm.id} dm={dm} />)}
-          {!dms.length && <div className="vc-side-empty">No conversations yet. Start one with a friend, or with anyone by their name.</div>}
+          {rotur && <div className="vc-side-empty">{ROTUR_SOCIAL}</div>}
+          {!rotur && !dms.length && <div className="vc-side-empty">No conversations yet. Start one with a friend, or with anyone by their name.</div>}
         </div>
       </div>
       {fresh && <NewDm onClose={() => setFresh(false)} />}
@@ -166,6 +169,7 @@ export default function SocialHome() {
   const social = useChat(s => s.social);
   const servers = useChat(s => s.servers);
   const domain = home?.domain || '';
+  const rotur = isRotur(home?.account);
   const [tab, setTab] = useState('friends');
   const [q, setQ] = useState('');
   const [card, setCard] = useState(null);
@@ -198,7 +202,7 @@ export default function SocialHome() {
               {me && <Avatar user={{ username: me.username, pfp: me.pfp }} size={46} status="online" />}
               <div>
                 <h2>{hourWord(new Date().getHours())}{me ? `, ${me.display_name || me.username}` : ''}</h2>
-                <p><Handle handle={home?.account?.handle} /> - {online.length} {online.length === 1 ? 'friend' : 'friends'} online{unreadN ? ` - ${unreadN} unread ${unreadN === 1 ? 'message' : 'messages'}` : ''}</p>
+                <p><Handle handle={home?.account?.handle} />{rotur ? ' - signed in with rotur' : <> - {online.length} {online.length === 1 ? 'friend' : 'friends'} online{unreadN ? ` - ${unreadN} unread ${unreadN === 1 ? 'message' : 'messages'}` : ''}</>}</p>
               </div>
             </header>
             {!servers.length && (
@@ -208,6 +212,7 @@ export default function SocialHome() {
                 <button type="button" className="btn btn-surface" onClick={() => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'discover' } }))}>Explore servers</button>
               </section>
             )}
+            {rotur ? <div className="hm-empty"><MessagesSquare size={28} /><b>You're here to chat in servers</b><span>{ROTUR_SOCIAL} Your originChats friends and messages stay on originChats.</span></div> : <>
             <nav className="hm-tabs" role="tablist">
               {tabs.map(([k, Icon, label, n, hot]) => (
                 <button type="button" key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={15} /> {label}{n > 0 && <i className={hot ? 'hot' : ''}>{n > 99 ? '99+' : n}</i>}</button>
@@ -262,6 +267,7 @@ export default function SocialHome() {
                 <div className="hm-grid">{social.blocked.map(b => row(b, 'Blocked', <button type="button" className="btn btn-surface btn-sm" onClick={() => socialFriendAction('unblock', b.id)}>Unblock</button>))}</div>
               </div>
             )}
+            </>}
           </div>
         </div>
       </div>

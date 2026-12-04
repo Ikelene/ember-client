@@ -26,7 +26,7 @@ export const ocAsks = code => ({ oc_password_required: 'password', oc_password_i
 
 export const OC_WORKS = 'Reading and sending messages, replies, edits, reactions, pins, emoji, stickers, mentions, search, posts in forums and who is online.';
 export const OC_LIMITS = [
-  ['Files', 'What you send is stored on Nookara, not on their server, and counts towards your storage.'],
+  ['Files', 'What you send is stored on Nookara, not on their server: in your account storage or in temporary storage, like in DMs. Pick one when you send a file, or set it for good in Settings.'],
   ['Notifications', "Nothing is pushed to you while Ember is closed. Mute settings stay on this device."],
   ['Direct messages', "You can't message people there privately yet."],
   ['Voice', "Voice channels don't show. Their calls can't be joined from Ember."],

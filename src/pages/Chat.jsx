@@ -8,6 +8,7 @@ import DiscoverPage, { DiscoverSidebar } from '../chat/DiscoverPage.jsx';
 
 import { TooltipHost } from '../chat/Tooltip.jsx';
 import { OcAbout, OcInvite, OcJoin } from '../chat/oc/OcDialogs.jsx';
+import { RoturAskHost } from '../chat/RoturSignIn.jsx';
 import { isOc } from '../chat/instances.js';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
 import { viewPicture, copyImage, downloadImage } from '../chat/mediaViewer.js';
@@ -499,7 +500,7 @@ function ChatPage() {
     const r = signin.current;
     if (r) { if (r.ok) toast('Signed in with Nookara.', true); else toast(SIGNIN_TEXT[r.error]); if (r.back?.add) setDialog({ kind: 'add-instance', url: r.back.add }); else if (r.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
     const h = homeSignin.current;
-    if (h) { if (h.ok) toast(`Signed in as ${h.session.account.handle}.`, true); else toast(homeLoginText(h.error, '')); if (h.back?.add) setDialog({ kind: 'add-instance', url: h.back.add }); else if (h.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
+    if (h) { if (h.ok) toast(`Signed in as ${h.session.account.handle}.`, true); else toast(homeLoginText(h.error, '')); if (h.back?.add) setDialog({ kind: 'add-instance', url: h.back.add, invite: h.back.invite, server: h.back.server }); else if (h.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
     const l = linkBack.current;
     if (l) { if (l.linked) toast('That sign-in is linked to your account.', true); else toast(loginErrorText(l.error)); setDialog({ kind: 'chat-settings', page: 'homeaccount' }); }
     const pb = payBack.current;
@@ -797,6 +798,7 @@ function ChatPage() {
       {dialog?.kind === 'chat-settings' && <SettingsDialog key={`${dialog.page || 'settings'}${dialog.target || ''}${dialog.hs?.origin || ''}${dialog.hs?.tab || ''}`} page={dialog.page} target={dialog.target} hs={dialog.hs} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'forward' && <ForwardDialog message={dialog.message} from={dialog.from} onClose={() => setDialog(null)} />}
       <AskHost />
+      <RoturAskHost />
       {(signedIn || homeMode) && <E2eeGate />}
       <UploadDestHost />
     </div>

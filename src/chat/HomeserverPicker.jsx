@@ -1,9 +1,10 @@
 // The sign-in: a glass dropdown of homeservers (nookara.cc first, as the default, then the ones this browser signed in to before,
 // then "Use a different homeserver" to type one) and a Continue button. The login itself happens on the homeserver's own page.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Check, Plus, ArrowRight, ArrowLeft, Globe, TriangleAlert, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Check, Plus, ArrowRight, ArrowLeft, Globe, TriangleAlert, ShieldCheck, LogIn } from 'lucide-react';
 import { DEFAULT_HOMESERVER, parseHomeserver, resolve, probeDefault, defaultProbe, recentHomeservers } from './homeserver.js';
-import { startSignIn, signInOn } from './session.js';
+import { startSignIn, signInOn, roturLogin } from './session.js';
+import { roturMethod } from './rotur.js';
 import { RESOLVE_TEXT } from './homeSessions.js';
 import { HsVerified } from './verifiedHomes.jsx';
 import { HomeserverIcon } from './HomeserverLogin.jsx';
@@ -55,6 +56,13 @@ export function HomeserverPicker({ back, onSignedIn, className = '' }) {
     catch (e) { setErr(e?.message || 'That sign-in did not work.'); }
     finally { setBusy(false); }
   }
+  // the homeserver takes rotur accounts: a button of its own, straight to rotur (nookara.cc's Continue is the Nookara sign-in)
+  const rotur = roturMethod(sel.hs) ? sel.hs : null;
+  async function goRotur() {
+    if (busy || !rotur) return;
+    setErr(''); setBusy(true);
+    try { const s = await roturLogin(rotur, { back }); if (s) onSignedIn?.(s); } finally { setBusy(false); }
+  }
   const chose = hs => { setTyping(false); setErr(''); setSel({ domain: hs.domain, name: hs.name, icon_url: hs.icon_url, hs, hint: hs.hint }); };
 
   if (typing) return <TypeHomeserver onBack={() => setTyping(false)} onPick={chose} className={className} />;
@@ -83,12 +91,14 @@ export function HomeserverPicker({ back, onSignedIn, className = '' }) {
       <button type="button" className="btn btn-primary hsp-go" disabled={busy || sel.looking || !!sel.error} onClick={go}>
         {busy ? 'Waiting for sign-in...' : sel.looking ? 'Looking it up...' : <>Continue <ArrowRight size={17} /></>}
       </button>
+      {rotur && <button type="button" className="btn btn-surface hsp-go hsp-rotur" disabled={busy} onClick={goRotur}><LogIn size={17} /> Sign in with rotur</button>}
+      {rotur && <small className="hsp-foot">Use your originChats account to chat in servers on {rotur.domain}.</small>}
       <small className="hsp-foot">You sign in on the homeserver's own page. Your password never comes here.</small>
     </div>
   );
 }
 
-const withProbe = r => (r?.hs ? { ...DEFAULT_ENTRY, name: r.hs.name || DEFAULT_ENTRY.name, icon_url: r.hs.icon_url || DEFAULT_ENTRY.icon_url } : DEFAULT_ENTRY);
+const withProbe = r => (r?.hs ? { ...DEFAULT_ENTRY, hs: r.hs, name: r.hs.name || DEFAULT_ENTRY.name, icon_url: r.hs.icon_url || DEFAULT_ENTRY.icon_url } : DEFAULT_ENTRY);
 
 function Entry({ e }) {
   return (

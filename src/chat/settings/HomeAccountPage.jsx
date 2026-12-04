@@ -10,6 +10,7 @@ import { openProfileEditor } from '../profiles.jsx';
 import { hasAccountProfile, accountTarget } from '../accountProfileCore.js';
 import { normOrigin } from '../ids.js';
 import { HomeserverIcon } from '../HomeserverLogin.jsx';
+import { isRotur, sameRotur } from '../rotur.js';
 import { useHomeSession, useAllHomeSessions } from '../homeSessions.js';
 import { switchToAccount } from '../accountSwitch.js';
 import { homeInfo, resolve as resolveHomeserver } from '../homeserver.js';
@@ -26,7 +27,7 @@ const when = t => { const d = new Date(typeof t === 'number' && t < 1e12 ? t * 1
 
 export default function HomeAccountPage() {
   const s = useHomeSession();
-  const everyone = useAllHomeSessions(); // (every account on this device, several per homeserver too)
+  const everyone = useAllHomeSessions().filter(x => x.key === s?.key || !sameRotur(x.account, s?.account)); // (my rotur account's sign-ins elsewhere aren't other accounts) // (every account on this device, several per homeserver too)
   const origin = s?.origin || null;
   const profiled = useChat(st => hasAccountProfile(st.instances.find(i => i.origin === normOrigin(origin)))); // (its profile is kept there: 4.1)
   const me = useChat(st => (st.home ? st.me : null));
@@ -37,8 +38,9 @@ export default function HomeAccountPage() {
   // "Manage this account": the account page the homeserver names in its discovery (login.account_url), /account until it answers
   const [accountUrl, setAccountUrl] = useState(null);
   useEffect(() => { let gone = false; setAccountUrl(null); if (origin) homeInfo(origin).then(i => !gone && setAccountUrl(i.account_url)).catch(() => {}); return () => { gone = true; }; }, [origin]);
+  const rotur = isRotur(s?.account);
   const load = () => {
-    if (!origin) return;
+    if (!origin || rotur) return;
     setError('');
     loadLogins(origin).then(setLogins, e => { setLogins([]); setError(e.status === 404 ? 'old' : e.error === 'signed_out' ? 'ended' : 'load'); });
   };
@@ -67,25 +69,25 @@ export default function HomeAccountPage() {
     setBusy('');
   }
   async function signOut() {
-    if (!(await ask({ title: `Sign out of ${a.handle}?`, text: `Ember forgets its sign-in for ${s.domain} on this device.`, confirm: 'Sign out', danger: true }))) return;
+    if (!(await ask({ title: `Sign out of ${a.handle}?`, text: `${rotur ? 'Ember forgets its sign-ins for this account on this device, on every homeserver.' : `Ember forgets its sign-in for ${s.domain} on this device.`}`, confirm: 'Sign out', danger: true }))) return;
     signOutHome(origin);
     toast(`Signed out of ${a.handle}.`, true);
   }
   const manage = accountUrl || `${origin}/account`;
 
   return (
-    <SettingsPage icon={CircleUserRound} title="My account" sub={`Your account lives on ${s.domain}${s.name && s.name !== s.domain ? ` (${s.name})` : ''}. Everyone sees you as ${a.handle}.`}>
+    <SettingsPage icon={CircleUserRound} title="My account" sub={rotur ? `Your account lives on rotur.dev. Everyone sees you as ${a.handle}.` : `Your account lives on ${s.domain}${s.name && s.name !== s.domain ? ` (${s.name})` : ''}. Everyone sees you as ${a.handle}.`}>
       <SCard className="ac-hero">
         <div className="ac-hero-in">
           {me?.pfp || a.avatar_url ? <Avatar user={{ username: a.username, pfp: me?.pfp || a.avatar_url }} size={64} /> : <span className="ac-hero-blank"><CircleUserRound size={30} /></span>}
           <div className="ac-hero-txt">
-            <small className="ac-kicker">Homeserver account</small>
+            <small className="ac-kicker">{rotur ? 'Rotur account' : 'Homeserver account'}</small>
             <b><Handle handle={a.handle} /></b>
             <span className="ac-state ok">{(me?.display_name || a.display_name) && (me?.display_name || a.display_name) !== a.username ? `${me?.display_name || a.display_name} - signed in` : 'Signed in'}</span>
           </div>
           <div className="ac-btns">
-            {profiled && <button type="button" className="btn btn-primary" onClick={() => openProfileEditor(accountTarget(normOrigin(origin)))}><Pencil size={14} /> Edit profile</button>}
-            <button type="button" className={`btn ${profiled ? 'btn-surface' : 'btn-primary'}`} onClick={() => openOutside(manage)}><ExternalLink size={14} /> Manage this account on {s.domain}</button>
+            {profiled && !rotur && <button type="button" className="btn btn-primary" onClick={() => openProfileEditor(accountTarget(normOrigin(origin)))}><Pencil size={14} /> Edit profile</button>}
+            <button type="button" className={`btn ${profiled && !rotur ? 'btn-surface' : 'btn-primary'}`} onClick={() => openOutside(rotur ? 'https://rotur.dev' : manage)}><ExternalLink size={14} /> {rotur ? 'Open rotur.dev' : `Manage this account on ${s.domain}`}</button>
             <button type="button" className="btn btn-surface" onClick={signOut}><LogOut size={14} /> Sign out</button>
           </div>
         </div>
@@ -103,6 +105,7 @@ export default function HomeAccountPage() {
         </SCard>
       )}
 
+      {rotur ? <SCard title="What rotur accounts can do here"><p className="vc-note">You can join servers and chat in them. Friends, direct messages and group chats need an Ember account. Your name, picture and profile come from rotur.dev. A server on another homeserver asks you to sign in with rotur there once.</p></SCard> : <>
       <SCard title="Sign-in methods" sub={`The ways you can get into ${a.handle}. Link another one so you're never locked out.`}
         action={<button type="button" className="btn btn-surface btn-sm" disabled={logins === null} onClick={() => { setLogins(null); load(); }}><RefreshCw size={13} /> Refresh</button>}>
         {logins === null && <div className="vc-loading"><i /><i /><i /></div>}
@@ -134,6 +137,7 @@ export default function HomeAccountPage() {
         {logins && logins.length > 0 && <small className="vc-hint hsx-foot">Linking opens {s.domain}'s own page and the provider's. Ember never sees those passwords.</small>}
       </SCard>
       <PaymentsCard key={origin} origin={origin} domain={s.domain} handle={a.handle} />
+      </>}
       {pw && <PasswordDialog origin={origin} domain={s.domain} handle={a.handle} hint={a.username} has={!!logins?.find(x => x.kind === 'password')?.linked} remove={pw === 'remove'} onDone={l => { if (l) setLogins(l); }} onClose={() => setPw(null)} />}
     </SettingsPage>
   );

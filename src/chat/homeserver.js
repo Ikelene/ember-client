@@ -2,7 +2,8 @@
 // shown as username@domain. Ember never sees a password: it finds the homeserver from the domain's /.well-known/ember, opens
 // the homeserver's own login page (OAuth 2.0 authorization code + PKCE, Ember is a public client) and trades the code it
 // gets back for tokens. Sessions are kept per homeserver origin in localStorage.
-// Pure: no imports, and everything it touches from the browser goes through `env` (the node tests swap those out).
+// Pure: everything it touches from the browser goes through `env` (the node tests swap those out).
+import { ROTUR_DOMAIN, isRotur, sameRotur } from './rotur.js';
 
 export const CLIENT_ID = 'ember';
 export const DEFAULT_HOMESERVER = 'nookara.cc';
@@ -182,9 +183,11 @@ export const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Ar
 export async function pkceChallenge(verifier) {
   return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
-export function authorizeUrl(hs, { redirect_uri, state, challenge, hint }) {
+// method: the id of one of its login methods, to go straight to that one (<authorize_url>/start/<id>) and skip the page with all of them
+export function authorizeUrl(hs, { redirect_uri, state, challenge, hint, method }) {
   const u = safeUrl(hs.authorize_url);
   if (!u) throw fail('bad_url');
+  if (method) u.pathname = `${u.pathname.replace(/\/+$/, '')}/start/${encodeURIComponent(method)}`;
   const q = { response_type: 'code', client_id: CLIENT_ID, redirect_uri, state, code_challenge: challenge, code_challenge_method: 'S256' };
   for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
   if (hint) u.searchParams.set('login_hint', hint);
@@ -271,7 +274,11 @@ function account(a, domain, old) {
   if (!a || typeof a !== 'object') { if (old) return old; throw fail('failed', 'no account in the token answer'); }
   const username = str(a.username, 64);
   if (!username || /[\s@]/.test(username)) throw fail('failed', 'bad account in the token answer');
-  if (a.domain != null && cleanDomain(a.domain) !== domain) throw fail('domain_mismatch'); // a homeserver only speaks for its own domain
+  // a homeserver only speaks for its own domain, and for the rotur accounts it checked itself: those are name@rotur.dev on every one
+  const rotur = a.remote === true && cleanDomain(a.domain) === ROTUR_DOMAIN && domain !== ROTUR_DOMAIN;
+  if (rotur && !new RegExp(`^[^@\\s]{1,64}@${ROTUR_DOMAIN.replace('.', '\\.')}$`).test(String(a.id))) throw fail('failed', 'bad account in the token answer');
+  if (a.domain != null && !rotur && cleanDomain(a.domain) !== domain) throw fail('domain_mismatch');
+  if (rotur) return { id: a.id, username, domain: ROTUR_DOMAIN, handle: handleOf(username, ROTUR_DOMAIN), display_name: str(a.display_name) || username, avatar_url: safeUrl(a.avatar_url)?.href || null, remote: true };
   return { id: a.id == null ? null : String(a.id), username, domain, handle: handleOf(username, domain), display_name: str(a.display_name) || username, avatar_url: safeUrl(a.avatar_url)?.href || null };
 }
 // keep what the token endpoint answered (a refresh may leave out the account and the refresh token: the old ones stay)
@@ -283,21 +290,28 @@ function saveSession(hs, d, old) {
     expires_at: Number(d.expires_in) > 0 ? Date.now() + Number(d.expires_in) * 1000 : null,
     account: account(d.account, hs.domain, old?.account),
   };
-  const all = readAll();
+  const all = readAll(), running = currentSession();
   const key = sessionKeyOf(s);
   if (old && sessionKeyOf(old) !== key) delete all[sessionKeyOf(old)];
   all[key] = s;
   writeJson(env.storage, SESSIONS_KEY, all);
-  if (!old) { setActive(hs.origin, key); try { env.storage().setItem(CURRENT_KEY, hs.origin); } catch { /* fine */ } }
+  // a new sign-in is the account the app runs as, except the rotur account it runs as already, now on one more homeserver
+  const more = !old && running && running.origin !== hs.origin && sameRotur(running.account, s.account);
+  if (!old) { setActive(hs.origin, key); try { env.storage().setItem(CURRENT_KEY, more ? running.origin : hs.origin); } catch { /* fine */ } }
   changed();
   return { ...s, key };
 }
 // sign out of a homeserver: its tokens are forgotten (the recent-homeservers list keeps the domain)
+// (a rotur account's session on one homeserver. null: not signed in there)
+export const roturSession = origin => { const me = currentAccount(), s = getSession(origin); return isRotur(me) && s && sameRotur(me, s.account) ? s : null; };
 // key: which account (left out: the one in use there). Another account of the same homeserver, if any, is the one in use after.
 export function signOut(origin = currentOrigin(), reason = 'signout', key = null) {
   const all = readAll();
   key = key || activeMap()[origin] || Object.keys(all).find(k => originOfKey(k) === origin);
   if (!origin || !key || !all[key]) return false;
+  // signing out of the rotur account the app runs as: out on every homeserver it signed in to
+  const gone = all[key], cur = currentSession();
+  if (reason === 'signout' && cur && sessionKeyOf(cur) === key && isRotur(gone.account)) for (const [k, s] of Object.entries(all)) if (k !== key && sameRotur(s.account, gone.account)) { delete all[k]; if (activeMap()[s.origin] === k) setActive(s.origin, Object.keys(all).find(x => originOfKey(x) === s.origin) || null); }
   const wasActive = (activeMap()[origin] || key) === key;
   delete all[key];
   writeJson(env.storage, SESSIONS_KEY, Object.keys(all).length ? all : null);
@@ -499,7 +513,7 @@ const slim = hs => ({ domain: hs.domain, origin: hs.origin, name: hs.name, icon_
 // Open the homeserver's login page and wait for it: resolves to the stored session. Call it straight from a click (the
 // pop-up is opened before anything is awaited). A blocked pop-up turns into a full-page trip: the page leaves, and
 // handleCallback() finishes it on the way back (back = whatever the caller wants handed to it then).
-export async function startLogin(hs, { hint = '', back = {} } = {}) {
+export async function startLogin(hs, { hint = '', method = '', back = {} } = {}) {
   const w = 480, h = 680;
   let win = null;
   try { win = window.open('', 'ember-auth', `popup=yes,width=${w},height=${h},left=${Math.max(0, Math.round(screenX + (outerWidth - w) / 2))},top=${Math.max(0, Math.round(screenY + (outerHeight - h) / 2))}`); } catch { /* blocked */ }
@@ -509,11 +523,11 @@ export async function startLogin(hs, { hint = '', back = {} } = {}) {
   if (!win) {
     const redirect_uri = pageRedirectUri();
     writeJson(env.session, PENDING_KEY, { hs: slim(hs), verifier, state, redirect_uri, back: { hash: location.hash, ...back } });
-    location.assign(authorizeUrl(hs, { redirect_uri, state, challenge, hint }));
+    location.assign(authorizeUrl(hs, { redirect_uri, state, challenge, hint, method }));
     return new Promise(() => {}); // (the page is leaving)
   }
   const redirect_uri = popupRedirectUri();
-  try { win.location.replace(authorizeUrl(hs, { redirect_uri, state, challenge, hint })); } catch (e) { try { win.close(); } catch { /* fine */ } throw e instanceof HomeserverError ? e : fail('failed', e?.message); }
+  try { win.location.replace(authorizeUrl(hs, { redirect_uri, state, challenge, hint, method })); } catch (e) { try { win.close(); } catch { /* fine */ } throw e instanceof HomeserverError ? e : fail('failed', e?.message); }
   return new Promise((done, reject) => {
     // the callback page answers through window.opener, or (when the login page cut the opener off) a BroadcastChannel
     let chan = null, poll = null, giveUp = null, settled = false;

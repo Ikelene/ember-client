@@ -8,6 +8,7 @@ import { toast, stopKeepingMessages, getState } from './store.js';
 import { forgetAccount as forgetKeptMessages } from './msgCache.js';
 import { acctKey } from './ids.js';
 import { EMBER_API, notifBridge } from '../compat.js';
+import { sameRotur, roturMethod } from './rotur.js';
 import { DEFAULT_HOMESERVER, probeDefault, defaultProbe, startLogin, handleCallback, isCallbackHash, currentSession, signInWith, signOut as forgetHome, signOutAll as forgetHomes, signOutAccount as forgetHomeAccount } from './homeserver.js';
 
 const STATE = 'ember_signin_state', BACK = 'ember_signin_back';
@@ -60,9 +61,10 @@ export function signInOn(hs, { hint, back = {} } = {}) {
   return homeLogin(hs, { hint, back });
 }
 // open a homeserver's login page (hs from homeserver.js resolve) and say how it went. -> the session | null
-export async function homeLogin(hs, { hint, back } = {}) {
+// method: straight to one of its login methods
+export async function homeLogin(hs, { hint, method, back } = {}) {
   try {
-    const s = await startLogin(hs, { hint, back });
+    const s = await startLogin(hs, { hint, method, back });
     toast(`Signed in as ${s.account.handle}.`, true);
     adoptHomeSession(s, back);
     return s;
@@ -71,12 +73,15 @@ export async function homeLogin(hs, { hint, back } = {}) {
     return null;
   }
 }
+// sign in with a rotur account on a homeserver that takes them (rotur.js). -> the session | null
+export const roturLogin = (hs, { back } = {}) => homeLogin(hs, { method: roturMethod(hs), back });
 // Signed in through the pop-up (the gate, Add homeserver, Add account): when the app isn't running as a Nookara account and
 // isn't already running as this one, start over as it, where the sign-in was asked from (the full-page trip does the same on its
 // way back, Chat.jsx). Signed in with Nookara, the new session just joins the others (Settings > Homeservers, the switchers).
 function adoptHomeSession(s, back) {
   if (getToken() || !s?.account) return;
   const running = getState().home;
+  if (running && sameRotur(running.account, s.account)) return; // (the same rotur account, on one more homeserver: whoever asked goes on)
   if (running && String(running.origin).toLowerCase() === String(s.origin).toLowerCase() && running.account?.handle === s.account.handle) return;
   const hash = back?.hash && !isCallbackHash(back.hash) && !back.hash.startsWith('#/signin') ? back.hash : '#/home';
   history.replaceState(null, '', clientUrl(hash));

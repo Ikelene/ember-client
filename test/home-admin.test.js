@@ -4,7 +4,7 @@ import { PRESETS, presetMethod, presetOf, uniqueId, validId, isMasked, hasSecret
   callbackUrl, hostList, nameList, adminErrorText, loginErrorText, parseLinkReturn, stripLinkReturn, checkLinkMessage } from '../src/chat/homeAdmin.js';
 
 test('presets: every one the settings offer, with what it fixes', () => {
-  assert.deepEqual(PRESETS.map(p => p.key), ['password', 'nookara', 'google', 'microsoft', 'github', 'discord', 'oidc', 'oauth2']);
+  assert.deepEqual(PRESETS.map(p => p.key), ['password', 'nookara', 'rotur', 'google', 'microsoft', 'github', 'discord', 'oidc', 'oauth2']);
   assert.deepEqual(presetMethod('password'), { id: 'password', kind: 'password', name: 'Password', enabled: true });
   const n = presetMethod('nookara');
   assert.equal(n.kind, 'nookara'); assert.equal(n.issuer, 'https://nookara.cc'); assert.equal(n.client_id, ''); assert.equal(n.client_secret, '');

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { KeyRound, Fingerprint, Plus, Trash2, ChevronDown, ChevronUp, Copy, TriangleAlert, ShieldCheck } from 'lucide-react';
 import { Switch, OptionCards } from './ui.jsx';
 import { toast } from '../store.js';
-import { PRESETS, KIND_LABEL, presetMethod, presetOf, methodIssues, callbackUrl } from '../homeAdmin.js';
+import { PRESETS, KIND_LABEL, presetMethod, presetOf, methodIssues, callbackUrl, isPlainKind } from '../homeAdmin.js';
 
 const PRESET_LABEL = Object.fromEntries(PRESETS.map(p => [p.key, p.label]));
 const copy = text => navigator.clipboard?.writeText(text).then(() => toast('Copied.', true), () => toast("Couldn't copy it."));
@@ -25,7 +25,8 @@ function MethodFields({ m, issues, origin, set, disabled }) {
         <Field label="Name" hint='What the button says: "Continue with ..."'>{text('name', { maxLength: 40 })}</Field>
         <Field label="Id" issue={issues.id} hint={m._new ? "Part of the callback address. It can't be changed later." : "Can't be changed: accounts are linked to it."}>{text('id', { maxLength: 32, disabled: disabled || !m._new })}</Field>
       </div>
-      {m.kind !== 'password' && (
+      {m.kind === 'rotur' && <p className="vc-note"><ShieldCheck size={14} /> People with a rotur account, the accounts originChats uses, can sign in and chat here as name@rotur.dev. They can't have friends or direct messages here. Bans, server rules and limits apply to them like to any account from elsewhere.</p>}
+      {!isPlainKind(m.kind) && (
         <>
           <div className="vc-field hsx-field"><span>Callback address</span>
             <div className="hsx-copy"><code className="vc-mono">{cb || 'Give it an id first'}</code><button type="button" className="btn btn-surface btn-sm" disabled={!cb} onClick={() => copy(cb)}><Copy size={13} /> Copy</button></div>
@@ -70,7 +71,7 @@ export function LoginMethods({ methods, onChange, origin, disabled }) {
   const [open, setOpen] = useState(null); // the id of the method being edited
   const [adding, setAdding] = useState(false);
   const setAt = (i, patch) => onChange(methods.map((m, j) => (j === i ? { ...m, ...patch } : m)));
-  const hasPassword = methods.some(m => m.kind === 'password');
+  const taken = p => isPlainKind(p.method.kind) && methods.some(m => m.kind === p.method.kind);
   function add(key) {
     const m = presetMethod(key, methods);
     if (!m) return;
@@ -90,7 +91,7 @@ export function LoginMethods({ methods, onChange, origin, disabled }) {
               <span className="sx-row-ico">{m.kind === 'password' ? <KeyRound size={18} /> : <Fingerprint size={18} />}</span>
               <div className="sx-row-txt">
                 <b>{m.name || m.id}{m._new && <i className="hsx-tag">New</i>}{bad && <i className="hsx-tag warn"><TriangleAlert size={11} /> Needs a look</i>}</b>
-                <span>{PRESET_LABEL[presetOf(m)] && !['oidc', 'oauth2', 'password'].includes(presetOf(m)) ? `${PRESET_LABEL[presetOf(m)]} - ` : ''}{KIND_LABEL[m.kind]}{m.enabled === false ? ' - switched off' : ''}</span>
+                <span>{PRESET_LABEL[presetOf(m)] && !['oidc', 'oauth2', 'password', 'rotur'].includes(presetOf(m)) ? `${PRESET_LABEL[presetOf(m)]} - ` : ''}{KIND_LABEL[m.kind]}{m.enabled === false ? ' - switched off' : ''}</span>
               </div>
               <div className="sx-row-ctl hsx-ctl">
                 <Switch on={m.enabled !== false} onChange={v => !disabled && setAt(i, { enabled: v })} label={`${m.name || m.id} sign-in`} />
@@ -105,7 +106,7 @@ export function LoginMethods({ methods, onChange, origin, disabled }) {
       {!disabled && (adding ? (
         <div className="hsx-add">
           <b>Add a sign-in method</b>
-          <OptionCards value={null} cols={2} onPick={add} options={PRESETS.map(p => ({ v: p.key, label: p.label, sub: p.key === 'password' && hasPassword ? 'There is one already.' : p.hint, disabled: p.key === 'password' && hasPassword }))} />
+          <OptionCards value={null} cols={2} onPick={add} options={PRESETS.map(p => ({ v: p.key, label: p.label, sub: taken(p) ? 'There is one already.' : p.hint, disabled: taken(p) }))} />
           <div className="ac-btns end"><button type="button" className="btn btn-surface btn-sm" onClick={() => setAdding(false)}>Cancel</button></div>
         </div>
       ) : <button type="button" className="btn btn-surface hsx-addbtn" disabled={methods.length >= 20} onClick={() => setAdding(true)}><Plus size={14} /> Add a sign-in method</button>)}

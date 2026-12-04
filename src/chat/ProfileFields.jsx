@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Gamepad2, Plus, SquareUser, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api.js';
+import { isRotur } from './rotur.js';
 import { useChat, ask, toast, errorText, nookaraDomain, socialProfileById, forgetSocialProfile, socialAccount, patchState, getState } from './store.js';
 import { socialFetch } from './socialApi.js';
 import { viaProxy } from './mediaProxy.js';
@@ -66,7 +67,7 @@ const TIP = 'profile-fields', TIP_SETTING = 'seen_profile_fields';
 export function ProfileFieldsTip({ onOpen }) {
   const show = useChat(s => s.fieldsTip);
   const signedIn = useChat(s => s.signedIn);
-  const home = useChat(s => (!s.signedIn && s.home && s.instances.find(i => i.origin === normOrigin(s.home.origin))?.status === 'open' ? normOrigin(s.home.origin) : null));
+  const home = useChat(s => (!s.signedIn && s.home && !isRotur(s.home.account) && s.instances.find(i => i.origin === normOrigin(s.home.origin))?.status === 'open' ? normOrigin(s.home.origin) : null));
   useEffect(() => {
     let live = true;
     patchState({ fieldsTip: false });
@@ -99,6 +100,8 @@ function fieldsTipSeen() {
 export function ProfileFieldsPage() {
   useEffect(fieldsTipSeen, []); // (they found it)
   const where = useChat(s => (s.home ? s.home.domain : nookaraDomain()));
+  const rotur = useChat(s => isRotur(s.home?.account));
+  if (rotur) return <p className="vc-hint pf-intro">Your profile comes from your rotur account, and rotur accounts don't have profile fields here.</p>;
   return (
     <>
       <p className="vc-hint pf-intro">Profile fields are names and values kept with your account on {where}. Ember shows the simple ones on your profile. Other clients can add their own, like a theme, a badge or a save file, and show them however they want.</p>

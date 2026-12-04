@@ -22,7 +22,7 @@ export const GROUPS = [
     ['link_previews', 'Show link previews', "A card with the page's title and picture under messages with links, DMs included. Nookara fetches the page, so it sees that link, even in an encrypted DM. Off = a button to show one when you want it."],
     ['link_images', 'Show pictures from links', 'Links to pictures show as the picture instead of a link.'],
     ['yt_mode', 'Play YouTube videos', "Through Nookara: Nookara streams the video for you - no ads, no trackers. YouTube's player: starts instantly, but YouTube can track you and show ads.", [['ask', 'Ask each time'], [NOOKARA_WIRE, 'Through Nookara'], ['youtube', "YouTube's player"]]],
-    ['dm_upload_dest', 'Where files in DMs go', "Nookara account storage: kept until you delete them, counts toward your storage. Temporary storage: free, deleted a set time after you send them (pictures about 30 days, videos and sounds 14, other files 7). The + button can always pick once.", [['ask', 'Ask every time'], ['account', 'Account storage'], ['temp', 'Temporary storage']]],
+    ['dm_upload_dest', 'Where files in DMs and on originChats servers go', "Nookara account storage: kept until you delete them, counts toward your storage. Temporary storage: free, deleted a set time after you send them (pictures about 30 days, videos and sounds 14, other files 7). The + button can always pick once.", [['ask', 'Ask every time'], ['account', 'Account storage'], ['temp', 'Temporary storage']]],
     ['animations', 'Animations', 'Messages, menus and pop-ups slide and fade in. Off = everything changes instantly.'],
   ]],
   ['Extras', [

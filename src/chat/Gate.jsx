@@ -9,6 +9,8 @@ import { joinLabel, joinHint } from './community.js';
 import { startSignIn, signOutHome } from './session.js';
 import { HomeserverLogin } from './HomeserverLogin.jsx';
 import { useHomeSession } from './homeSessions.js';
+import { RoturButton } from './RoturSignIn.jsx';
+import { isRotur } from './rotur.js';
 import { signOut, savedAccounts, switchTo } from './profileActions.js';
 import { StatusLink } from './StatusLink.jsx';
 import { statusIdForHost } from './status.js';
@@ -62,7 +64,7 @@ export function SignInPrompt({ what = 'direct messages, group chats and friends'
   if (home) { // (your profile, DMs, group chats and friends are on your homeserver: only what Nookara itself hosts needs Nookara)
     return (
       <Box icon={<ShieldCheck size={34} />} title={`Signed in as ${home.account.handle}`}>
-        <p>Your account, profile, direct messages, group chats and friends are on {home.name}.{nookaraOnly ? ` ${nookaraOnly} need a Nookara account.` : ''}</p>
+        <p>{isRotur(home.account) ? 'Your account and profile are on rotur.dev. Rotur accounts can chat in servers here, but not use direct messages, group chats or friends.' : `Your account, profile, direct messages, group chats and friends are on ${home.name}.`}{nookaraOnly ? ` ${nookaraOnly} need a Nookara account.` : ''}</p>
         {nookaraOnly && <div className="vc-gate-btns"><button type="button" className="btn btn-primary" onClick={() => startSignIn(back)}><ShieldCheck size={15} /> Sign in with Nookara</button></div>}
         <div className="vc-gate-links"><button type="button" className="vc-gate-link" onClick={() => signOutHome(home.origin)}><LogOut size={12} /> Sign out of {home.account.handle}</button></div>
       </Box>
@@ -130,6 +132,14 @@ export function InstanceGate({ origin }) {
         <small className="vc-gate-host"><Globe size={12} /> {host}</small>
         <p>{L ? L.text : `${inst.restricted || RESTRICTED_TEXT} Contact Nookara support if you think this is a mistake.`}</p>
         <div className="vc-gate-btns">{L ? L.action : <a className="btn btn-primary" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"><LifeBuoy size={15} /> Nookara support</a>}</div>
+      </Box>
+    );
+  }
+  if (inst.error === 'rotur_sign_in' && status !== 'open' && status !== 'connecting') { // my rotur account isn't signed in on this homeserver (any more)
+    return (
+      <Box icon={<KeyRound size={34} />} title={`Sign in to ${host}`}>
+        <p>Rotur accounts sign in to each homeserver. Yours isn't signed in to this one.</p>
+        <div className="vc-gate-btns"><RoturButton origin={origin} onDone={() => reconnect(origin)} />{remove}</div>
       </Box>
     );
   }
