@@ -65,8 +65,8 @@
 .vc-ctx-row > button .vc-ctx-label { flex: 1; }
 .vc-ctx-row > button .vc-ctx-more { flex: none; margin-left: auto; opacity: .7; }
 
-/* ── rail: you at the top, then Home, which is Ember's logo in its own crimson ── */
-.vc-rail-dm, .vc-rail-item.active .vc-rail-dm { color: #e0263c; }
+/* ── rail: you at the top, then Home, which is Ember's logo ── */
+.vc-rail-dm, .vc-rail-item.active .vc-rail-dm { color: var(--text); }
 .vc-rail .vc-rail-me > button, .vc-rail .vc-rail-me > button:hover, html.vc-rounded .vc-rail .vc-rail-me > button, html.vc-rounded .vc-rail .vc-rail-me > button:hover { width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
 .vc-rail-me .vc-av { transition: filter .15s; }
 .vc-rail-me > button:hover .vc-av { filter: brightness(1.15); }
