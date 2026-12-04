@@ -1428,7 +1428,7 @@ export function sendMessage(v, text, { replyTo, attachments, uploads, noStatusRe
   const sdm = v.kind === 'channel' && isInst(v.cid) ? sdmOf(v.cid) : null;
   if (sdm) { // a DM on a homeserver: sealed first (or held on this device while someone in it has no keys), never sent as it is
     ok = true;
-    sendSdm({ nonce: n, dm: sdm.id, me: E2EE.mySid(), key, cid: v.cid, wire: wireText(text, attachments), reply_to: replyTo?.id, quote: replyTo ? { from: replyTo.author?.display_name || replyTo.author?.username || '', s: String(replyTo.body || '').slice(0, 200) } : null, created_at: retry?.at || Date.now() });
+    sendSdm({ nonce: n, dm: sdm.id, me: E2EE.mySid(), key, cid: v.cid, wire: wireText(text, attachments), text, files: attachments || [], reply_to: replyTo?.id, quote: replyTo ? { from: replyTo.author?.display_name || replyTo.author?.username || '', s: String(replyTo.body || '').slice(0, 200) } : null, created_at: retry?.at || Date.now() });
   } else if (v.kind === 'channel' && isDmServer(v)) { // a DM I can't find the members of: nothing leaves as plain text, ever
     ok = true;
     pendingAcks.delete(n);
@@ -1618,7 +1618,7 @@ const hdDeps = () => ({
     const host = dmHostOf(dm), cid = K(host, dm.channel);
     if (!host || !dm.channel || !(await ensureHost(host))) throw new Error('offline');
     hdSends.set(item.nonce, item);
-    if (!send({ type: 'chat_send', channel: cid, message: item.wire, reply_to: item.reply_to, nonce: item.nonce, ...chosen() })) { hdSends.delete(item.nonce); throw new Error('offline'); }
+    if (!send({ type: 'chat_send', channel: cid, ...plainParts(item, host), reply_to: item.reply_to, nonce: item.nonce, ...chosen() })) { hdSends.delete(item.nonce); throw new Error('offline'); }
     pendingAcks.set(item.nonce, item.key || `c:${cid}`);
     sdmPatch(item, x => (x.waiting ? { ...x, waiting: false, missing: undefined } : x));
   },
@@ -1628,6 +1628,20 @@ export const dmHostOfDm = dm => dmHostOf(dm);
 export function plainDmsOk(host) { const i = state.instances.find(x => x.origin === normOrigin(host)); return i?.dms?.require_encryption === false; }
 // ... and also from someone who has keys but chose to chat unencrypted
 export function plainChoiceOk(host) { const i = state.instances.find(x => x.origin === normOrigin(host)); return i?.dms?.choose_unencrypted === true; }
+// does a file for this DM go up as it is? Only where its message goes unencrypted too, on a homeserver that takes such files
+async function plainFilesTo(dm) {
+  const host = dmHostOf(dm), i = state.instances.find(x => x.origin === normOrigin(host));
+  if (i?.dms?.unencrypted_files !== true || !plainDmsOk(host)) return false;
+  if (plainMine()) return true;
+  try { return (await hdDeps().bundlesFor(dm)).missing.length > 0; } catch { return false; }
+}
+// an uploaded file that lives on this homeserver, as it is (not sealed): a plain message carries it as an attachment
+const plainFileOn = (host, a) => !a.sealed && !a.local && String(a.url || '').startsWith(`${normOrigin(host)}/uploads/`);
+// an unencrypted message's text and files. (one held on this device before has only its wire text)
+function plainParts(item, host) {
+  const files = (item.files || []).filter(a => plainFileOn(host, a));
+  return files.length ? { message: wireText(item.text, item.files.filter(a => !plainFileOn(host, a))), attachments: files } : { message: item.wire };
+}
 const sdmPatch = (d, f) => set(s => ({ msgs: upd(s.msgs, d.key, b => b && { ...b, list: b.list.map(x => (x.nonce === d.nonce ? f(x) : x)) }) }));
 async function sendSdm(d) {
   try {
@@ -2097,12 +2111,13 @@ async function prepareAttachments(v, attachments) {
 // opts: { onProgress(sent, total), signal }
 export async function uploadAttachment(v, file, opts = {}) {
   const sdm = v.kind === 'channel' && isInst(v.cid) ? sdmOf(v.cid) : null;
-  if (sdm) return uploadSealed(sdm, file, opts);
-  if (isDmServer(v)) throw new Error('dm_not_found'); // (a DM's files only ever go up sealed)
+  const plain = !!sdm && await plainFilesTo(sdm);
+  if (sdm && !plain) return uploadSealed(sdm, file, opts);
+  if (!sdm && isDmServer(v)) throw new Error('dm_not_found'); // (a DM I can't find the members of)
   if (v.kind === 'channel' && isInst(v.sid)) {
     const fd = new FormData();
     fd.append('file', file);
-    const d = await uploadFetch(`/chat/media/upload?sid=${v.sid}&cid=${v.cid}`, fd, opts);
+    const d = await uploadFetch(`/chat/media/upload?sid=${v.sid}&cid=${v.cid}${plain && plainChosen() ? '&unencrypted=1' : ''}`, fd, opts);
     return { url: d.url, type: d.type, name: d.name, size: d.size, width: d.width, height: d.height, sha256: d.sha256 };
   }
   // DMs / group chats: opts.dest picked in the composer (a file without one, e.g. a command option, follows the setting)

@@ -87,7 +87,7 @@ export function forumRef(href) {
 let customSiteHosts = new Set();
 const siteHostListeners = new Set();
 let siteHostsAt = 0;
-// fetch(url) -> the list; asked at most every 30 minutes, listeners hear when it changes (LinkEmbeds re-asks for those links' cards)
+// fetch(url) -> the list; asked at most every 30 minutes (5 after it failed: every message with a link asks), listeners hear when it changes (LinkEmbeds re-asks for those links' cards)
 export function loadSiteHosts(fetchList) {
   if (Date.now() - siteHostsAt < 30 * 60 * 1000) return;
   siteHostsAt = Date.now();
@@ -96,7 +96,7 @@ export function loadSiteHosts(fetchList) {
     if (next.size === customSiteHosts.size && [...next].every(h => customSiteHosts.has(h))) return;
     customSiteHosts = next;
     siteHostListeners.forEach(f => f());
-  }).catch(() => { siteHostsAt = 0; });
+  }).catch(() => { siteHostsAt = Date.now() - 25 * 60 * 1000; });
 }
 export function onSiteHosts(f) { siteHostListeners.add(f); return () => siteHostListeners.delete(f); }
 export function siteRef(href) {
