@@ -209,14 +209,15 @@ export function MePopout({ anchor, onClose, onEditProfile, onCustomStatus }) {
     if (!p || String(p.id) !== String(m.user.id)) return;
     lookup(m.user.username).then(d => { if (d && String(d.id) === String(m.user.id)) setP(d); }).catch(() => {});
   }), [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // above the panel, lined up with its left edge, kept on screen while it fills in
+  // above the panel, lined up with its left edge (from the rail's picture: beside it), kept on screen while it fills in
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || !anchor) return undefined;
     const place = () => {
       const h = el.offsetHeight, w = el.offsetWidth;
-      const left = Math.max(8, Math.min(anchor.left, innerWidth - w - 8));
-      const top = Math.max(8, anchor.top - h - 8);
+      const beside = anchor.side === 'right';
+      const left = Math.max(8, Math.min(beside ? anchor.right + 12 : anchor.left, innerWidth - w - 8));
+      const top = Math.max(8, beside ? Math.min(anchor.top, innerHeight - h - 8) : anchor.top - h - 8);
       setPos({ left, top });
     };
     place();
@@ -227,7 +228,7 @@ export function MePopout({ anchor, onClose, onEditProfile, onCustomStatus }) {
   useEffect(() => () => { clearTimeout(timers.current.o); clearTimeout(timers.current.c); }, []);
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !getState().ask) { if (sub) setSub(''); else close(); } };
-    const onDown = e => { if (box.current && !box.current.contains(e.target) && !e.target.closest('.vc-me-who') && !e.target.closest('.vc-modal-back')) close(); };
+    const onDown = e => { if (box.current && !box.current.contains(e.target) && !e.target.closest('.vc-me-who, .vc-rail-me') && !e.target.closest('.vc-modal-back')) close(); };
     addEventListener('keydown', onKey);
     const t = setTimeout(() => addEventListener('mousedown', onDown), 0);
     return () => { clearTimeout(t); removeEventListener('keydown', onKey); removeEventListener('mousedown', onDown); };
@@ -292,7 +293,7 @@ export function MePopout({ anchor, onClose, onEditProfile, onCustomStatus }) {
   );
 
   return createPortal(
-    <div ref={box} className={`bf-pp-pop${closing ? ' out' : ''}`} style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }} role="dialog" aria-label="Your profile">
+    <div ref={box} className={`bf-pp-pop${closing ? ' out' : ''}`} style={pos ? { left: pos.left, top: pos.top, ...(anchor?.side === 'right' && { transformOrigin: 'top left' }) } : { left: -9999, top: 0 }} role="dialog" aria-label="Your profile">
       <PopoutCard p={card} status={status} custom={presence?.custom} activities={presence?.activities} bubble={<MeBubble custom={presence?.custom} onEdit={onCustomStatus} />}>
         <ManageFacts presence={presence} />
         <div className="bf-pp-rows">
