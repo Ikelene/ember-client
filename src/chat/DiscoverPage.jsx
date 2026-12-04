@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { HsVerified } from './verifiedHomes.jsx';
 import { HomeChip } from './homeLabels.jsx';
+import { HomeserverIcon } from './HomeserverLogin.jsx';
 import { ArrowLeft, Compass, Globe, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { loadDirectory, mergeGroups, filterGroups } from './directory.js';
 import { joinLabel } from './community.js';
@@ -87,7 +88,7 @@ function ServerResults({ q, onClose }) {
       {groups.map(g => (
         <section key={g.domain} className="vc-disc-hs">
           <header className="vc-disc-hs-head">
-            <span className="vc-srv-ico">{safeImg(g.icon_url) ? <img src={g.icon_url} alt="" /> : initials(g.name)}</span>
+            <HomeserverIcon hs={{ domain: g.domain, name: g.name, icon_url: safeImg(g.icon_url) ? g.icon_url : '' }} className="" />
             <div><b>{g.name}<HsVerified domain={g.domain} on={g.verified} /></b>{g.name !== g.domain && <small><Globe size={11} /> {g.domain}</small>}</div>
             <span className="vc-disc-hs-n">{g.communities.length} server{g.communities.length === 1 ? '' : 's'}</span>
           </header>
@@ -97,7 +98,7 @@ function ServerResults({ q, onClose }) {
               return (
                 <div key={r.key} className="vc-disc-card vl-rise" style={{ '--i': Math.min(n++, 12) }}>
                   <div className="vc-disc-banner" style={{ '--hue': hueOf(r.name) }}>{safeImg(r.banner_url) && <img src={r.banner_url} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}</div>
-                  <HomeChip domain={r.address ? r.address.split('@')[1] : g.domain} className="on-banner" />
+                  <HomeChip domain={r.address ? r.address.split('@')[1] : g.domain} img={safeImg(g.icon_url) ? g.icon_url : ''} className="on-banner" />
                   <span className="vc-srv-ico lg">{safeImg(r.icon_url) ? <img src={r.icon_url} alt="" /> : initials(r.name)}</span>
                   <div className="vc-disc-body">
                     <b>{r.name}{r.trusted && <ShieldCheck size={14} className="vc-inline-ico vc-disc-trusted" title="Trusted by Nookara" />}</b>

@@ -29,6 +29,14 @@ export function subtitle(p) {
   if (a) return a.type === 'custom' ? a.name : <>{VERB[a.type] || 'Playing'} <strong className="vc-sub-activity">{a.name}</strong></>;
   return p?.custom || '';
 }
+// the same as plain text, for tooltips
+export function subtitleText(p) {
+  const a = p?.activities?.[0];
+  if (a && onPlatform(a)) return `Playing on ${onPlatform(a)}`;
+  if (listenArtist(a)) return `Listening to ${listenArtist(a)}`;
+  if (a) return a.type === 'custom' ? a.name : `${VERB[a.type] || 'Playing'} ${a.name}`;
+  return p?.custom || '';
+}
 
 // who = the author / member object when the person was clicked on an instance server: a Nookara person (v:) is looked up on
 // Nookara by their Nookara id (the name Nookara knows them by now, checked against the id); a local account or bot there has no

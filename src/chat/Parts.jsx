@@ -39,7 +39,7 @@ import { startSignIn } from './session.js';
 import { useHomeSession } from './homeSessions.js';
 import { Avatar, RoleChip, BlockedMark } from './Profile.jsx';
 import { BridgedSections } from './BridgedMembers.jsx';
-import { subtitle, STATUS_LABEL, openProfileEditor } from './profiles.jsx';
+import { subtitle, subtitleText, STATUS_LABEL, openProfileEditor } from './profiles.jsx';
 import { ProfileFieldsTip } from './ProfileFields.jsx';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { MePopout } from './ProfilePopout.jsx';
@@ -946,7 +946,7 @@ export function UserPanel({ onSettings, onEditProfile, onFields }) {
         <Avatar user={me} size={36} status={showConn ? 'offline' : status} />
         <span className="vc-me-txt">
           <b><NameText u={{ username: me.username }} fallback={me.username} /></b>
-          <small title={subtitle(p) || STATUS_LABEL[status]}>{showConn ? (conn === 'closed' ? 'Reconnecting...' : 'Connecting...') : <Handle handle={fullHandle(me.username)} />}</small>
+          <small title={subtitleText(p) || STATUS_LABEL[status]}>{showConn ? (conn === 'closed' ? 'Reconnecting...' : 'Connecting...') : <Handle handle={fullHandle(me.username)} />}</small>
         </span>
       </button>
       <QuickVoiceBtns />
