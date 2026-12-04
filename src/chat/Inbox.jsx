@@ -1,10 +1,12 @@
-// The side panel's Inbox, in sections: people waiting for an answer (cards with Accept and Decline), unread messages,
-// Nookara's notifications, then mentions you've already read. Saved messages are the other half of the switch on top.
+// The side panel's Inbox, in sections: people waiting for an answer (cards with Accept and Decline), unread DMs and group chats,
+// one section per server with the messages there that notified me (inboxServers.js), Nookara's notifications, then mentions you've already read. Saved messages are the other half of the switch on top.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Bookmark, Check, CheckCheck, Inbox as InboxIco, MessageCircle, Settings, ShieldCheck, UserPlus, UsersRound, X } from 'lucide-react';
 import { apiFetch } from '../api.js';
-import { useChat, getState, go, jumpToMessage, toast, errorText, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markChannelRead, markServerRead, loadFriends, setHomeRequests, socialFriendAction } from './store.js';
+import { useChat, getState, go, jumpToMessage, toast, errorText, effectiveNotify, isBlockedPerson, isMineMsg, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markServerRead, loadFriends, setHomeRequests, socialFriendAction } from './store.js';
+import { notifyingServers, serverMessages } from './inboxServers.js';
 import { serverUnreadCount } from './unread.js';
+import { instOf, isInst } from './ids.js';
 import { Avatar } from './Profile.jsx';
 import { NotifIcon, NotifText, notifTone } from './Notifications.jsx';
 import { ago } from './ago.js';
@@ -20,11 +22,11 @@ export function Inbox() {
   const [saved, setSavedRaw] = useState(() => { try { return localStorage.getItem('bf_inbox_tab') === 'saved'; } catch { return false; } });
   const setSaved = v => { setSavedRaw(v); try { localStorage.setItem('bf_inbox_tab', v ? 'saved' : 'all'); } catch { /* fine */ } };
   const unreadRows = useUnreadRows();
-  const anyUnread = useChat(s => s.notifUnread > 0 || !!s.inboxMentions?.list?.some(m => m.unread)) || unreadRows.length > 0;
-  const markAll = () => {
-    readNotifs('all');
-    unreadRows.forEach(r => { if (r.go.kind === 'channel') markChannelRead(r.go.cid, r.go.sid); else if (r.go.kind === 'server') markServerRead(r.go.sid); });
-  };
+  const servers = useNotifyingServers();
+  // Mark all read also covers new messages that didn't notify, so they don't have to be listed here
+  const quiet = useChat(s => s.servers.filter(v => !isMuted(v.sid) && serverUnreadCount(v, { channels: s.detail[v.sid]?.channels, unread: s.unread, unreadN: s.unreadN, muted: cid => isMuted(cid) })).map(v => v.sid).join(' '));
+  const anyUnread = useChat(s => s.notifUnread > 0) || servers.length > 0 || !!quiet;
+  const markAll = () => { readNotifs('all'); new Set([...servers.map(s => s.sid), ...quiet.split(' ').filter(Boolean)]).forEach(sid => markServerRead(sid)); };
   return (
     <div className="vc-inbox">
       <div className="vc-in-head">
@@ -36,7 +38,7 @@ export function Inbox() {
         {!saved && <button type="button" className="vc-ico-btn" disabled={!anyUnread} title="Mark all read" aria-label="Mark all read" onClick={markAll}><CheckCheck size={17} /></button>}
         {!saved && <a className="vc-ico-btn" href={siteHref('/me#settings/notifications')} target="_blank" rel="noopener noreferrer" title="Notification settings" aria-label="Notification settings"><Settings size={16} /></a>}
       </div>
-      <div className="vc-panel-scroll">{saved ? <SavedList /> : <InboxFeed unreadRows={unreadRows} />}</div>
+      <div className="vc-panel-scroll">{saved ? <SavedList /> : <InboxFeed unreadRows={unreadRows} servers={servers} />}</div>
     </div>
   );
 }
@@ -118,7 +120,75 @@ function RequestCard({ r, onDone }) {
   );
 }
 
-function InboxFeed({ unreadRows }) {
+const messageRow = (m, where, sid = m.server) => ({
+  face: m.author, title: shownName(m), where, time: ago(m.created_at), text: snippet(m.body, sid) || (m.sticker ? 'Sent a sticker' : m.attachments?.length ? 'Sent an attachment' : m.embeds?.length ? 'Sent an embed' : ''),
+  open: () => jumpToMessage({ kind: 'channel', sid, cid: m.channel }, m.id),
+});
+
+// ── servers ──
+function useNotifyingServers() {
+  const servers = useChat(s => s.servers);
+  const detail = useChat(s => s.detail);
+  const unread = useChat(s => s.unread);
+  const unreadN = useChat(s => s.unreadN);
+  const mentions = useChat(s => s.mentions);
+  const srvMentions = useChat(s => s.srvMentions);
+  const notify = useChat(s => s.notify);
+  // (mentions first, in the order of the server list)
+  return useMemo(() => notifyingServers({ servers, detail, unread, unreadN, mentions, srvMentions }, effectiveNotify).sort((a, b) => (b.pings > 0) - (a.pings > 0)), [servers, detail, unread, unreadN, mentions, srvMentions, notify]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+const SHOWN = 4; // messages under a server before "Show more"
+const LOOK = 10; // messages asked for per "All messages" channel
+const srvCache = new Map(); // sid -> { sig, at, got }: what was last loaded, shown while the panel opens again
+function ServerSection({ srv, mentions }) {
+  const { sid, sig } = srv;
+  const [got, setGot] = useState(() => srvCache.get(sid)?.got || null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const had = srvCache.get(sid);
+    if (had?.sig === sig && Date.now() - had.at < 30e3) return undefined;
+    let live = true;
+    const t = setTimeout(async () => {
+      const [pinged, ...chans] = await Promise.all([
+        // (Nookara's own servers: their mentions come with the inbox already)
+        srv.pings && isInst(sid) ? apiFetch(`/chat/servers/${sid}/search?q=${encodeURIComponent('mentions:me')}`).then(d => d.messages || []).catch(() => []) : [],
+        ...srv.all.slice(0, 8).map(c => apiFetch(`/chat/channels/${c.cid}/messages?limit=${LOOK}`).then(d => [c.cid, d.messages || []]).catch(() => [c.cid, []])),
+      ]);
+      if (!live) return;
+      const next = { pinged, byChannel: Object.fromEntries(chans) };
+      srvCache.set(sid, { sig, at: Date.now(), got: next });
+      setGot(next);
+    }, got ? 400 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [sid, sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inst = isInst(sid) ? instOf(sid) : null;
+  const rows = useMemo(() => {
+    const pinged = [...(got?.pinged || []), ...(inst ? [] : (mentions || []).filter(m => m.server === sid && m.unread))];
+    return serverMessages(srv, { pinged, byChannel: got?.byChannel || {} }, effectiveNotify, m => isMineMsg(m) || isBlockedPerson(m.author, inst));
+  }, [srv, got, mentions, inst, sid]);
+  const total = srv.pings || rows.length; // red: mentions, like the server list. grey: new messages
+  const shown = more ? rows : rows.slice(0, SHOWN);
+  const rest = rows.length - shown.length;
+  return (
+    <section className="vc-in-server">
+      <div className="vc-in-srv">
+        <button type="button" className="vc-in-srv-name" onClick={() => go({ kind: 'server', sid })}>
+          <span className="vc-in-ico srv"><ServerIcon src={srv.icon} name={srv.name} /></span><b>{srv.name}</b>
+        </button>
+        {total > 0 && <i className={srv.pings ? 'ping' : ''}>{total > 99 ? '99+' : total}</i>}
+        <span className="grow" />
+        <button type="button" className="vc-in-srv-read" title="Mark this server read" aria-label={`Mark ${srv.name} read`} onClick={() => markServerRead(sid)}><Check size={15} /></button>
+      </div>
+      {shown.map(m => { const r = messageRow(m, `#${m.channel_name || srv.names[m.channel] || 'channel'}`, sid); return <InboxRow key={m.id} face={r.face} title={r.title} where={r.where} time={r.time} text={r.text} onClick={r.open} />; })}
+      {!rows.length && (got
+        ? <button type="button" className="vc-in-srv-more" onClick={() => go({ kind: 'server', sid })}>{srv.pings ? `${srv.pings} mention${srv.pings === 1 ? '' : 's'}` : 'New messages'}</button>
+        : <div className="vc-loading"><i /><i /><i /></div>)}
+      {rest > 0 && <button type="button" className="vc-in-srv-more" onClick={() => setMore(true)}>Show {rest} more</button>}
+    </section>
+  );
+}
+
+function InboxFeed({ unreadRows, servers }) {
   const box = useChat(s => s.inboxMentions);
   const notifs = useChat(s => s.notifs);
   const req = useRequests();
@@ -130,15 +200,9 @@ function InboxFeed({ unreadRows }) {
   // a request that was answered somewhere else: its notification is read too, or the badge would keep counting it
   const doneKey = done.join(',');
   useEffect(() => { if (doneKey) readNotifs(done); }, [doneKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { fresh, earlier } = useMemo(() => {
-    const now = [], old = [];
-    (mentions || []).forEach(m => (m.unread ? now : old).push({ k: `m:${m.id}`, at: msOf(m.created_at), face: m.author, title: shownName(m), where: `#${m.channel_name} · ${m.server_name}`, time: ago(m.created_at), text: snippet(m.body, m.server) || (m.attachments?.length ? 'Sent an attachment' : ''), open: () => jumpToMessage({ kind: 'channel', sid: m.server, cid: m.channel }, m.id) }));
-    unreadRows.forEach(r => now.push({ ...r, k: `u:${r.k}`, at: r.at || 0, open: () => go(r.go) }));
-    // newest first; chats/channels with no time go after the dated ones, the ones with pings first
-    now.sort((a, b) => (b.at - a.at) || ((b.ping || 0) - (a.ping || 0)));
-    old.sort((a, b) => b.at - a.at);
-    return { fresh: now, earlier: old };
-  }, [mentions, unreadRows]);
+  // newest first; a group chat has no time here: after the dated ones
+  const fresh = useMemo(() => unreadRows.map(r => ({ ...r, k: `u:${r.k}`, at: r.at || 0, open: () => go(r.go) })).sort((x, y) => y.at - x.at), [unreadRows]);
+  const earlier = useMemo(() => (mentions || []).filter(m => !m.unread).map(m => ({ k: `m:${m.id}`, at: msOf(m.created_at), ...messageRow(m, `#${m.channel_name} · ${m.server_name}`) })).sort((x, y) => y.at - x.at), [mentions]);
   const loading = box?.loading || notifs?.loading || !req.loaded;
   const row = r => <InboxRow key={r.k} face={r.face} icon={r.icon} title={r.title} where={r.where} time={r.time} text={r.text} onClick={r.open} />;
   const all = <a className="vc-link-btn" href={siteHref('/me#notifications')} target="_blank" rel="noopener noreferrer">View all</a>;
@@ -148,12 +212,13 @@ function InboxFeed({ unreadRows }) {
       {req.cards.map(r => <RequestCard key={r.key} r={r} onDone={req.reload} />)}
       {fresh.length > 0 && <Section title="Messages" count={fresh.length} />}
       {fresh.map(row)}
+      {servers.map(v => <ServerSection key={v.sid} srv={v} mentions={mentions} />)}
       {plain.length > 0 && <Section title="Notifications" count={plain.length}>{all}</Section>}
       {plain.map(n => (
         <InboxRow key={n.id} className={`note ${notifTone(n)}`} icon={<NotifIcon n={n} mark />} title={<NotifText text={n.title} />} time={ago(n.created_at)} text={n.body ? <NotifText text={n.body} /> : ''}
           onClick={() => { readNotifs([n.id]); if (n.link) followNotifLink(n.link); }} onRemove={() => readNotifs([n.id])} removeTitle="Mark as read" RemoveIcon={Check} />
       ))}
-      {!loading && !req.cards.length && !fresh.length && !plain.length && <InboxNote icon={CheckCheck}>You're all caught up. {all}</InboxNote>}
+      {!loading && !req.cards.length && !fresh.length && !servers.length && !plain.length && <InboxNote icon={CheckCheck}>You're all caught up. {all}</InboxNote>}
       {earlier.length > 0 && <Section title="Earlier mentions" />}
       {earlier.map(row)}
       {loading && <div className="vc-loading"><i /><i /><i /></div>}
@@ -163,42 +228,20 @@ function InboxFeed({ unreadRows }) {
   );
 }
 
-// everything waiting: DMs, group chats, moderator chat, and channels (or whole servers whose channels aren't loaded yet)
+// conversations waiting: DMs, group chats and the moderator chat
 function useUnreadRows() {
   const dms = useChat(s => s.dms);
   const groups = useChat(s => s.groups);
   const unread = useChat(s => s.unread);
   const modmail = useChat(s => s.modmail);
-  const servers = useChat(s => s.servers);
-  const detail = useChat(s => s.detail);
-  const unreadN = useChat(s => s.unreadN);
-  const mentions = useChat(s => s.mentions);
   const people = useChat(s => s.people);
-  useChat(s => s.notify);
   return useMemo(() => {
     const rows = [];
     if (modmail?.unread) rows.push({ k: 'mm', icon: <span className="vc-in-ico"><ShieldCheck size={17} /></span>, title: 'Nookara Moderator Chat', where: `${modmail.unread} new`, n: modmail.unread, go: { kind: 'modmail' } });
     dms.forEach(c => { if (c.unread || unread[`d:${c.username.toLowerCase()}`]) rows.push({ k: `d:${c.username}`, face: c.username === 'System' ? null : { username: c.username, pfp: c.pfp || people[c.username]?.pfp }, icon: <span className="vc-in-ico"><Bell size={17} /></span>, title: c.username === 'System' ? 'Nookara' : c.username, at: msOf(c.last_message?.sent_at), time: c.last_message?.sent_at ? ago(c.last_message.sent_at) : '', text: snippet(c.last_message?.body), n: c.unread || 1, go: { kind: 'dm', username: c.username } }); });
     groups.forEach(g => { if (unread[`g:${g.room}`]) rows.push({ k: `g:${g.room}`, icon: <span className="vc-in-ico"><UsersRound size={17} /></span>, title: g.name, where: 'Group chat', n: 1, go: { kind: 'group', room: g.room } }); });
-    servers.forEach(s => {
-      if (isMuted(s.sid)) return;
-      const icon = <span className="vc-in-ico srv"><ServerIcon src={s.icon} name={s.name} /></span>;
-      const chans = detail[s.sid]?.channels;
-      if (chans) {
-        chans.forEach(c => {
-          if (isMuted(c.cid)) return;
-          const n = (c.unread ? c.unread_count || 0 : 0) + (unreadN[c.cid]?.n || 0);
-          const ping = (c.mentions || 0) + (mentions[c.cid] || 0);
-          if (n || c.unread || unread[`c:${c.cid}`]) rows.push({ k: c.cid, icon, title: `#${c.name}`, where: `${s.name} · ${ping ? `${ping} mention${ping === 1 ? '' : 's'} · ${n || 'new'} message${n === 1 ? '' : 's'}` : `${n || 'New'} message${n === 1 ? '' : 's'}`}`, n: n || 1, ping, go: { kind: 'channel', sid: s.sid, cid: c.cid } });
-        });
-      } else {
-        // channels not loaded: muted channels don't count here either (unread.js; Ikelene 2026-11-22)
-        const n = serverUnreadCount(s, { unread, unreadN, muted: cid => isMuted(cid) });
-        if (n || s.mentions) rows.push({ k: s.sid, icon, title: s.name, where: `${n || 'New'} message${n === 1 ? '' : 's'}`, n: n || 1, ping: s.mentions || 0, go: { kind: 'server', sid: s.sid } });
-      }
-    });
-    return rows.sort((a, b) => (b.ping || 0) - (a.ping || 0));
-  }, [dms, groups, unread, modmail, servers, detail, unreadN, mentions, people]);
+    return rows;
+  }, [dms, groups, unread, modmail, people]);
 }
 export function SavedList() {
   const box = useChat(s => s.savedMsgs);

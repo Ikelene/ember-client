@@ -35,6 +35,23 @@
   .vc-in-x { position: static; flex: none; margin: 6px 4px 0 0; background: none; opacity: 1; }
 }
 
+/* a server and what notified me there */
+.vc-in-server { margin-top: 12px; }
+.vc-in-server:first-child { margin-top: 2px; }
+.vc-in-srv { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 0 8px; }
+.vc-in-srv-name { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 4px 0; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
+.vc-in-srv-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 700; }
+.vc-in-srv-name:hover b { text-decoration: underline; }
+.vc-in-srv .vc-in-ico { flex: none; width: 24px; height: 24px; font-size: 9px; font-weight: 700; }
+.vc-in-srv .vc-in-ico.srv > *, .vc-in-srv .vc-in-ico.srv .vc-srv-ico { font-size: 9px; }
+.vc-in-srv > i { flex: none; min-width: 18px; padding: 1px 5px; background: var(--surface-3); color: var(--dim); font-style: normal; font-size: 11px; font-weight: 700; text-align: center; }
+.vc-in-srv > i.ping { background: var(--red); color: #fff; }
+.vc-in-srv .grow { flex: 1; }
+.vc-in-srv-read { flex: none; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.vc-in-srv-read:hover { color: var(--text); background: var(--surface-3); }
+.vc-in-srv-more { display: block; width: 100%; padding: 6px 8px 8px 53px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.vc-in-srv-more:hover { color: var(--text); }
+
 /* a notification: its category's icon, the whole title and a bit more of the text */
 .vc-in-row.note .vc-in-top b { white-space: normal; overflow-wrap: anywhere; }
 .vc-in-row.note .vc-in-text { -webkit-line-clamp: 3; }
@@ -66,3 +83,6 @@ html.vc-rounded .vc-in-ico, html.vc-rounded .vc-in-face .vc-notif-av.ico { borde
 html.vc-rounded .vc-in-x { border-radius: calc(6px * var(--rk, 1)); }
 html.vc-rounded .vc-in-req { border: 0; border-radius: calc(10px * var(--rk, 1)); background: var(--m-raised); }
 html.vc-rounded .vc-in-req .btn { border-radius: calc(7px * var(--rk, 1)); }
+html.vc-rounded .vc-in-srv .vc-in-ico { border-radius: calc(7px * var(--rk, 1)); }
+html.vc-rounded .vc-in-srv > i { border-radius: 99px; }
+html.vc-rounded .vc-in-srv-read { border-radius: calc(6px * var(--rk, 1)); }
