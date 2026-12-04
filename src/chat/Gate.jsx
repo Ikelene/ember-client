@@ -17,6 +17,8 @@ import { serverOfInst } from './addresses.js';
 import { K } from './ids.js';
 import { lockText, SUPPORT_URL } from './gateText.jsx';
 import { RetryIn } from './RetryIn.jsx';
+import { OcChip, OcIcon } from './oc/OcMark.jsx';
+import { ocAsks } from './oc/text.js';
 
 const dialog = (kind, extra) => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind, ...extra } }));
 
@@ -132,6 +134,16 @@ export function InstanceGate({ origin }) {
     );
   }
   if (status === 'banned') return <Box icon={<TriangleAlert size={34} />} title={`You're banned from ${host}`}><div className="vc-gate-btns">{remove}</div></Box>;
+  if (inst.oc && status === 'error' && /^oc[_:]/.test(inst.error || '')) { // an originChats server that wants to hear something, or says no
+    const again = () => dialog('oc-join', { origin });
+    return (
+      <Box icon={<OcIcon size={34} />} title={ocAsks(inst.error) ? `${name || host} needs something from you` : `${name || host} didn't let you in`}>
+        <OcChip />
+        <p>{errorText(inst.error)}</p>
+        <div className="vc-gate-btns"><button type="button" className="btn btn-primary" onClick={again}>{ocAsks(inst.error) ? 'Answer' : 'Try again'}</button>{remove}</div>
+      </Box>
+    );
+  }
   if (status !== 'open') { // (also while it retries by itself: the box stays put until a try works)
     return (
       <Box icon={<Server size={34} />} title={inst.error === 'homeserver_rate_limited' ? `${host} is busy` : `Couldn't reach ${host}`}>

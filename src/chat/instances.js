@@ -15,6 +15,7 @@ import { sourceFor, tagFor, openSession } from './homeAuth.js';
 import { SOCIAL_EVENTS, isTradedTag } from './social.js';
 import { EMBER_API, INST_AUTH_NOOKARA, WELL_KNOWN, isInstanceSoftware, isNookara, nookaraInfo } from '../compat.js';
 import { nookaraFlagEvent } from './nkFlags.js';
+import { FRESH, REFUSED, discoverOc, forgetOc, isOcOrigin, makeOc, notOc } from './oc/index.js';
 
 export const connections = new Map();
 const LIST_CACHE = () => acctKey('ember_instance_list'); // (per account: an alt must not inherit the main's servers)
@@ -39,7 +40,12 @@ function rememberLabel(c) {
   writeLabels({ ...all, [c.origin]: { name, icon } });
   if (getToken()) apiFetch(`${EMBER_API}/instances/prefs`, { method: 'PATCH', body: JSON.stringify({ url: c.origin, name, icon: /^https?:\/\//i.test(icon || '') ? icon : null }) }).catch(() => {});
 }
+// an originChats server (rotur's chat platform), reached with my Nookara account: Ember talks to it through chat/oc/client.js, which
+// answers like an ember-server would. c.oc is that client, c.session its own session there
+export const isOc = k => { const o = /^https?:[^|]*$/.test(k || '') ? k : instOf(k), c = connections.get(o); return c?.info ? !!c.info.oc : isOcOrigin(o); };
+const ocClient = c => (c.oc ||= makeOc(c.origin, token => { if (connections.get(c.origin) !== c) return; c.session = token || FRESH; saveSession(c.origin, c.session, tokenTag(getToken())); }));
 export const instView = c => ({
+  oc: c.info?.oc || (!c.info && isOcOrigin(c.origin) ? {} : null),
   sleep: c.sleep || (c.peeking ? 'idle' : null), // 'idle' (sleep mode) | 'manual' (disconnected by hand) | null
   origin: c.origin, host: hostOf(c.origin), name: c.info?.name || savedLabels()[c.origin]?.name || hostOf(c.origin), icon: c.info?.icon_url || savedLabels()[c.origin]?.icon || null, description: c.info?.description || '',
   // a homeserver with many servers (protocol_version 2): the ones it lists, and what it calls itself
@@ -118,6 +124,7 @@ async function plain(origin, path, body, method = 'POST') {
 export async function discover(input) {
   const origin = normOrigin(input);
   if (!origin) throw new Error('bad_instance_url');
+  if (isOcOrigin(origin)) try { return await discoverOc(origin); } catch { /* something else may live there by now */ }
   let res = null, info = null;
   for (const path of WELL_KNOWN) { // /.well-known/ember, then the old name for servers that haven't moved yet
     let r;
@@ -125,8 +132,12 @@ export async function discover(input) {
     res = r; info = await r.json().catch(() => null);
     if (res.ok && info) break;
   }
-  if (!res) throw new Error('instance_unreachable');
-  if (!res.ok || !isInstanceSoftware(info?.software) || !info.accounts_mode) throw new Error('not_an_instance');
+  if (!res?.ok || !isInstanceSoftware(info?.software) || !info.accounts_mode) {
+    const d = isInstanceSoftware(connections.get(origin)?.info?.software) ? null : await discoverOc(origin).catch(() => null); // (a WebSocket that says hello the originChats way)
+    if (d) return d;
+    throw new Error(res ? 'not_an_instance' : 'instance_unreachable');
+  }
+  notOc(origin);
   const landed = res.redirected ? normOrigin(res.url) : null;
   const moved = landed && landed !== origin && normOrigin(info.public_url) === landed ? landed : null;
   if (moved) return { origin: moved, movedFrom: origin, info: fromInstance(moved, info, '/instance') };
@@ -181,6 +192,7 @@ function adopt(c, { session, user, instance_admin, instance_owner }) {
 }
 // -> { session, user } (nothing is stored until the instance is added or adopts it)
 export async function nookaraSession(origin) {
+  if (isOcOrigin(origin)) return { session: FRESH }; // (its socket signs in: the key to sign for comes with the connection)
   let t;
   try { t = await apiFetch(`${EMBER_API}/instance-token`, { method: 'POST', body: JSON.stringify({ instance: origin }) }); }
   catch (e) { throw restrictedErr(e) ? Object.assign(new Error('account_restricted'), { status: 403, restricted: true, text: e.error === 'account_restricted' ? e.message : '' }) : e; } // (Nookara won't sign new instance tokens while Ember is off for the account)
@@ -195,7 +207,7 @@ async function authNookara(c) {
 }
 // forget this instance's session (and tell it)
 function dropSession(c) {
-  if (c.session && c.source !== 'home') fetch(`${c.origin}/api/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${c.session}` }, keepalive: true }).catch(() => {});
+  if (c.session && c.source !== 'home' && !c.info?.oc) fetch(`${c.origin}/api/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${c.session}` }, keepalive: true }).catch(() => {});
   c.session = null; registry.delete(c.origin); saveSession(c.origin, null);
 }
 // Nookara sign-out: Nookara-login instances lose their session (local-account ones keep theirs)
@@ -209,6 +221,7 @@ export async function loginInstance(origin, kind, username, password, invite) {
   if (!c.ws) openSocket(c); else mirror();
 }
 async function me(c) {
+  if (c.info?.oc) return { user: c.user, scopes: [] }; // (who I am there comes with the socket)
   const d = await apiFetch('/api/v1/me', { inst: c.origin });
   c.user = d.user; c.isAdmin = !!d.instance_admin; c.isOwner = !!d.instance_owner;
   return d;
@@ -268,7 +281,7 @@ function openSocket(c) {
   if (c.ws && c.ws.readyState <= 1) return;
   if (c.sleep) { mirror(); return; } // (disconnected while it was still connecting)
   setStatus(c, 'connecting');
-  const ws = new WebSocket(`${c.origin.replace(/^http/, 'ws')}/gateway`);
+  const ws = c.info?.oc ? ocClient(c).socket() : new WebSocket(`${c.origin.replace(/^http/, 'ws')}/gateway`);
   c.ws = ws;
   c.started = Date.now();
   setTimeout(() => { if (c.ws === ws && ws.readyState === 0) dropWs(c); }, CONNECT_TIMEOUT); // never opened: start over (phones, see resumeInstances)
@@ -284,7 +297,8 @@ function openSocket(c) {
     c.ws = null;
     instanceVoiceClosed(c.origin, { dropped: true }); // (a call waits for the next socket to resume it)
     if (!connections.has(c.origin)) return;
-    if (ev.code === 4003) { setStatus(c, 'banned'); return; }
+    if (ev.code === 4003 || (ev.code === REFUSED && ev.reason === 'oc_banned')) { setStatus(c, 'banned'); return; }
+    if (ev.code === REFUSED) { c.failed = true; setStatus(c, ev.reason === 'signed_out' ? 'login' : 'error', ev.reason); return; } // (an originChats server's answer: it stays until I do something about it)
     if (ev.code === 4001) { // the session was rejected: get a fresh one
       hooks.refresh(c.origin).then(ok => { if (ok) openSocket(c); });
       return;
@@ -470,6 +484,7 @@ function onFrame(c, m) {
     case 'pong': return;
     case 'auth_success':
       c.user = m.user; c.isAdmin = !!m.instance_admin; c.isOwner = !!m.instance_owner;
+      if (c.oc) c.info = c.oc.info;
       c.ws.send(JSON.stringify({ type: 'chat_hello' }));
       mirror();
       return;
@@ -600,7 +615,7 @@ export async function connect(origin) {
     if (c.ws && c.ws.readyState <= 1) return;
     setStatus(c, 'connecting');
     const hung = new Promise((_, no) => setTimeout(() => no(new Error('instance_unreachable')), 25000)); // a request that never answers is a failed try
-    const found = await Promise.race([discover(origin), hung]);
+    const found = c.info?.oc ? { info: c.info } : await Promise.race([discover(origin), hung]); // (an originChats server says it all in its first frame)
     if (found.movedFrom) { movedTo = found.origin; return; } // (followed below, once this try is over)
     c.info = found.info;
     if (await Promise.race([ensureSession(c), hung])) openSocket(c); else mirror();
@@ -773,8 +788,9 @@ export async function removeInstance(origin, { sync = true } = {}) {
   if (!c) return;
   { const a = readAdds(); if (a.delete(origin)) writeAdds(a); }
   writeManual(origin, false); clearTimeout(c.peekT); clearInterval(c.wakeT); c.wakeT = null;
-  if (c.session && c.sleep) await fetch(`${origin}/api/v1/wake`, { method: 'DELETE', headers: { Authorization: `Bearer ${c.session}` } }).catch(() => {}); // (not "here" any more)
-  if (c.session && c.source !== 'home') await fetch(`${origin}/api/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${c.session}` } }).catch(() => {});
+  if (c.info?.oc || isOcOrigin(origin)) forgetOc(origin);
+  else if (c.session && c.sleep) await fetch(`${origin}/api/v1/wake`, { method: 'DELETE', headers: { Authorization: `Bearer ${c.session}` } }).catch(() => {}); // (not "here" any more)
+  if (c.session && c.source !== 'home' && !c.oc && !isOcOrigin(origin)) await fetch(`${origin}/api/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${c.session}` } }).catch(() => {});
   clearTimeout(c.timer);
   connections.delete(origin);
   registry.delete(origin);
@@ -891,6 +907,7 @@ export async function setInstancePrefs(origin, patch) {
 export async function refreshInstance(origin) {
   const c = connections.get(origin);
   if (!c) return;
+  if (c.info?.oc) return;
   try { c.info = (await discover(origin)).info; await me(c); } catch { /* keep what we had */ }
   mirror();
 }
@@ -905,6 +922,7 @@ export async function quickJoin(input, code, sid) {
   if (!getToken() && !homeHere()) return null;
   const d = await discover(input);
   const info = d.info || {};
+  if (info.oc) return null; // (the Add a server dialog hands it to the originChats one)
   const com = communityOf(info, sid);
   if (sid == null && !code && hasSeveral(info)) { const mine = getState().servers.find(x => x.inst === d.origin); if (mine) return { sid: mine.sid }; } // (just the homeserver, and I'm on it already)
   const viaHome = canHomeConnect(d.origin, info); // (a v2 session: my homeserver's own token, or one it signs for that homeserver)
@@ -928,8 +946,30 @@ export async function quickJoin(input, code, sid) {
     throw e;
   }
 }
+// An originChats server: signing in there is joining it. The connection goes on the rail once it let me in; a refusal (its code: what it
+// wants to hear) takes a new one off again. password / invite / application: what it asked for. -> { sid }
+export async function joinOc(origin, info, { password, invite, application } = {}) {
+  const had = connections.has(origin);
+  const c = addConnection(origin, info);
+  const mine = getState().servers.find(x => x.inst === origin);
+  if (mine && c.status === 'open') return { sid: mine.sid };
+  clearTimeout(c.timer); c.info = info || c.info; c.sleep = null; writeManual(origin, false);
+  const oc = ocClient(c);
+  if (password) oc.setPassword(password);
+  oc.invite = invite || null; oc.application = application ?? null;
+  adopt(c, { session: c.session || FRESH });
+  const ws = c.ws; c.ws = null; try { ws?.close(); } catch { /* gone */ }
+  openSocket(c);
+  try { await oc.whenReady(); }
+  catch (e) { if (!had) await removeInstance(origin, { sync: false }); throw e; }
+  { const a = readAdds(); a.add(origin); writeAdds(a); }
+  await saveList();
+  if (!getState().servers.some(x => x.inst === origin)) await loadInstanceData(origin);
+  return { sid: K(origin, oc.sid) };
+}
 // Join buttons (invite embeds, the invite pop-up, Discover): straight in when it can, the Add a server dialog when it can't
 export async function joinAndOpen(origin, code, sid) {
+  if (isOc(origin) || isOcOrigin(normOrigin(origin))) { dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'oc-join', origin: normOrigin(origin), invite: code } })); return false; }
   const dialog = () => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'add-instance', url: origin, ...(code ? { invite: code } : {}), ...(sid != null ? { server: String(sid) } : {}) } }));
   let r = null;
   try { r = await quickJoin(origin, code, sid); }

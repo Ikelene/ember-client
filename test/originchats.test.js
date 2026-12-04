@@ -1,0 +1,114 @@
+// originChats servers behind Ember's own frames (src/chat/oc): the door, ids, messages, and which servers Discover lists
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { OcClient, FRESH, REFUSED, readHandshake } from '../src/chat/oc/client.js';
+import { keyIsFor, federates, infoFrom, personOf, FEDERATION_COMMANDS } from '../src/chat/oc/map.js';
+import { ocText, ocAsks, parseOcInvite, ocInviteLink } from '../src/chat/oc/text.js';
+import { loadOcDirectory, filterOc, forgetOcDirectory } from '../src/chat/oc/directory.js';
+
+const ORIGIN = 'https://oc.example.com', KEY = `originChats-${ORIGIN}-${'a'.repeat(32)}`;
+const hello = (over = {}) => ({ server: { name: 'Cove', owner: { name: 'mist' }, url: ORIGIN }, validator_key: KEY, limits: { post_content: 2000 }, access_control: { mode: 'open' }, capabilities: [...FEDERATION_COMMANDS], version: '1', ...over });
+const ME = { id: '7~nookara.cc', username: 'fox~nookara.cc', roles: ['user'], status: { status: 'online' } };
+const MIST = { id: 'abc', username: 'mist', roles: ['owner'] };
+const CHANNELS = [{ name: 'general', type: 'text', permissions: { view: ['user'], send: ['user'] } }, { name: 'lounge', type: 'voice' }, { name: 'help', type: 'forum', permissions: { view: ['user'], send: ['user'] }, threads: [{ id: 't1', name: 'First post' }] }];
+
+// a server that answers like originChats does
+function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's1' }) } = {}) {
+  const sent = [], frames = [], asked = [], sessions = [];
+  let sock = null;
+  class WS {
+    constructor(url) { this.url = url; this.readyState = 1; sock = this; queueMicrotask(() => this.say({ cmd: 'handshake', val: hs })); }
+    say(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
+    close() { this.readyState = 3; }
+    send(t) {
+      const m = JSON.parse(t); sent.push(m);
+      const back = { auth: () => auth(m), users_list: () => ({ cmd: 'users_list', users: [ME, MIST] }), roles_list: () => ({ cmd: 'roles_list', val: {} }), emoji_list: () => ({ cmd: 'emoji_list', emojis: {} }), sticker_list: () => ({ cmd: 'sticker_list', stickers: {} }), unreads_get: () => ({ cmd: 'unreads_get', unreads: {} }), threads_get: () => ({ cmd: 'threads_get', val: [{ id: 't1', name: 'First post' }, { id: 't2', name: 'Not mine' }] }),
+        message_new: () => ({ cmd: 'message_new', channel: m.channel, message: { id: 'u-mine', author_id: ME.id, user: ME.username, content: m.content, attachments: m.attachments, timestamp: 1796400001 } }) }[m.cmd];
+      if (back) queueMicrotask(() => this.say({ ...back(), listener: m.listener }));
+    }
+  }
+  const c = new OcClient(ORIGIN, { WebSocket: WS, validator: async k => { asked.push(k); return 'v'; }, onSession: t => sessions.push(t) });
+  const go = (session = FRESH) => { const s = c.socket(); s.onopen = () => s.send(JSON.stringify({ type: 'auth', session })); s.onmessage = e => frames.push(JSON.parse(e.data)); s.onclose = e => frames.push({ type: 'closed', ...e }); return s; };
+  return { c, go, sent, frames, asked, sessions, say: m => sock.say(m) };
+}
+const tick = () => new Promise(r => setTimeout(r, 10));
+
+test('a sign-in key has to name the server it came from', async () => {
+  assert.ok(keyIsFor(KEY, ORIGIN));
+  for (const k of [`originChats-https://evil.example-${'a'.repeat(32)}`, `originChats-${'a'.repeat(32)}`, '', null]) assert.ok(!keyIsFor(k, ORIGIN), String(k));
+  const r = rig({ hs: hello({ validator_key: `originChats-https://other.example.com-${'a'.repeat(32)}` }) });
+  r.go();
+  await assert.rejects(r.c.whenReady(), /oc_bad_key/);
+  assert.deepEqual(r.asked, []); // (Nookara was never asked to sign it)
+});
+
+test('signing in: the validator goes with nookara.cc, the session is kept', async () => {
+  const r = rig(); r.go(); await r.c.whenReady();
+  const a = r.sent.find(m => m.cmd === 'auth');
+  assert.equal(a.home_server, 'nookara.cc'); assert.equal(a.validator, 'v'); assert.deepEqual(r.asked, [KEY]); assert.deepEqual(r.sessions, ['s1']);
+  const { servers: [s] } = await (await r.c.request('/chat/servers')).json();
+  assert.equal(s.name, 'Cove');
+  const d = await (await r.c.request(`/chat/servers/${s.sid}`)).json();
+  assert.deepEqual(d.channels.map(x => [x.category, x.name]), [['', 'general'], ['help', 'First post'], ['help', 'Not mine']]); // (no voice, a forum is a category of its posts)
+});
+
+test('a refusal says why and asks for the right thing', async () => {
+  const r = rig({ auth: () => ({ cmd: 'auth_error', val: 'x', reason: 'password_required' }) }); r.go();
+  await assert.rejects(r.c.whenReady(), /oc_password_required/);
+  await tick();
+  assert.equal(r.frames.at(-1).code, REFUSED);
+  assert.equal(ocAsks('oc_password_required'), 'password'); assert.equal(ocAsks('oc_invite_invalid'), 'invite'); assert.equal(ocAsks('oc_banned'), null);
+  assert.equal(ocText('oc:Slow down'), 'Slow down'); assert.notEqual(ocText('oc_banned'), ocText('oc_refused'));
+});
+
+test('a session that ran out becomes a new sign-in; a kick does not', async () => {
+  let n = 0;
+  const r = rig({ auth: m => (m.session ? { cmd: 'auth_error', reason: 'session_expired' } : (n++, { cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's2' })) });
+  r.go('old'); await r.c.whenReady();
+  assert.equal(n, 1); assert.deepEqual(r.sessions, [null, 's2']);
+  r.say({ cmd: 'auth_error', val: 'You were kicked', reason: 'kicked' }); await tick();
+  assert.ok(r.frames.some(f => f.type === 'chat_server_removed')); assert.equal(r.frames.at(-1).reason, 'oc_kicked'); assert.equal(n, 1);
+});
+
+test('messages both ways: people, files, the server itself', async () => {
+  const r = rig(); r.go(); await r.c.whenReady();
+  const { channels } = await (await r.c.request(`/chat/servers/${r.c.sid}`)).json(), cid = channels[0].cid;
+  r.say({ cmd: 'message_new', channel: 'general', message: { id: 'u1', author_id: 'abc', user: 'mist', content: 'hi', timestamp: 1796400000 } });
+  const m = r.frames.find(f => f.type === 'chat_message').message;
+  assert.equal(m.channel, cid); assert.equal(m.author.id, 'abc@rotur.dev'); assert.equal(m.created_at, 1796400000000);
+  r.say({ cmd: 'message_new', channel: 'general', message: { id: 'u2', author_id: 'originChats', user: 'originChats', content: 'Welcome', timestamp: 1796400000.5 } });
+  assert.equal(r.frames.filter(f => f.type === 'chat_message')[1].message.author.name_only, true);
+  const { message } = await (await r.c.request(`/chat/channels/${cid}/messages`, { method: 'POST', body: JSON.stringify({ message: 'yo', attachments: [{ url: 'https://nookara.cc/uploads/a.png', name: 'a.png', type: 'image/png', size: 5 }] }) })).json();
+  assert.equal(message.author.id, 'v:7'); assert.equal(message.attachments[0].url, 'https://nookara.cc/uploads/a.png');
+  assert.ok(BigInt(message.id) > BigInt(m.id));
+  const no = await r.c.request('/chat/polls', { method: 'POST', body: '{}' });
+  assert.equal((await no.json()).error, 'oc_unsupported');
+});
+
+test('nobody can pass for a Nookara account', () => {
+  assert.equal(personOf({ id: '7~nookara.cc', username: 'fox~nookara.cc' }, 'oc.example.com').id, 'v:7');
+  for (const u of [{ id: '7~evil.example', username: 'fox~evil.example' }, { id: '7', username: 'fox' }, { id: 'v:7', username: 'fox' }, { id: 'USR:local_7~nookara.cc', username: 'fox' }]) assert.equal(personOf(u, 'oc.example.com').kind, 'remote', u.id);
+});
+
+test('Discover lists only servers that show the federation commands', async () => {
+  forgetOcDirectory();
+  const rows = ['a', 'b', 'c', 'd'].map(h => ({ url: `https://${h}.example`, websocket_url: `wss://${h}.example`, name: h, description: `about ${h}`, tags: ['cosy'] })).concat({ websocket_url: 'ws://plain.example', name: 'plain' });
+  const asked = [];
+  const hi = async o => { asked.push(o); if (o.includes('//c.')) throw new Error('down'); return hello({ server: { name: o[8].toUpperCase() }, capabilities: o.includes('//b.') ? ['message_new'] : [...FEDERATION_COMMANDS] }); };
+  const list = await loadOcDirectory(() => {}, { fetch: async () => ({ ok: true, json: async () => ({ servers: rows }) }), hello: hi });
+  assert.deepEqual(list.map(r => r.origin), ['https://a.example', 'https://d.example']); assert.equal(asked.length, 4);
+  assert.equal(filterOc(list, 'about D').length, 1); assert.equal(filterOc(list, 'cosy').length, 2);
+  assert.ok(!federates(hello({ capabilities: FEDERATION_COMMANDS.slice(1) })));
+  assert.equal(infoFrom(hello({ access_control: { mode: 'password' } }), ORIGIN).community.join_policy, 'password');
+});
+
+test('originChats invite links', () => {
+  assert.deepEqual(parseOcInvite('https://originchats.com/invite/chats.mistium.com/AB12'), { origin: 'https://chats.mistium.com', invite: 'AB12' });
+  assert.deepEqual(parseOcInvite(ocInviteLink(ORIGIN)), { origin: ORIGIN, invite: null });
+  for (const x of ['https://evil.com/invite/a.b', 'https://originchats.com/app/a.b', 'https://originchats.com/invite/a%2F@b', 'x', '']) assert.equal(parseOcInvite(x), null, x);
+});
+
+test('something that is not originChats is not taken for it', async () => {
+  class WS { constructor() { queueMicrotask(() => this.onmessage?.({ data: '{"type":"hello"}' })); } close() {} }
+  await assert.rejects(readHandshake(ORIGIN, WS), /not_an_instance/);
+});

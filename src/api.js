@@ -42,6 +42,7 @@ export function reportScopeError(data) { try { scopeHook?.(data || {}); } catch 
 async function instanceRequest(origin, rel, options, retry = true) {
   const c = registry.get(origin);
   if (!c?.session) throw Object.assign(new Error('instance_not_connected'), { status: 401 });
+  if (c.oc) return c.oc.request(rel, options); // an originChats server: its client answers instead (chat/oc/client.js)
   const form = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers = {
     ...(form ? {} : { 'Content-Type': 'application/json' }),

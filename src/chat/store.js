@@ -23,7 +23,8 @@ import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, op
 import { setInviteHomes } from './inviteLink.js';
 import { myIdOn } from './tokens.js';
 import { readChannel as readMsgCache, writeChannel as writeMsgCache, dropChannels as dropMsgCache } from './msgCache.js';
-import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress } from './instances.js';
+import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress, isOc } from './instances.js';
+import { ocText } from './oc/text.js';
 import { movedHome, hostedSlug } from './moved.js';
 import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAULT_HOMESERVER, resolve as resolveHomeserver, homeInfo, remoteToken, isOwnUrl, domainReportsUrl } from './homeserver.js';
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
@@ -2102,6 +2103,7 @@ export function tempFileInfo(url) {
 export const tempFileInfoNow = url => { const e = tempInfos.get(tempId(url)); return e && (e.v === 'gone' || Date.now() - e.at < TEMP_INFO_MS) ? e.v : undefined; };
 export const onTempInfo = fn => { tempSubs.add(fn); return () => tempSubs.delete(fn); };
 async function prepareAttachments(v, attachments) {
+  if (isOc(v.sid)) return attachments.map(a => ({ ...a, url: new URL(a.url, EMBER_ORIGIN).href })); // (originChats keeps the link: the file stays on Nookara)
   return prepareInstanceAttachments(attachments, instOf(v.sid), location.origin, a =>
     apiFetch(`/chat/media/import?sid=${v.sid}&cid=${v.cid}`, {
       method: 'POST', body: JSON.stringify({ url: a.url, name: a.name || 'attachment' }),
@@ -2114,7 +2116,7 @@ export async function uploadAttachment(v, file, opts = {}) {
   const plain = !!sdm && await plainFilesTo(sdm);
   if (sdm && !plain) return uploadSealed(sdm, file, opts);
   if (!sdm && isDmServer(v)) throw new Error('dm_not_found'); // (a DM I can't find the members of)
-  if (v.kind === 'channel' && isInst(v.sid)) {
+  if (v.kind === 'channel' && isInst(v.sid) && !isOc(v.sid)) {
     const fd = new FormData();
     fd.append('file', file);
     const d = await uploadFetch(`/chat/media/upload?sid=${v.sid}&cid=${v.cid}${plain && plainChosen() ? '&unencrypted=1' : ''}`, fd, opts);
@@ -2140,8 +2142,11 @@ const emojiUrlsOf = lists => {
   const urls = {};
   for (const sv of lists) for (const e of sv.emojis || []) if (e.url && !urls[e.eid]) urls[e.eid] = e.url;
   for (const e of state.personalEmojis?.list || []) if (e.url && !urls[e.eid]) urls[e.eid] = e.url; // (personal.js)
-  return urls;
+  return { ...extraEmojis, ...urls };
 };
+// emojis no list has: ones from other originChats servers in messages (oc/client.js)
+const extraEmojis = {};
+export function addEmojiUrls(urls) { Object.assign(extraEmojis, urls); set(s => ({ emojiUrls: { ...urls, ...s.emojiUrls } })); }
 // the kept lists, before anything has answered (opening Ember while a server is asleep or offline)
 function seedEmojis() {
   if (state.emojis) return;
@@ -2811,6 +2816,7 @@ export const DM_FAIL_TEXT = 'Failed to send this message due to the users privac
 export const DM_REQUEST_TEXT = 'Your message request was sent. You can message them once they accept.';
 export const dmErrorText = code => (code === 'dm_request_sent' ? DM_REQUEST_TEXT : code === 'user_blocked' || code === 'dm_privacy' ? DM_FAIL_TEXT : errorText(code));
 export function errorText(code) {
+  if (/^oc[_:]/.test(String(code))) return ocText(code); // (an originChats server said so)
   if (code === 'plain_files') return plainMine() ? "Files here only go encrypted. Click the lock at the top to turn encryption on, or send it without the file." : "They haven't set up encrypted DMs, so this file can't go encrypted. Remove it and send it again.";
   if (code === 'sender_no_keys') return 'Set up encrypted DMs to send messages.';
   if (code === 'cannot_dm_persona') return "This account doesn't take DMs.";

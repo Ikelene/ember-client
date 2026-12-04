@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { HsVerified } from './verifiedHomes.jsx';
 import { HomeChip } from './homeLabels.jsx';
-import { ArrowLeft, Bot, Compass, Globe, Search, ShieldCheck, Users, X } from 'lucide-react';
+import { ArrowLeft, Compass, Globe, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { loadDirectory, mergeGroups, filterGroups } from './directory.js';
 import { joinLabel } from './community.js';
 import { useChat } from './store.js';
@@ -12,6 +12,10 @@ import { initials } from './initials.js';
 import { BotGallery } from './BotGallery.jsx';
 import { EMBER_API } from '../compat.js';
 import { DISCOVER_TABS, isListedAdded, pickListed } from './discover.js';
+import { go } from './store.js';
+import { dialog } from './dialogs.js';
+import { OcChip } from './oc/OcMark.jsx';
+import { filterOc, loadOcDirectory } from './oc/directory.js';
 
 export function DiscoverSidebar({ tab, onTab }) {
   return (
@@ -39,18 +43,17 @@ export default function DiscoverPage({ onClose, tab: tabIn = 'servers', onTab })
         <div className="vc-disc-hero-in">
           <span className="vc-disc-kicker"><Compass size={15} /> Explore Ember</span>
           <h1>Discovery</h1>
-          <p>{tab === 'servers' ? 'Find communities to join, grouped by the homeserver they live on. Every server here lists itself in the directory.' : 'Bots approved by Nookara staff. Verified bots were looked at before they were listed.'}</p>
-          {tab === 'servers' && (
+          <p>{tab === 'servers' ? 'Find communities to join, grouped by the homeserver they live on. Every server here lists itself in the directory.' : tab === 'originchats' ? 'Servers on originChats, a different chat platform, that let you in with your Nookara account. Some things are limited there.' : 'Bots approved by Nookara staff. Verified bots were looked at before they were listed.'}</p>
+          {tab !== 'bots' && (
             <label className="vc-disc-search"><Search size={18} /><input autoFocus placeholder="Search servers by name, description or tag" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear"><X size={16} /></button>}</label>
           )}
           <div className="vc-disc-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'servers'} className={tab === 'servers' ? 'on' : ''} onClick={() => setTab('servers')}><Globe size={15} /> Servers</button>
-            <button type="button" role="tab" aria-selected={tab === 'bots'} className={tab === 'bots' ? 'on' : ''} onClick={() => setTab('bots')}><Bot size={15} /> Bots</button>
+            {DISCOVER_TABS.map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}><Icon size={15} /> {label}</button>)}
           </div>
         </div>
       </header>
       <div className="vc-disc-content">
-        {tab === 'servers' ? <ServerResults q={q} onClose={onClose} /> : <div className="vc-disc-bots"><BotGallery /></div>}
+        {tab === 'servers' ? <ServerResults q={q} onClose={onClose} /> : tab === 'originchats' ? <OcResults q={q} onClose={onClose} /> : <div className="vc-disc-bots"><BotGallery /></div>}
       </div>
     </div>
   );
@@ -113,6 +116,50 @@ function ServerResults({ q, onClose }) {
         </section>
       ))}
       {d?.has_more && <div className="vc-disc-more"><button type="button" className="btn btn-surface" onClick={() => load((d.page || 1) + 1)}>Load more</button></div>}
+    </>
+  );
+}
+
+// originChats servers that take accounts from other platforms. Each is asked whether it does, so they come in as they answer.
+function OcResults({ q, onClose }) {
+  const [rows, setRows] = useState([]);
+  const [state, setState] = useState('loading'); // loading | done | failed
+  const servers = useChat(s => s.servers);
+  useEffect(() => {
+    let on = true;
+    loadOcDirectory(r => on && setRows(r)).then(() => on && setState('done'), () => on && setState('failed'));
+    return () => { on = false; };
+  }, []);
+  const list = filterOc(rows, q);
+  const open = r => { const s = servers.find(x => x.inst === r.origin); if (s) { onClose(); go({ kind: 'server', sid: s.sid }); } else dialog('oc-join', null, { origin: r.origin, info: r.info }); };
+  return (
+    <>
+      <div className="vc-disc-count">{state === 'loading' ? <span className="oc-checking"><i className="vc-ring" aria-hidden="true" /> Checking which servers take Nookara accounts</span> : state === 'done' ? `${list.length} server${list.length === 1 ? '' : 's'} you can join with your Nookara account` : ''}</div>
+      {state === 'loading' && !rows.length && <div className="vc-disc-grid">{Array.from({ length: 3 }, (_, i) => <div key={i} className="vc-disc-card skel" />)}</div>}
+      {state === 'failed' && <div className="vc-empty-note">Couldn't load originChats' directory. Try again in a bit.</div>}
+      {state === 'done' && !list.length && <div className="vc-empty-note">{q.trim() ? 'No servers match that.' : 'No originChats servers take Nookara accounts right now.'}</div>}
+      <div className="vc-disc-grid">
+        {list.map((r, i) => {
+          const added = servers.some(s => s.inst === r.origin);
+          return (
+            <div key={r.key} className="vc-disc-card vl-rise" style={{ '--i': Math.min(i, 12) }}>
+              <div className="vc-disc-banner" style={{ '--hue': hueOf(r.name) }}>{safeImg(r.banner_url) && <img src={r.banner_url} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}</div>
+              <OcChip className="on-banner" />
+              <span className="vc-srv-ico lg">{safeImg(r.icon_url) ? <img src={r.icon_url} alt="" /> : initials(r.name)}</span>
+              <div className="vc-disc-body">
+                <b>{r.name}</b>
+                <small className="vc-disc-host"><Globe size={11} /> {r.host}</small>
+                <p>{r.description || 'No description.'}</p>
+                {r.tags.length > 0 && <div className="vc-disc-tags">{r.tags.slice(0, 6).map(t => <span key={t} className="vc-chip">{t}</span>)}</div>}
+                <div className="vc-disc-foot">
+                  <span>{r.owner ? `Run by ${r.owner}` : ''}</span>
+                  <button type="button" className={`btn ${added ? 'btn-surface' : 'btn-primary'}`} onClick={() => open(r)}>{added ? 'Open' : joinLabel(r.join_policy, 'Join')}</button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }

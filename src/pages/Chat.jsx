@@ -7,6 +7,8 @@ import { useInboxCount } from '../chat/inboxCount.js';
 import DiscoverPage, { DiscoverSidebar } from '../chat/DiscoverPage.jsx';
 
 import { TooltipHost } from '../chat/Tooltip.jsx';
+import { OcAbout, OcInvite, OcJoin } from '../chat/oc/OcDialogs.jsx';
+import { isOc } from '../chat/instances.js';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
 import { viewPicture, copyImage, downloadImage } from '../chat/mediaViewer.js';
 import { VoicePanel, VoiceView, DmCallBar, DmCallButton, IncomingCalls } from '../chat/VoiceParts.jsx';
@@ -675,7 +677,7 @@ function ChatPage() {
 
       <main className="vc-main">
         {signedIn && <ReconnectPopup />}
-        {signedIn && <SigningBanner />}
+        {signedIn && !isOc(view.sid || view.inst) && <SigningBanner />}
         <RestrictedBar />
         <ReadOnlyBar />
         <LegacyReadOnlyBar />
@@ -778,7 +780,9 @@ function ChatPage() {
       {dialog?.kind === 'setup' && <SetupWizard origin={dialog.origin} name={dialog.name} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'create-server' && <CreateOnHomeserver start={dialog.tab || 'join'} onClose={() => setDialog(null)} />}
 
-      {dialog?.kind === 'invite' && <Invite sid={dialog.sid || view.sid} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'invite' && (isOc(dialog.sid || view.sid) ? <OcInvite sid={dialog.sid || view.sid} onClose={() => setDialog(null)} /> : <Invite sid={dialog.sid || view.sid} onClose={() => setDialog(null)} />)}
+      {dialog?.kind === 'oc-join' && <OcJoin key={dialog.origin} origin={dialog.origin} info={dialog.info} invite={dialog.invite} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'oc-about' && <OcAbout origin={dialog.origin} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'invite-join' && <JoinInvite code={dialog.code} inst={dialog.inst} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'address-invite' && <AddressInvite address={dialog.address} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'add-account' && <AddAccount onClose={() => setDialog(null)} />}

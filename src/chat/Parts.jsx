@@ -16,6 +16,8 @@ import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
 import { inviteLinkFor, fullHandle, nookaraDomain } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
+import { OcChip, OcIcon } from './oc/OcMark.jsx';
+import { OcStrip } from './oc/OcDialogs.jsx';
 import { useServerHome } from './serverHome.js';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
 import { nookaraDmRows } from './social.js';
@@ -260,7 +262,7 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
     const muted = s && isMuted(s.sid);
     const ask_ = async () => { if (await ask({ title: `Remove ${split ? homeDomainOf(inst, s) : name}?`, text: `${inst.v2 ? homeDomainOf(inst, s) : inst.host} leaves your server list${split ? ', with every server you are in on it,' : ''}${getToken() ? ' on every device' : ''}. Your account there stays as it is - you can add it again any time.`, confirm: 'Remove from list', danger: true })) removeInstance(inst.origin); };
     return (
-      <RailItem key={rail} dnd={dnd(rail)} hs={hsBadge(homeDomainOf(inst, s), inst.homeserver?.icon_url || null)} active={active} unread={!active && !!s && loudUnreadOf(s)} title={`${name} · ${inst.v2 ? homeDomainOf(inst, s) : inst.host}`} server={s?.sid} style={{ '--i': legacy.length + i }}
+      <RailItem key={rail} dnd={dnd(rail)} hs={inst.oc ? { oc: true } : hsBadge(homeDomainOf(inst, s), inst.homeserver?.icon_url || null)} active={active} unread={!active && !!s && loudUnreadOf(s)} title={`${name} · ${inst.v2 ? homeDomainOf(inst, s) : inst.host}${inst.oc ? ' · originChats server' : ''}`} server={s?.sid} style={{ '--i': legacy.length + i }}
         status={inst.status !== 'open' ? inst.status : null} sleep={inst.sleep} badge={s && !muted ? (s.mentions || 0) + (srvMentions[s.sid] || 0) : 0}
         onClick={() => go(s && inst.status === 'open' ? { kind: 'server', sid: s.sid } : { kind: 'instance', inst: inst.origin, ...(split ? { then: { kind: 'server', sid: s.sid } } : {}) })}
         onContextMenu={e => instanceMenu(e, inst, s, {
@@ -304,8 +306,9 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
 }
 // the homeserver badge on a rail icon: its icon, else the first letters of its domain on a color of its own
 const hsHue = d => [...String(d)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-function RailHome({ domain, icon }) {
+function RailHome({ domain, icon, oc }) {
   const [bad, setBad] = useState(false);
+  if (oc) return <i className="vc-rail-hs oc" aria-hidden="true"><OcIcon size={13} /></i>; // (an originChats server: always marked)
   const label = String(domain || '').replace(/^(www|chat)\./, '').split(/[.:]/)[0].slice(0, 2);
   return <i className="vc-rail-hs" aria-hidden="true" style={{ '--hs-color': `hsl(${hsHue(domain)} 45% 38%)` }}>{icon && !bad ? <img src={icon} alt="" onError={() => setBad(true)} /> : label}</i>;
 }
@@ -337,6 +340,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const liveMentions = useChat(s => s.mentions);
   const instances = useChat(s => s.instances);
   const home = useServerHome(sid); // the homeserver it lives on, under its name
+  const oc = isInst(sid) && !!instances.find(i => i.origin === instOf(sid))?.oc; // an originChats server: marked, with what's limited there
   useChat(s => s.notify); // redraw when mute / notification settings change
   const [menu, setMenu] = useState(false);
   const listRef = useRef(null);
@@ -441,7 +445,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
       <div className={`vc-side-head${d.server.banner ? ' banner' : ''}`} ref={menuRef} onContextMenu={e => serverMenu(e, d.server, { onInvite, onSettings, onLeave, admin: canSettings })}>
         {d.server.banner && <img className="vc-side-banner" src={d.server.banner} alt="" />}
         <button type="button" className="vc-side-title" onClick={() => setMenu(m => !m)}>
-          <span className="vc-side-tname"><span>{d.server.name}</span><HomeChip domain={home} title={`${d.server.name} lives on the homeserver ${home}`} /></span><ChevronDown size={16} className={menu ? 'flip' : ''} />
+          <span className="vc-side-tname"><span>{d.server.name}</span>{oc ? <span className="oc-home"><OcChip /><HomeChip domain={home} title={`${d.server.name} runs on ${home}`} /></span> : <HomeChip domain={home} title={`${d.server.name} lives on the homeserver ${home}`} />}</span><ChevronDown size={16} className={menu ? 'flip' : ''} />
         </button>
         {/* Modern: quick actions on the banner (Classic keeps just the menu) */}
         <span className="vc-side-acts">
@@ -463,6 +467,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
       <div className="vc-side-scroll">
       <UnreadPills listRef={listRef} />
       <div className="vc-side-list" ref={listRef} onContextMenu={e => { if (canChannels && e.target === e.currentTarget) openMenu(e, [{ label: 'Create channel', icon: Plus, onClick: () => onChannel(null) }, { label: 'Create category', icon: FolderPlus, onClick: newCategory }]); }}>
+        {oc && <OcStrip origin={instOf(sid)} />}
         {d.server.description && <p className="vc-side-desc">{d.server.description}</p>}
         {groups.map(g => (g.name ? (g.list.length || canChannels || instAdmin) : (g.list.length || drag?.kind === 'channel')) && (
           <div key={g.name || '-'} className={`vc-cat${drag?.kind === 'category' && drag.id === g.name ? ' dragging' : ''}`}>

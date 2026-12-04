@@ -4,7 +4,7 @@ import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuI
 import { CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
 import { homeDomainOf, homeLine } from './homeservers.js';
-import { setInstancePrefs } from './instances.js';
+import { isOc, setInstancePrefs } from './instances.js';
 import { chanKey } from './dmPinsCore.js';
 import { pinMenuItems } from './dmPinActions.js';
 import { plainText } from './tokens.js';
@@ -55,8 +55,8 @@ function notifyItems(target, isChannel) {
     { label: 'Notifications', sub: [
       ...levels.map(([v, label]) => ({ label, checked: (n.level || (isChannel ? 'default' : 'mentions')) === v, onClick: () => setNotify(target, { level: v }) })),
       'sep',
-      { label: 'Push notifications', hint: 'When Ember is closed', checked: n.push !== false, onClick: () => setNotify(target, { push: n.push === false }) },
-    ] },
+      !isOc(target) && { label: 'Push notifications', hint: 'When Ember is closed', checked: n.push !== false, onClick: () => setNotify(target, { push: n.push === false }) },
+    ].filter(Boolean) },
   ];
 }
 
@@ -120,12 +120,13 @@ export function instanceMenu(e, inst, srv, opts) {
     srv && 'sep',
     ...(srv ? notifyItems(srv.sid, false) : []),
     // Nookara's push consent for this server (it pushes to me through Nookara only while it's in my list, unmuted, push on)
-    getState().signedIn && inst.prefs && { label: 'Push through Nookara', icon: BellRing, sub: [
+    getState().signedIn && inst.prefs && !inst.oc && { label: 'Push through Nookara', icon: BellRing, sub: [
       { label: 'Push notifications from this server', hint: 'When Ember is closed', checked: inst.prefs.push, onClick: () => setInstancePrefs(inst.origin, { push: !inst.prefs.push }) },
       { label: 'Mute this server', hint: 'No pushes from it at all', checked: inst.prefs.muted, onClick: () => setInstancePrefs(inst.origin, { muted: !inst.prefs.muted }) },
     ] },
-    (srv || (getState().signedIn && inst.prefs)) && 'sep',
+    (srv || (getState().signedIn && inst.prefs && !inst.oc)) && 'sep',
     here && { label: 'Invite people', icon: UserPlus, onClick: onInvite },
+    inst.oc && { label: 'About originChats servers', icon: Info, onClick: () => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'oc-about', origin: inst.origin } })) },
     here && inst.user && canNick(srv.sid, true) && { label: 'Change nickname', icon: Pencil, onClick: () => changeNick(srv.sid, getState().members[srv.sid]?.find(x => x.id === inst.user.id) || { ...inst.user, nick: null }, true) },
     admin && { label: 'Server settings', icon: Settings, onClick: onSettings },
     here && srv.invite && { label: 'Copy invite link', icon: Link2, onClick: () => copy(inviteLinkFor(srv.sid, srv.invite), 'Invite link copied') },
@@ -193,7 +194,7 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
     saveUrl && getState().signedIn && { label: 'Save to Saved Media', icon: BookmarkPlus, onClick: () => saveToMedia(saveUrl, mediaName) },
     onInfo && { label: 'Message info', icon: Info, onClick: onInfo }, // Manage messages: the real sender (aliases included)
     view.dm && sdmReportRoute(view, m) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportSdmMessage(view, m) },
-    !view.dm && view.kind === 'channel' && isInst(view.sid) && !canEdit && !m.system && /^\d+$/.test(String(m.id)) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportTo(view.sid, { message_id: m.id }, 'this message', { target: m.author, message: m }) },
+    !view.dm && view.kind === 'channel' && isInst(view.sid) && !isOc(view.sid) && !canEdit && !m.system && /^\d+$/.test(String(m.id)) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportTo(view.sid, { message_id: m.id }, 'this message', { target: m.author, message: m }) },
     canReportDm(view, m, getState().me?.username) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportDmMessage(view, m) },
   ].flat().filter(Boolean);
   openMenu(e, [
@@ -235,8 +236,8 @@ export function userMenu(e, username, { onProfile, sid, extra = [] } = {}) {
     ...profileMenuItems(sid, username),
     ...roleMenuItems(sid, username),
     ...modMenuItems(sid, username),
-    ...(sid && isInst(sid) && !isMe && member ? flagMenuItems(memberWho(sid, member), member.display_name || username) : []),
-    sid && isInst(sid) && !isMe && member && !member.bot && { label: 'Report', icon: Flag, danger: true, onClick: () => reportTo(sid, { user_id: member.id }, `@${username}`, { target: member }) },
+    ...(sid && isInst(sid) && !isOc(sid) && !isMe && member ? flagMenuItems(memberWho(sid, member), member.display_name || username) : []),
+    sid && isInst(sid) && !isOc(sid) && !isMe && member && !member.bot && { label: 'Report', icon: Flag, danger: true, onClick: () => reportTo(sid, { user_id: member.id }, `@${username}`, { target: member }) },
     !isMe && !local && username !== 'System' && { label: blocked ? 'Unblock' : 'Block', icon: Ban, danger: !blocked, onClick: () => toggleBlock(username, blocked) },
     ...extra,
     'sep',

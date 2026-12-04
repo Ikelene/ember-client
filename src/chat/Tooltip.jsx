@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { AtSign, Globe, TriangleAlert, Info, ShieldAlert, CircleCheck } from 'lucide-react';
 import { useChat, statusOf, loadMembers } from './store.js';
 import { NOOKARA } from './ids.js';
+import { OcIcon } from './oc/OcMark.jsx';
 import { AliasTip } from './Alias.jsx';
 import { ViaTip } from './ClientVia.jsx';
 
@@ -127,6 +128,7 @@ function ServerTip({ sid }) {
     <div className="vc-tip-server">
       <b>{s.name}</b>
       {s.inst && s.inst !== NOOKARA && <em className="vc-tip-host"><Globe size={11} />{st.instances?.find(i => i.origin === s.inst)?.homeserver?.domain || s.inst.replace(/^https?:\/\//, '')}</em>}
+      {st.instances?.find(i => i.origin === s.inst)?.oc && <em className="vc-tip-host oc-tip"><OcIcon size={12} />originChats server, some things are limited</em>}
       <span>
         {online != null && <><i className="dot on" />{online} online</>}
         <i className="dot" />{s.member_count} member{s.member_count === 1 ? '' : 's'}

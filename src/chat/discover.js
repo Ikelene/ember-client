@@ -1,11 +1,12 @@
 import { Globe, Bot } from 'lucide-react';
+import { OcIcon } from './oc/OcMark.jsx';
 import { normOrigin, K } from './ids.js';
 import { joinByAddress, joinAndOpen } from './instances.js';
 import { go } from './store.js';
 
 // While Discovery is open the sidebar lists its sections (Servers, Bots) instead of the last server's channels (Ikelene
 // 2026-11-16); Chat.jsx keeps which one is open, so the sidebar and the tabs under the header stay in step.
-export const DISCOVER_TABS = [['servers', 'Servers', Globe], ['bots', 'Bots', Bot]];
+export const DISCOVER_TABS = [['servers', 'Servers', Globe], ['originchats', 'originChats', OcIcon], ['bots', 'Bots', Bot]];
 
 // a server on a homeserver with many: I'm in it when its own key is in my list; an older one is its whole address
 const listedSid = r => { const url = normOrigin(r.url); return url && r.sid ? K(url, r.sid) : null; };

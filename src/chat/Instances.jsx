@@ -13,6 +13,8 @@ import { PlatformIcon } from './platforms.jsx';
 import { discover, nookaraSession, localSession, addInstance, loginInstance, instanceConn, refreshInstance, joinCommunity, joinByAddress, hostOf, canHomeConnect, homeConnect, nookaraSignsIn } from './instances.js';
 import { communityOf, hasSeveral, parseAddress, anyInvite } from './addresses.js';
 import { K } from './ids.js';
+import { dialog } from './dialogs.js';
+import { parseOcInvite } from './oc/text.js';
 import { startSignIn, hasNookara } from './session.js';
 import { UnsavedBar } from './unsaved.jsx';
 
@@ -78,12 +80,15 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
   const member = found && !isHub && mine.find(m => m.inst === found.origin && (server == null || m.sid === K(found.origin, server)));
 
   async function look(value = text) {
+    const oc = parseOcInvite(value); // (https://originchats.com/invite/...)
+    if (oc) { onClose(); dialog('oc-join', null, oc); return; }
     const at = anyInvite(value); // an invite link (any form): the homeserver behind it says which server
     if (at) { onClose(); joinByAddress(at); return; }
     if (parseAddress(value)) { setErr("Servers don't have addresses any more. Ask someone in it for an invite link."); return; }
     setBusy(true); setErr('');
     try {
       const d = await discover(value);
+      if (d.info.oc) { onClose(); dialog('oc-join', null, { origin: d.origin, info: d.info, invite }); return; } // an originChats server: its own pop-up says what's limited
       setFound(d); setText(d.origin);
       // on a homeserver session: my homeserver, or one that lets other homeservers' accounts in, connects with my account right away
       if (!instanceConn(d.origin)?.session && canHomeConnect(d.origin, d.info) && d.info.claimed !== false) {

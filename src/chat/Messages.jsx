@@ -5,6 +5,7 @@ import { signedOnHost } from './signing-payload.js';
 import { canIn } from './channelPerms.js';
 import { apiFetch } from '../api.js';
 import { instOpt, isInst, instOf, NOOKARA } from './ids.js';
+import { isOc } from './instances.js';
 import { isLegacyMessage } from './tokens.js';
 import { sigId } from './signing.js';
 import { VideoPlayer, AudioPlayer, VoicePlayer } from './MediaPlayer.jsx';
@@ -356,7 +357,7 @@ function authorKey(a) {
 // Nookara people on an instance server can sign what they send. A message from one that carries no signature can't be tied to
 // their account: it gets the "Not signed" shield, but keeps their picture and colours (Ikelene 2026-11-13). Only a signature that
 // doesn't match takes those away. (Local accounts, bots, webhooks, system lines and Nookara's own servers are exempt.)
-const isUnsigned = m => !!m.inst && isNookara(m.author?.kind) && !m.signature && !m.author.bot && !m.author.webhook && !m.system && (!m.pending || m.unsigned) && !m.ephemeral;
+const isUnsigned = m => !!m.inst && !isOc(m.inst) /* (nobody can sign on an originChats server) */ && isNookara(m.author?.kind) && !m.signature && !m.author.bot && !m.author.webhook && !m.system && (!m.pending || m.unsigned) && !m.ephemeral;
 // 'unsigned' | 'bad' | null: should this message's author picture / colour be withheld?
 function useDistrust(m) {
   const v = useChat(s => (m.signature ? s.sigs[sigId(m)] : null));
@@ -1136,7 +1137,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     ta.current?.focus({ preventScroll: true });
   }
   // DMs, group chats and Nookara-hosted channels send files to Nookara (account or temporary storage); instance communities keep their own
-  const onNookara = !(view.kind === 'channel' && isInst(view.sid));
+  const onNookara = !(view.kind === 'channel' && isInst(view.sid)) || isOc(view.sid); // (an originChats server takes links to files on Nookara)
   // the biggest file this conversation takes (MB): an instance community says so itself; on Nookara it depends on where it goes
   function uploadCap(dest) {
     if (!onNookara) return getState().detail[view.sid]?.server.my_upload_max_mb || getState().detail[view.sid]?.server.upload_max_mb || 25; // (my_: with my roles)
