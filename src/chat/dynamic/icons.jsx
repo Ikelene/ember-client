@@ -6,7 +6,7 @@ import {
   Map as MapIcon, MapPin, Megaphone, MessageCircle, Mic, Minus, Monitor, Moon, Music, Network, Package, Palette, Pause, Pencil, Phone, Pickaxe, Pin, Play, Plug, Plus,
   Power, Puzzle, Radio, RefreshCw, Rocket, Save, ScrollText, Search, Send, Server, Settings, Shield, ShoppingCart, Shuffle, Skull, Sparkles, Square, Star, StopCircle, Sun,
   Sword, Swords, Tag, Terminal, Thermometer, ThumbsDown, ThumbsUp, Ticket, Timer, Trash2, Trophy, Tv, Unlink, Upload, User, UserPlus, Users, Video, Volume2, Wifi, Wrench,
-  X, Zap,
+  X, Zap, Disc, FastForward, ListMusic, MicOff, Repeat, Rewind, SkipBack, SkipForward, Volume1, VolumeX,
 } from 'lucide-react';
 
 const ICONS = {
@@ -23,6 +23,8 @@ const ICONS = {
   'stop-circle': StopCircle, sun: Sun, sword: Sword, swords: Swords, tag: Tag, terminal: Terminal, thermometer: Thermometer, 'thumbs-down': ThumbsDown,
   'thumbs-up': ThumbsUp, ticket: Ticket, timer: Timer, 'trash-2': Trash2, trophy: Trophy, tv: Tv, unlink: Unlink, upload: Upload, user: User, 'user-plus': UserPlus,
   users: Users, video: Video, 'volume-2': Volume2, wifi: Wifi, wrench: Wrench, x: X, zap: Zap,
+  disc: Disc, 'fast-forward': FastForward, 'list-music': ListMusic, 'mic-off': MicOff, repeat: Repeat, rewind: Rewind, 'skip-back': SkipBack, 'skip-forward': SkipForward,
+  'volume-1': Volume1, 'volume-x': VolumeX,
 };
 export function PluginIcon({ name, size = 16, className }) {
   const I = Object.hasOwn(ICONS, name || '') ? ICONS[name] : null;

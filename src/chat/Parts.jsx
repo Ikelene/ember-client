@@ -4,6 +4,7 @@ import { Handle } from './Handle.jsx';
 import { StatusLink } from './StatusLink.jsx';
 import { isDesktopApp } from './emberLogo.js';
 import { EmberLogo } from './EmberLogo.jsx';
+import { StatusStack } from './StatusStack.jsx';
 import { VoiceChannelUsers, QuickVoiceBtns } from './VoiceParts.jsx';
 import { joinVoice } from './voice.js';
 import { openLinkChannel } from './channelTypes.js';
@@ -40,7 +41,7 @@ import { homeDomainOf, openHomeserverSettings } from './homeservers.js';
 import { removeInstance, reorderInstances, reconnect as reconnectInstance, disconnectInstance } from './instances.js';
 import { startSignIn } from './session.js';
 import { useHomeSession } from './homeSessions.js';
-import { Avatar, RoleChip, BlockedMark } from './Profile.jsx';
+import { Avatar, RoleChip, BlockedMark, StatusSq } from './Profile.jsx';
 import { BridgedSections } from './BridgedMembers.jsx';
 import { subtitle, subtitleText, STATUS_LABEL, openProfileEditor } from './profiles.jsx';
 import { ProfileFieldsTip } from './ProfileFields.jsx';
@@ -1000,16 +1001,19 @@ export function UserPanel({ onSettings, onEditProfile, onFields }) {
   if (!me) return null;
   const status = p?.status || 'online';
   return (
-    <div className="vc-me" ref={ref} data-pop="1">
-      <button type="button" className={`vc-me-who${pop ? ' on' : ''}`} aria-expanded={!!pop} onClick={() => setPop(x => (x ? null : ref.current.getBoundingClientRect()))} title="Your profile and status">
-        <Avatar user={me} size={36} status={showConn ? 'offline' : status} />
-        <span className="vc-me-txt">
-          <b><NameText u={{ username: me.username }} fallback={me.username} /></b>
-          <small title={subtitleText(p) || STATUS_LABEL[status]}>{showConn ? (conn === 'closed' ? 'Reconnecting...' : 'Connecting...') : <Handle handle={fullHandle(me.username)} />}</small>
-        </span>
-      </button>
-      <QuickVoiceBtns />
-      {gear}
+    <div className="vc-me st" ref={ref} data-pop="1">
+      <StatusStack activities={p?.activities} />
+      <div className="vc-me-base">
+        <button type="button" className={`vc-me-who${pop ? ' on' : ''}`} aria-expanded={!!pop} onClick={e => { const at = e.currentTarget.parentNode.getBoundingClientRect(); setPop(x => (x ? null : at)); }} title="Your profile and status">
+          <StatusSq status={showConn ? 'offline' : status} username={me.username} />
+          <span className={`vc-me-txt${p?.custom ? '' : ' quiet'}`}>
+            <b title={p?.custom || undefined}>{p?.custom || STATUS_LABEL[status]}</b>
+            <small>{showConn ? (conn === 'closed' ? 'Reconnecting...' : 'Connecting...') : p?.custom ? STATUS_LABEL[status] : <Handle handle={fullHandle(me.username)} />}</small>
+          </span>
+        </button>
+        <QuickVoiceBtns />
+        {gear}
+      </div>
       {!pop && <ProfileFieldsTip onOpen={onFields} />}
       {pop && <MePopout anchor={pop} onClose={() => setPop(null)} onEditProfile={onEditProfile} onCustomStatus={() => { setPop(null); setCustomOpen(true); }} />}
       {custom && <CustomStatus current={p?.custom || ''} onClose={() => setCustomOpen(false)} />}

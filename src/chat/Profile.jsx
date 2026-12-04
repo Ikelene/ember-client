@@ -25,6 +25,7 @@ import { ManageFacts } from './ClientVia.jsx';
 import { useInstClients } from './clientVia.js';
 import { MaskIcon } from './Alias.jsx';
 import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
+import { playhead } from './activityUi.js';
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
@@ -110,25 +111,26 @@ export function RoleChip({ role }) {
   return null;
 }
 
+// an activity's own mark, for when it has no picture
+export function ActivityIcon({ a, size = 20 }) {
+  const I = a.platform === '3ds' ? Icon3DS : ACT_ICON[a.type] || Gamepad2;
+  return <I size={size} className={a.platform === '3ds' ? 'vc-3ds' : undefined} />;
+}
 // an activity, as a little box (the "rich presence")
 export function ActivityCard({ a, compact = false }) {
   // Keep the render clock explicit: Spotify corrects this every poll, while
   // the card visibly advances its sampled playhead once per second in between.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const Icon = a.platform === '3ds' ? Icon3DS : (ACT_ICON[a.type] || Gamepad2);
   const plat = onPlatform(a);
   const duration = Number(a.duration) || 0;
-  const sampled = Number(a.progress);
-  const sampledAt = Number(a.progress_at);
-  const progressBase = Number.isFinite(sampled) && sampledAt > 0 ? sampled + Math.max(0, now - sampledAt) : now - Number(a.since || now);
-  const progress = duration ? Math.min(duration, Math.max(0, progressBase)) : 0;
+  const progress = playhead(a, now);
   const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   return (
     <div className={`vc-act${compact ? ' compact' : ''}${a.type === 'listening' ? ' listen' : ''}`}>
       <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : a.type === 'custom' ? 'Activity' : (VERB[a.type] || 'Playing')}{a.app ? <span> via {a.app}</span> : null}</div>
       <div className="vc-act-row">
-        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <Icon size={compact ? 20 : 26} className={plat ? 'vc-3ds' : undefined} />}</span>
+        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 20 : 26} />}</span>
         <span className="vc-act-txt">
           <b>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> : a.name}</b>
           {a.details && <span>{a.details}</span>}

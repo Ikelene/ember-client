@@ -10,7 +10,7 @@ import './dynamic.css';
 
 const Ctx = createContext(null);
 const ERRORS = {
-  bot_offline: "That bot isn't online right now.", unknown_action: 'This just changed. Have another look and try again.', action_disabled: "That can't be used right now.", plugin_offline: "The plugin isn't connected right now.",
+  app_offline: "That app isn't connected any more.", app_timeout: "The app didn't answer in time.", bot_offline: "That bot isn't online right now.", unknown_action: 'This just changed. Have another look and try again.', action_disabled: "That can't be used right now.", plugin_offline: "The plugin isn't connected right now.",
   plugin_timeout: "The plugin didn't answer in time.", invalid_values: 'Check what you filled in.', rate_limited: 'Slow down a little.', too_many_plugins: 'This server already has as many plugins as it can.',
   not_connected: "That plugin isn't connected any more.", already_linked: 'That plugin was just linked somewhere else.', not_linked: "That plugin isn't linked here any more.", plugin_not_linked: "That plugin isn't linked here any more.",
 };
@@ -139,12 +139,12 @@ function Options({ n, many }) {
 // ── what can be pressed ──
 const STYLE = { primary: 'btn btn-primary', secondary: 'btn btn-surface', danger: 'btn btn-danger', link: 'dy-linkbtn' };
 function Button({ n }) {
-  const { press, busy, offline } = useContext(Ctx), mine = busy === n.id;
+  const { press, busy, offline, icons } = useContext(Ctx), mine = !!n.id && busy === n.id;
   const off = n.disabled || (n.id && (!!busy || offline));
   return (
-    <button type="button" className={`dy-btn ${STYLE[n.style] || STYLE.secondary}${mine ? ' busy' : ''}`} disabled={off} title={n.url || (n.id && offline ? ERRORS.plugin_offline : undefined)}
+    <button type="button" className={`dy-btn ${icons ? `ic s-${n.style || 'secondary'}` : STYLE[n.style] || STYLE.secondary}${mine ? ' busy' : ''}`} disabled={off} title={icons ? n.label : n.url || (n.id && offline ? ERRORS.plugin_offline : undefined)} aria-label={icons ? n.label : undefined}
       onClick={() => (n.url ? openUrl(n.url) : n.copy !== undefined ? copyText(n.copy) : press(n))}>
-      {mine ? <i className="dy-spin" aria-hidden="true" /> : <PluginIcon name={n.icon} size={15} />}<span>{n.label}</span>{n.url && <ExternalLink size={13} aria-hidden="true" />}
+      {mine ? <i className="dy-spin" aria-hidden="true" /> : <PluginIcon name={n.icon} size={icons ? 17 : 15} />}{!icons && <><span>{n.label}</span>{n.url && <ExternalLink size={13} aria-hidden="true" />}</>}
     </button>
   );
 }
@@ -259,15 +259,15 @@ function Nodes({ list }) {
 }
 const Part = ({ n }) => (Object.hasOwn(DRAW, n.type) ? DRAW[n.type](n) : n.children ? <Nodes list={n.children} /> : null);
 
-// nodes: what to draw. act(body): sends an action -> the answer. scope: whose typed text this is. logs / older: for log parts
-export function Parts({ nodes, act, scope, logs, older, offline = false, className = '', gap = 'medium' }) {
+// icons: buttons are only their icon (a status row). nodes: what to draw. act(body): sends an action -> the answer. scope: whose typed text this is. logs / older: for log parts
+export function Parts({ nodes, act, scope, logs, older, offline = false, icons = false, className = '', gap = 'medium' }) {
   const [typed, setTyped] = useState({}), [errors, setErrors] = useState({}), [busy, setBusy] = useState(null);
   const last = useRef(nodes), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const now = last.current === nodes ? typed : keepTyped(last.current, nodes, typed);
   useEffect(() => { const before = last.current; if (before === nodes) return; last.current = nodes; setTyped(t => keepTyped(before, nodes, t)); }, [nodes]);
   const ctx = useMemo(() => ({
-    nodes, typed: now, errors, busy, offline, logs, older, scope,
+    nodes, typed: now, errors, busy, offline, icons, logs, older, scope,
     set: (n, v) => { setTyped(t => ({ ...t, [n.id]: v })); setErrors(({ [n.id]: _, ...e }) => e); },
     press: async (n, item) => {
       if (busy || offline) return;
@@ -288,6 +288,6 @@ export function Parts({ nodes, act, scope, logs, older, offline = false, classNa
       } catch (e) { if (alive.current && e.errors) setErrors(e.errors); toast(pluginError(e)); }
       if (alive.current) setBusy(null);
     },
-  }), [nodes, now, errors, busy, offline, logs, older, scope, act]);
+  }), [nodes, now, errors, busy, offline, icons, logs, older, scope, act]);
   return <Ctx.Provider value={ctx}><div className={`dy dy-col g-${gap} ${className}`}><Nodes list={nodes} /></div></Ctx.Provider>;
 }
