@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LEGACY_MENTION } from '../src/chat/linkPatterns.js';
+import { describeVia } from '../src/chat/appClients.js';
 import { viaLabel, viaTitle, sessionLine, sessionShort, sessionDetails, sessionKind, sessionIsIdle, mergeSessions } from '../src/chat/clientViaText.js';
 
 // the client is the Nookara App that sent it (appClients.js): its registry name, logo and verified mark
@@ -91,4 +92,13 @@ test('bot gateway connections: a bot icon, never a token name', () => {
   assert.equal(viaLabel({ kind: 'bot' }, lookup, true), 'Bot connection');
   assert.equal(viaLabel({ kind: 'bot', token: 'secret name' }, lookup, true), 'Bot connection');
   assert.equal(viaLabel({ kind: 'bot', url: 'https://bot.example' }, lookup, true), 'bot.example');
+});
+test('no app: the icon of its site, through Nookara; Apps, Ember and originChats keep theirs', () => {
+  assert.equal(describeVia({ url: 'https://client.example' }, lookup).icon, 'https://nookara.cc/media-proxy/favicon?host=client.example');
+  assert.equal(describeVia({ url: 'https://www.client.example', kind: 'desktop' }, lookup, true).icon, 'https://nookara.cc/media-proxy/favicon?host=www.client.example');
+  assert.equal(describeVia({ official: false, token: 'My bot' }, lookup).icon, null); // (no address: the plug / globe)
+  assert.equal(describeVia({ url: 'http://localhost:5173' }, lookup).icon, null);
+  assert.equal(describeVia({ app: SC, url: 'https://ikelene.net' }, lookup).icon, null); // (a registered App: its logo, never a site's icon)
+  assert.equal(describeVia({ url: 'https://nookara.cc' }, lookup).icon, 'https://nookara.cc/assets/e.png');
+  assert.equal(describeVia({ url: 'https://originchats.com' }, lookup).oc, true);
 });
