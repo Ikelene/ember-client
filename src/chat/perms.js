@@ -61,10 +61,26 @@ export const CHANNEL_ICONS = {
 
 // ── names: colour + role icon ──
 // the roles someone has in a server, highest first
+// Every name on screen asks this on every store update (useNameStyle), so it can't walk the member list each time:
+// a member list gets a by-name index once, and the answer for one member's roles is kept until the server's roles change.
+const byName = new WeakMap(); // members array -> Map(username -> member)
+const rolesCache = new WeakMap(); // server roles array -> WeakMap(member -> sorted roles)
+const NONE = [];
+export function memberNamed(list, username) {
+  if (!list) return undefined;
+  let idx = byName.get(list);
+  if (!idx) { idx = new Map(); for (const x of list) if (!idx.has(x.username)) idx.set(x.username, x); byName.set(list, idx); }
+  return idx.get(username);
+}
 export function rolesOf(sid, username, st = getState()) {
-  const m = st.members[sid]?.find(x => x.username === username);
-  const all = st.detail[sid]?.roles || [];
-  return all.filter(r => !r.is_default && m?.roles?.includes(r.rid)).sort((a, b) => b.position - a.position);
+  const m = memberNamed(st.members[sid], username);
+  const all = st.detail[sid]?.roles;
+  if (!all?.length || !m?.roles?.length) return NONE;
+  let per = rolesCache.get(all);
+  if (!per) { per = new WeakMap(); rolesCache.set(all, per); }
+  let got = per.get(m);
+  if (!got) { got = all.filter(r => !r.is_default && m.roles.includes(r.rid)).sort((a, b) => b.position - a.position); per.set(m, got); }
+  return got;
 }
 
 // their own accent colour (if the server allows it), else their highest coloured role

@@ -13,7 +13,7 @@ import { VoiceBar } from './VoiceNote.jsx';
 import { useVoiceRecorder } from './voiceRecorder.js';
 import { holdOutcome, isVoiceAtt, isVoiceLink } from './voice-note.js';
 import { viewMedia } from './mediaViewer.js';
-import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AudioLines, Eye, EyeOff, Reply, Pencil, Trash2, Copy, Plus, X, SmilePlus, Lock, SendHorizontal, AlertCircle, ImageIcon, CornerUpRight, Music, Film, ArrowRight, ArrowLeft, Webhook, Phone, Pin, ChevronUp, Star, Upload, CloudUpload, RotateCw, Camera } from 'lucide-react';
 import { Embeds } from './ChannelTypes.jsx';
@@ -83,7 +83,7 @@ import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUpload
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
 import { createScrollAnchor, scrollToMessage } from './scrollAnchor.js';
-import { getState, useChat, keyOf, loadMessages, loadNewer, jumpToMessage, sendMessage, setTyping, editMessage, deleteMessage, dropFailed, retryQueued, toast, errorText, dmErrorText, go, openLink, ask, askStripTracking } from './store.js';
+import { getState, useChat, keyOf, trimOpen, loadMessages, loadNewer, jumpToMessage, sendMessage, setTyping, editMessage, deleteMessage, dropFailed, retryQueued, toast, errorText, dmErrorText, go, openLink, ask, askStripTracking } from './store.js';
 import { cleanText, hasTracking } from './cleanLinks.js';
 import { isSpoiler, spoilerName, shownName, nameInLink } from './spoiler.js';
 import { renderBody, timeOf, stampOf, dayOf } from './text.jsx';
@@ -676,6 +676,25 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   );
 }
 
+// A row only draws again when something it shows changed. MessageList re-renders on every presence ping, member list
+// refresh and new message; without this every row (markdown, embeds, a dozen store reads each) ran again each time,
+// which is what made long channels heavy on phones. The callbacks it gets are stable (MessageList keeps them in refs).
+const sameRow = (a, b) => a.m === b.m && a.head === b.head && a.ctx === b.ctx && a.canMod === b.canMod && a.editing === b.editing && a.fresh === b.fresh && a.view === b.view && a.onReply === b.onReply && a.onUser === b.onUser && a.setEditing === b.setEditing;
+const MessageRow = memo(Message, sameRow);
+
+// who's in a server, minus their presence: the part of the member list a message row shows (mention names and colours).
+// Cached per list, so a presence update (a new list with the same people) doesn't redraw the conversation
+const memberSigs = new WeakMap();
+function memberSig(list) {
+  if (!list) return '';
+  let sig = memberSigs.get(list);
+  if (sig == null) {
+    sig = list.map(x => `${x.username}${x.nick || ''}${x.display_name || ''}${x.color || ''}${x.roles ? JSON.stringify(x.roles) : ''}`).join('');
+    memberSigs.set(list, sig);
+  }
+  return sig;
+}
+
 // a message that didn't go: from the outbox when it's there (it keeps its reply and files), else sent again as it was
 function retryFailed(view, m) {
   if (retryQueued(m.nonce)) return;
@@ -735,17 +754,22 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   const linkImages = useChat(s => s.settings.link_images);
   const roles = useChat(s => (view.sid ? s.detail[view.sid]?.roles : null));
   const blocks = useChat(s => s.blocks);
-  const members = useChat(s => (view.sid ? s.members[view.sid] : null));
+  const membersSig = useChat(s => (view.sid ? memberSig(s.members[view.sid]) : ''));
+  // the parent hands new callbacks on each of its renders: rows get stable ones that call the latest
+  const latest = useRef({});
+  latest.current = { onUser, onReply };
+  const rowOnUser = useCallback((...a) => latest.current.onUser?.(...a), []);
+  const rowOnReply = useCallback((...a) => latest.current.onReply?.(...a), []);
   const ctx = useMemo(() => ({
     me, canPost, canPin, canReact, channels, linkImages, roles, sid: view.sid || null, inst: view.sid ? instOf(view.sid) : NOOKARA,
-    onUser: (u, el) => onUser(u, el),
+    onUser: (u, el) => latest.current.onUser?.(u, el),
     onChannel: c => go({ kind: 'channel', sid: view.sid, cid: c.cid }),
     onLink: openLink,
     isBlocked: view.kind === 'channel' && blocks?.length ? n => isBlockedName(view.sid, n) : null, // @mentions of somebody I blocked
     // @mentions show the display name: the server's member (an Ember server's own name wins there), else Nookara's (displayNames.js)
     handleOf: view.kind === 'dm' || view.kind === 'group' || view.dm ? n => fullHandle(n, view.sid ? instOf(view.sid) : NOOKARA) : null, // in DMs: username@domain
-    personOf: n => members?.find(x => x.username.toLowerCase() === String(n).toLowerCase()) || (view.sid && isInst(view.sid) ? { username: n, kind: 'local', inst: true } : { username: n }),
-  }), [me, canPost, canPin, canReact, channels, view.sid, view.kind, view.dm, linkImages, roles, blocks, members]); // eslint-disable-line react-hooks/exhaustive-deps
+    personOf: n => (view.sid ? getState().members[view.sid] : null)?.find(x => x.username.toLowerCase() === String(n).toLowerCase()) || (view.sid && isInst(view.sid) ? { username: n, kind: 'local', inst: true } : { username: n }),
+  }), [me, canPost, canPin, canReact, channels, view.sid, view.kind, view.dm, linkImages, roles, blocks, membersSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // opening a conversation always starts at the bottom; unread messages get a "New" line and a banner at the top
   // to jump up to them (it goes away by itself after 5 s if you leave it)
@@ -851,7 +875,11 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     // (older ones load well before the top is reached, once you're reading back)
     if (box?.newer && !box.loading && el.scrollHeight - el.scrollTop - el.clientHeight < 1200) loadNewer(view);
     else if (!frozen && el.scrollTop < (anchor.current?.stuck ? 120 : 1200) && box?.hasMore && !box.loading) loadMessages(view, { older: true });
+    // back at the bottom after reading far back: the old pages go (they load again when you scroll up)
+    else if (!frozen && anchor.current?.stuck && list.length > 300) { clearTimeout(trimT.current); trimT.current = setTimeout(() => { if (anchor.current?.stuck) trimOpen(view); }, 1500); }
   }
+  const trimT = useRef(null);
+  useEffect(() => () => clearTimeout(trimT.current), [key]);
   // the button in the corner: glide down, then stay at the bottom. Scrolling yourself stops it
   const goDown = () => (box?.newer ? loadMessages(view, { present: true }) : anchor.current?.toBottom({ smooth: motionOK(scroller.current) }));
 
@@ -880,7 +908,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     if (!prev || new Date(prev.created_at).toDateString() !== day) rows.push(<div className="vc-day" key={`d${day}`}><span>{dayOf(m.created_at)}</span></div>);
     const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || (m.inst && m.reply_to) || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
     if (newFrom && m.id === newFrom) rows.push(<div className="vc-new-line" key="new-line"><span>New</span></div>);
-    rows.push(<Message key={m.nonce || m.id} fresh={isFresh(m)} m={m} head={head} ctx={ctx} canMod={canMod} onReply={onReply} onUser={onUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
+    rows.push(<MessageRow key={m.nonce || m.id} fresh={isFresh(m)} m={m} head={head} ctx={ctx} canMod={canMod} onReply={rowOnReply} onUser={rowOnUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
     prev = m;
   }
   return (
