@@ -145,6 +145,57 @@ subs.add(() => {
   setInviteHomes((homesOf || []).filter(i => i.v2).map(i => { const domain = i.homeserver?.domain || i.host; return { domain, origin: i.origin, bases: [inviteBase(domain, i.invites), `${i.origin}/i/`] }; }));
 });
 export const getState = () => state;
+
+// ── memory: message lists don't pile up ──
+// Every conversation you opened used to keep every message you ever scrolled through, for as long as the tab was open.
+// Leaving one keeps only its newest messages (scrolling up loads the rest again), only the last few conversations keep a
+// list at all, and the open one lets go of a long scroll-back once you're at the bottom again (trimOpen, MessageList).
+const KEEP_LEFT = 60, KEEP_BOXES = 12, KEEP_OPEN = 150, TRIM_OPEN_OVER = 300;
+const unsent = m => m.pending || m.failed || m.uploading || m.uploads || m.queued || m.waiting;
+function trimBox(b, keep) {
+  if (!b?.list || b.loading || b.list.length <= keep) return b;
+  const cut = b.list.length - keep;
+  return { ...b, list: b.list.filter((m, i) => i >= cut || unsent(m)), hasMore: true, at: undefined };
+}
+const recent = []; // conversation keys, most recently open last
+let viewKey = null, trimQueued = false;
+subs.add(() => {
+  const k = state.view ? keyOf(state.view) : '';
+  if (k === viewKey) return;
+  const left = viewKey;
+  viewKey = k;
+  if (k) { const i = recent.indexOf(k); if (i >= 0) recent.splice(i, 1); recent.push(k); }
+  if (!left || trimQueued) return;
+  trimQueued = true;
+  queueMicrotask(() => {
+    trimQueued = false;
+    const now = viewKey;
+    set(s => {
+      let msgs = s.msgs, changed = false;
+      for (const key of Object.keys(msgs)) {
+        if (key === now) continue;
+        const b = msgs[key];
+        if (!b || b.loading) continue;
+        const rank = recent.indexOf(key); // -1: never opened (prefetched)
+        const keepList = rank >= 0 && recent.length - rank <= KEEP_BOXES;
+        // a window in the middle of the history (after a jump), or one too far back: dropped, it loads again when opened
+        // (unless something of mine is still sending in it)
+        const next = (!keepList || b.newer) && !b.list?.some(unsent) ? undefined : trimBox(b, KEEP_LEFT);
+        if (next === b) continue;
+        if (!changed) { msgs = { ...msgs }; changed = true; }
+        if (next) msgs[key] = next; else delete msgs[key];
+      }
+      while (recent.length > KEEP_BOXES * 2) recent.shift();
+      return changed ? { msgs } : {};
+    });
+  });
+});
+// the open conversation, back at the bottom after a long read back: let go of the oldest pages
+export function trimOpen(v) {
+  const key = keyOf(v), b = state.msgs[key];
+  if (!b?.list || b.loading || b.newer || b.list.length <= TRIM_OPEN_OVER) return;
+  set(s => ({ msgs: { ...s.msgs, [key]: trimBox(s.msgs[key], KEEP_OPEN) } }));
+}
 // a custom emoji's picture: an instance's own (from its emoji list), else Nookara's
 // an emoji Ember doesn't know yet is looked for on Nookara (personal emojis and Nookara servers' emojis live there);
 // CustomEmojiImg (text.jsx) then tries the Ember server the message is on (emojis a bridge brought in from Discord / Fluxer)
