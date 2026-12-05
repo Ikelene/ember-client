@@ -113,7 +113,9 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
   useEffect(() => { if (step === 'join' && (invite || info?.community?.join_policy === 'open') && live?.status === 'open' && !asked && !member) { setAsked(true); join(invite); } }, [step, live?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // I have servers on this homeserver already and this isn't an invite: nothing to join, open it
-  const here = isHub && !invite && step === 'join' && live?.status === 'open' && mine.some(m => m.inst === found.origin);
+  // (unless it lists a server I'm not in yet: then the list below offers it)
+  const notIn = isHub && step === 'join' ? (found.info.communities || []).filter(c => c?.sid != null && !mine.some(m => m.sid === K(found.origin, c.sid))) : [];
+  const here = isHub && !invite && step === 'join' && live?.status === 'open' && mine.some(m => m.inst === found.origin) && !notIn.length;
   useEffect(() => { if (here) { onClose(); go({ kind: 'instance', inst: found.origin }); } }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // logged in: it goes on the rail; a server that isn't set up yet is set up now
@@ -140,6 +142,18 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
       else await authed(await localSession(found.origin, tab, user.trim(), pass, inv));
     } catch (er) { setErr(REG_TEXT[er.message] || errorText(er.message)); }
     setBusy(false);
+  }
+  // a homeserver with several servers: the ones it lists publicly, to join from here (an unlisted one needs an invite)
+  const listed = notIn;
+  const [joining, setJoining] = useState(null);
+  async function joinListed(c) {
+    setJoining(c.sid);
+    try {
+      const r = await joinCommunity(found.origin, undefined, undefined, c.sid);
+      if (r.pending) toast(`Asked to join ${c.name || 'the server'}.`, true);
+      else { onClose(); setTimeout(() => go({ kind: 'server', sid: r.sid }), 200); }
+    } catch (e) { toast(errorText(e.message)); }
+    setJoining(null);
   }
   async function join(withCode) {
     const at = withCode && anyInvite(withCode); // an invite link, maybe to a server on another homeserver
@@ -205,7 +219,19 @@ export function AddInstance({ url, invite, server, onClose, onSetup }) {
               {info.community?.description && <p className="vc-dialog-sub">{info.community.description}</p>}
               {member && <p className="vc-note ok"><Check size={14} /> You're in this server.</p>}
               {info.claimed === false && info.community && <p className="vc-note"><KeyRound size={14} /> <span>This server is waiting for its owner to claim it back (it switched how people log in). Is it yours?</span> <button type="button" className="btn btn-surface btn-sm" onClick={() => onSetup?.(found.origin)}>Claim it</button></p>}
-              {isHub && <p className="vc-hint">You're connected. Paste an invite link to join a server here.</p>}
+              {isHub && <p className="vc-hint">You're connected. {listed.length ? 'Join one of its public servers, or paste' : 'Paste'} an invite link to join a server here.</p>}
+              {listed.length > 0 && (
+                <div className="vc-hub-list">
+                  {listed.map(c => (
+                    <div key={c.sid} className="vc-hub-row">
+                      {c.icon_url ? <img src={c.icon_url} alt="" loading="lazy" /> : <span className="vc-hub-ini">{initials(c.name || '?')}</span>}
+                      <span className="vc-hub-txt"><b>{c.name || 'A server'}</b>{c.member_count != null && <small><Users size={11} /> {c.member_count.toLocaleString('en')} {c.member_count === 1 ? 'member' : 'members'}</small>}</span>
+                      {c.join_policy === 'invite' || c.join_policy === 'password' ? <small className="vc-hub-note">{c.join_policy === 'invite' ? 'Invite only' : 'Needs a password'}</small>
+                        : <button type="button" className="btn btn-primary btn-sm" disabled={joining != null} onClick={() => joinListed(c)}>{joining === c.sid ? 'Joining...' : joinLabel(c.join_policy, 'Join')}</button>}
+                    </div>
+                  ))}
+                </div>
+              )}
               {!member && !info.community && !isHub && <p className="vc-note"><Server size={14} /> {info.claimed === false ? 'Nobody owns this server yet.' : "Its owner hasn't set it up yet."} It shows up in your list and opens once it's ready.</p>}
               {!member && info.community && asked && <p className="vc-note"><Check size={14} /> Request sent. You'll be let in when someone accepts it.</p>}
               {!member && info.community && !asked && joinHint(info.community.join_policy) && <p className="vc-hint">{joinHint(info.community.join_policy)}</p>}
