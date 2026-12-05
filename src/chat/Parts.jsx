@@ -18,6 +18,7 @@ import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
 import { inviteLinkFor, fullHandle, nookaraDomain } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
+import { nameClashes } from './memberHomes.js';
 import { OcChip, OcIcon } from './oc/OcMark.jsx';
 import { OcStrip } from './oc/OcDialogs.jsx';
 import { sidePosts } from './oc/posts.js';
@@ -38,7 +39,7 @@ import { getLook, subscribeLook } from './look.js';
 import { railEntries, railPos, railOrigin, railWire, railMerge, railMigrate } from './addresses.js';
 import { hostedSlug } from './moved.js';
 import { homeDomainOf, openHomeserverSettings } from './homeservers.js';
-import { removeInstance, reorderInstances, reconnect as reconnectInstance, disconnectInstance } from './instances.js';
+import { removeInstance, reorderInstances, reconnect as reconnectInstance, disconnectInstance, hostOf } from './instances.js';
 import { startSignIn } from './session.js';
 import { useHomeSession } from './homeSessions.js';
 import { Avatar, RoleChip, BlockedMark, StatusSq } from './Profile.jsx';
@@ -829,6 +830,9 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
     out.push(['Offline', members.filter(m => !none(m) && st(m) === 'offline').sort(by)]);
     return out.filter(([, l]) => l.length);
   }, [members, presence, roles, names, signedIn, dnv]); // eslint-disable-line react-hooks/exhaustive-deps
+  // two people with the same name: each gets where they come from next to it (their homeserver, or @username)
+  const ownHome = useChat(s => (isInst(sid) ? s.instances.find(i => i.origin === instOf(sid))?.homeserver?.domain || hostOf(instOf(sid)) : 'nookara.cc'));
+  const clashes = useMemo(() => nameClashes(members, m => personName(m, displayNameOf(m.username)), ownHome), [members, ownHome, names, dnv]); // eslint-disable-line react-hooks/exhaustive-deps
   const cls = `vc-members${embedded ? ' embedded' : ''}`;
   if (!members) return <aside className={cls} aria-busy="true"><MemberSkeleton /></aside>;
   let n = 0;
@@ -853,7 +857,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
                 onContextMenu={e => { const el = e.currentTarget; userMenu(e, m.username, { sid, onProfile: () => onUser(m.username, el, 'left', isInst(sid) ? m : undefined) }); }}>
                 <MemberAvatar m={m} status={statusOf(sid, m) || undefined} ghost={!!p?.invisible} blocked={blocked} marks={isInst(sid) ? p : undefined} />
                 <span className="vc-member-txt">
-                  {blocked ? <b className="vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={12} /></b> : <MemberName sid={sid} m={m} />}
+                  {blocked ? <b className="vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={12} /></b> : <MemberName sid={sid} m={m} home={clashes.get(m.username)} />}
                   {sub && <small>{sub}</small>}
                 </span>
               </button>
@@ -1049,11 +1053,11 @@ function CustomStatus({ current, onClose }) {
 
 // a member list name: their colour (accent or role), role icon, owner crown
 function MemberAvatar({ m, status, ghost, blocked, marks }) { const f = useFace(m); return <Avatar user={blocked ? blockedFace(f) : f} size={34} status={status} ghost={ghost} marks={marks} />; }
-function MemberName({ sid, m: raw }) {
+function MemberName({ sid, m: raw, home = '' }) {
   const m = useFace(raw);
   const key = useNameStyle(sid, m);
   const shown = useName(m);
-  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}>{shown || m.username} <NameDecor sid={sid} user={m} />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}</b>;
+  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}>{shown || m.username} <NameDecor sid={sid} user={m} />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}{home && <span className="vc-member-home" title={home.startsWith('@') ? 'Someone else here has this name too' : `From ${home}`}>{home}</span>}</b>;
 }
 
 // "who posted recently" (Modern, Settings > Text & layout): up to 3 faces of people who posted in the channel in the last
