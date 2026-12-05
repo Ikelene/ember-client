@@ -278,7 +278,7 @@ function ReplyText({ body, ctx }) {
   }, [body, ctx]);
   return (
     <span className="vc-reply-text" onClickCapture={e => { if (e.target.closest('a')) { e.preventDefault(); e.stopPropagation(); } }}>
-      {nodes && nodes.length ? nodes : 'a picture'}
+      {nodes && nodes.length ? nodes : 'Attachment'}
     </span>
   );
 }
