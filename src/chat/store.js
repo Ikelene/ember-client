@@ -295,6 +295,20 @@ export function faceOf(u, s = state) {
   }
   return sp ? { ...out, pfp: sp.pfp || out.pfp, color: sp.color || out.color } : out;
 }
+// someone's picture when all I have is their name in a server channel (typing, recent posters): the server's member list,
+// then who posted in that channel, then anyone I've seen. (`people` alone only knows Nookara accounts, not Rotur or other homeservers)
+export function pfpIn(sid, cid, username, s = state) {
+  if (!username) return null;
+  const m = sid ? s.members?.[sid]?.find(x => x.username === username) : null;
+  const fromList = m ? faceOf(m, s)?.pfp : null;
+  if (fromList) return fromList;
+  const list = cid ? s.msgs?.[`c:${cid}`]?.list : null;
+  if (list) for (let i = list.length - 1; i >= 0; i--) {
+    const a = list[i]?.author;
+    if (a && !a.bridge && a.username === username) { const p = faceOf(a, s)?.pfp; if (p) return p; break; }
+  }
+  return s.people?.[username]?.pfp || null;
+}
 export const useFace = u => {
   const f = useChat(s => (u?.inst && isNookara(u.kind) ? s.nookaraFaces[String(nookaraId(u))] : null));
   const ml = useChat(s => (u?.inst && u.inst !== NOOKARA ? instMembers(u.inst, s) : null)); // (their server profile can change)

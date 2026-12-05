@@ -27,7 +27,7 @@ import { deviceAccounts, switchToAccount } from './accountSwitch.js';
 import { nookaraDmRows } from './social.js';
 import { SocialDmRow } from './SocialHome.jsx';
 import { useName, NameText, personName, displayNameOf, useDisplayNamesVersion, wantDisplayNames, serverOwnName } from './displayNames.js';
-import { useChat, retryNow, go, keyOf, setStatus, setCustom, isMuted, effectiveNotify, ask, refreshServer, toast, errorText, setDetailLayout, patchState, saveSettings, saveRailOrder, getState, statusOf, presenceFor, useFace, isBlockedPerson, isBlockedName, blockedFace, BLOCKED_NAME, loadMoreMembers, lastHomeView, bridgedTyper } from './store.js';
+import { useChat, retryNow, go, keyOf, setStatus, setCustom, isMuted, effectiveNotify, ask, refreshServer, toast, errorText, setDetailLayout, patchState, saveSettings, saveRailOrder, getState, statusOf, presenceFor, useFace, isBlockedPerson, isBlockedName, blockedFace, BLOCKED_NAME, loadMoreMembers, lastHomeView, bridgedTyper, pfpIn } from './store.js';
 import { ChannelIcon, NameDecor } from './roles.jsx';
 import { P, has, useNameStyle, colorFrom } from './perms.js';
 import { serverMenu, instanceMenu, channelMenu, userMenu, openMenu, copy } from './menus.js';
@@ -62,8 +62,9 @@ import { mobileBridge } from '../compat.js';
 
 // little pictures of whoever's typing + the bouncing squares (channel / DM rows)
 // (sid: a server channel - somebody I blocked there is "Blocked User" with the default picture)
-function TypingMark({ names, people, sid }) {
+function TypingMark({ names, people, sid, cid }) {
   const show = useChat(s => s.settings.show_typing);
+  const pfps = useChat(s => (sid ? names.slice(0, 3).map(n => pfpIn(sid, cid, n, s) || '').join('\n') : '')).split('\n');
   const blocked = useChat(s => (sid ? names.filter(n => isBlockedName(sid, n, s)).join('\n') : ''));
   useDisplayNamesVersion(); // (the title below reads display names)
   if (!names.length || !show) return null;
@@ -71,7 +72,7 @@ function TypingMark({ names, people, sid }) {
   const shown = names.map(n => (masked(n) ? BLOCKED_NAME : bridgedTyper(n)?.name || displayNameOf(n) || n));
   return (
     <span className="vc-ch-typing" title={`${shown.join(', ')} ${names.length === 1 ? 'is' : 'are'} typing`}>
-      <span className="vc-ch-typing-avs">{names.slice(0, 3).map(u => <Avatar key={u} user={masked(u) ? { username: BLOCKED_NAME, pfp: null } : bridgedTyper(u) ? { username: bridgedTyper(u).name, pfp: bridgedTyper(u).pfp } : { username: u, pfp: people[u]?.pfp }} size={16} />)}</span>
+      <span className="vc-ch-typing-avs">{names.slice(0, 3).map((u, i) => <Avatar key={u} user={masked(u) ? { username: BLOCKED_NAME, pfp: null } : bridgedTyper(u) ? { username: bridgedTyper(u).name, pfp: bridgedTyper(u).pfp } : { username: u, pfp: (sid ? pfps[i] : null) || people[u]?.pfp }} size={16} />)}</span>
       <span className="vc-dots"><i /><i /><i /></span>
     </span>
   );
@@ -559,8 +560,8 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                     <button type="button" className="vc-ch-btn" onClick={() => { if (c.type === 'link') { openLinkChannel(c); return; } if (c.type === 'voice') joinVoice(`bf_${c.cid}`, { kind: 'channel', sid, cid: c.cid }); go({ kind: 'channel', sid, cid: c.cid }); }} title={c.type === 'link' ? c.config?.url : (c.topic || c.name)}>
                       <ChannelIcon c={c} size={c.forum ? 15 : 17} /> <span>{c.name}</span>{c.type === 'game' && !c.config?.setup && <i className="vc-game-setup-dot" title="Needs setup (only admins see it)" />}{c.type === 'dynamic' && !c.config?.plugin && <i className="vc-game-setup-dot" title="Needs a plugin (only people who manage the server see it)" />}
                     </button>
-                    {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} />}
-                    {c.type !== 'voice' && <RecentPosters cid={c.cid} base={c.recent} />}
+                    {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} cid={c.cid} />}
+                    {c.type !== 'voice' && <RecentPosters sid={sid} cid={c.cid} base={c.recent} />}
                     {pings > 0 && !muted && <span className="vc-ping" key={pings}>{pings > 99 ? '99+' : pings}</span>}
                     {canChannels && !c.forum && <button type="button" className="vc-ch-gear" title="Edit channel" onClick={() => onChannel(c)}><Settings size={13} /></button>}
                   </div>
@@ -1058,9 +1059,10 @@ function MemberName({ sid, m: raw }) {
 // "who posted recently" (Modern, Settings > Text & layout): up to 3 faces of people who posted in the channel in the last
 // 10 minutes (the server's list with the channels + live messages). Rechecked every minute so old ones drop off.
 const RECENT_MS = 10 * 60 * 1000;
-function RecentPosters({ cid, base }) {
+function RecentPosters({ sid, cid, base }) {
   const live = useChat(s => s.recentPosts?.[cid]);
-  const people = useChat(s => s.people);
+  // (re-rendered when any of these change; pfpIn reads them)
+  useChat(s => s.people); useChat(s => s.members?.[sid]); useChat(s => s.msgs?.[`c:${cid}`]?.list);
   const [, tick] = useState(0);
   const on = useSyncExternalStore(subscribeLook, () => getLook().recentPosters);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t); }, []);
@@ -1071,7 +1073,7 @@ function RecentPosters({ cid, base }) {
   if (!list.length) return null;
   return (
     <span className="vc-recent" title={`Posted recently: ${list.map(p => p.username).join(', ')}`}>
-      {list.map(p => <Avatar key={p.username} user={{ username: p.username, pfp: p.pfp || people[p.username]?.pfp }} size={18} />)}
+      {list.map(p => <Avatar key={p.username} user={{ username: p.username, pfp: p.pfp || pfpIn(sid, cid, p.username) }} size={18} />)}
     </span>
   );
 }

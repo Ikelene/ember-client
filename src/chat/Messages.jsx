@@ -95,7 +95,7 @@ import { hasOwnCard } from './inviteLink.js';
 import { fmtSize, KIND_OF } from './fileKinds.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { messageMenu, userMenu, openMenu } from './menus.js';
-import { useScope, mentionsMe as isMention, useFace, wantNookaraFaces, useBlocked, blockedFace, isBlockedName, faceOf, BLOCKED_NAME, bridgedTyper } from './store.js';
+import { useScope, mentionsMe as isMention, useFace, wantNookaraFaces, useBlocked, blockedFace, isBlockedName, pfpIn, BLOCKED_NAME, bridgedTyper } from './store.js';
 import { NameDecor } from './roles.jsx';
 import { useNameStyle, colorFrom, P, has } from './perms.js';
 import { MentionPicker } from './Mentions.jsx';
@@ -914,16 +914,12 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
 export function Typing({ view }) {
   const show = useChat(s => s.settings.show_typing);
   const t = useChat(s => (show ? s.typing[keyOf(view)] : null));
-  const people = useChat(s => s.people);
   const members = useChat(s => (view.kind === 'channel' ? s.members[view.sid] : null));
-  const faces = useChat(s => s.nookaraFaces);
   const now = Date.now();
-  // the picture comes from the server's member list first (bots are members there, not in `people`), then anyone I've seen
-  const pfpOf = n => {
-    const m = members?.find(x => x.username === n);
-    return (m ? faceOf(m, { nookaraFaces: faces })?.pfp : null) || people[n]?.pfp || null;
-  };
   const names = Object.entries(t || {}).filter(([, until]) => until > now).map(([n]) => n);
+  // the picture comes from the server's member list first (bots are members there, not in `people`), then who posted here, then anyone I've seen
+  const pfps = useChat(s => names.slice(0, 3).map(n => (view.kind === 'channel' ? pfpIn(view.sid, view.cid, n, s) : s.people[n]?.pfp) || '').join('\n')).split('\n');
+  const pfpOf = n => pfps[names.indexOf(n)] || null;
   // in a server, somebody I blocked types as "Blocked User" with the default picture
   const blockedNames = useChat(s => (view.kind === 'channel' ? names.filter(n => isBlockedName(view.sid, n, s)).join('\n') : ''));
   const isB = n => !!blockedNames && blockedNames.split('\n').includes(n);

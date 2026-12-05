@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AtSign, Bell, Check, CheckCheck, ChevronRight, Headphones, Inbox, MessageCircle, MessageSquareText, Server, ShieldCheck, Sparkles, UserPlus, Users, UsersRound, Volume2, X } from 'lucide-react';
 import { apiFetch } from '../api.js';
-import { useChat, go, isMuted, readNotifs, followNotifLink, loadFriends, toast, errorText } from './store.js';
+import { useChat, go, isMuted, readNotifs, followNotifLink, loadFriends, toast, errorText, pfpIn } from './store.js';
 import { NameText } from './displayNames.js';
 import { serverUnreadCount } from './unread.js';
 import { Avatar } from './Profile.jsx';
@@ -206,7 +206,7 @@ export default function Dashboard({ onUser, onTab, bare = false }) {
               <button type="button" key={v.cid} className="vc-dash-voice" onClick={() => go({ kind: 'channel', sid: v.sid, cid: v.cid })}>
                 <span className="vc-dash-voice-top"><Volume2 size={15} /><b>{v.channel?.name || 'Voice'}</b><small>{v.server.name}</small></span>
                 <span className="vc-dash-faces">
-                  {v.users.slice(0, 6).map(u => <Avatar key={u.username} user={{ username: u.username, pfp: people[u.username]?.pfp }} size={28} />)}
+                  {v.users.slice(0, 6).map(u => <Avatar key={u.username} user={{ username: u.username, pfp: u.pfp || pfpIn(v.sid, null, u.username) }} size={28} />)}
                   {v.users.length > 6 && <span className="vc-dash-more">+{v.users.length - 6}</span>}
                   <small>{v.pals.length ? `${v.pals.slice(0, 2).map(u => u.username).join(', ')}${v.pals.length > 2 ? ` +${v.pals.length - 2}` : ''} ${v.pals.length === 1 && v.users.length === 1 ? 'is' : 'are'} here` : plural(v.users.length, 'person', 'people')}</small>
                 </span>
