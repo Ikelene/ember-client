@@ -522,6 +522,8 @@ a.vc-chip.vc-conn:hover { border-color: var(--cc, var(--accent)); background: #1
 .vc-invite-srv > div { display: flex; flex-direction: column; }
 .vc-invite-srv b { font-size: 17px; color: #fff; }
 .vc-invite-srv small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.vc-invite-apps { width: max-content; max-width: 100%; margin-bottom: 12px; }
+.vc-invite-apps button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
 .vc-code-btn { padding: 1px 8px; background: #0a0a0c; border: 1px solid var(--border-2); color: var(--accent); font-family: Consolas, monospace; cursor: pointer; }
 .vc-settings-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .vc-img-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

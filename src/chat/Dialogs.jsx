@@ -15,13 +15,14 @@ import { imgHint, warnImage } from './imgHints.js';
 import { SignInPrompt } from './Gate.jsx';
 import { Avatar } from './Profile.jsx';
 import { initials } from './initials.js';
-import { ChannelIcon } from './roles.jsx';
+import { ChannelIcon } from './roles.jsx';
 import { P, has, CHANNEL_ICONS } from './perms.js';
 import { ChannelBridge } from './Bridge.jsx';
 import { ChannelPerms } from './ChannelPerms.jsx';
 import { pictureAccept } from './accept.js';
 import { EMBER_API } from '../compat.js';
 import { OcAddress } from './oc/OcAddress.jsx';
+import { OcIcon } from './oc/OcMark.jsx';
 
 export function Dialog({ title, sub, onClose, children, wide, className = '' }) {
   const [closing, setClosing] = useState(false);
@@ -121,6 +122,8 @@ export function ServerCreationNotice({ onClose }) {
 export function Invite({ sid, onClose }) {
   const d = useChat(s => s.detail[sid]);
   const [copied, setCopied] = useState('');
+  const [oc, setOc] = useState(false); // the link for originChats' app instead (while the server lets its people in)
+  const onOc = !!d?.server.originchats?.address;
   const code = d?.server.invite;
   const inst = instOf(sid);
   // a server on a homeserver: its homeserver's invite link (<url_base><code>), joined with any homeserver account
@@ -128,15 +131,20 @@ export function Invite({ sid, onClose }) {
   const link = inviteLinkFor(sid, code);
   const copy = (t, what) => { navigator.clipboard?.writeText(t); setCopied(what); setTimeout(() => setCopied(''), 1500); };
   return (
-    <Dialog title={`Invite people to ${d?.server.name || 'this server'}`} sub={inst === NOOKARA ? "Send them this link. They'll need a Nookara account." : home?.v2 ? 'Send them this link. They join with their homeserver account.' : `Send them this link. They'll need an account on ${inst.replace(/^https?:\/\//, '')}.`} onClose={onClose}>
-      {code ? (
+    <Dialog title={`Invite people to ${d?.server.name || 'this server'}`} sub={onOc && oc ? 'For people who use the originChats app.' : inst === NOOKARA ? "Send them this link. They'll need a Nookara account." : home?.v2 ? 'Send them this link. They join with their homeserver account.' : `Send them this link. They'll need an account on ${inst.replace(/^https?:\/\//, '')}.`} onClose={onClose}>
+      {onOc && (
+        <div className="vc-in-seg vc-invite-apps" role="tablist" aria-label="Link for">
+          <button type="button" role="tab" aria-selected={!oc} className={!oc ? 'on' : ''} onClick={() => setOc(false)}>Ember</button>
+          <button type="button" role="tab" aria-selected={oc} className={oc ? 'on' : ''} onClick={() => setOc(true)}><OcIcon size={14} /> originChats</button>
+        </div>
+      )}
+      {onOc && oc ? <OcAddress server={d.server} primary /> : code ? (
         <>
           <div className="vc-row"><input className="form-input" readOnly value={link} onFocus={e => e.target.select()} /><button type="button" className="btn btn-primary" onClick={() => copy(link, 'link')}>{copied === 'link' ? <Check size={15} /> : <Copy size={15} />} Copy</button></div>
           <p className="vc-dialog-sub" style={{ marginTop: 10 }}>Or share the code <button type="button" className="vc-code-btn" onClick={() => copy(code, 'code')}>{code}</button>{copied === 'code' ? ' - copied!' : ''}</p>
         </>
       ) : <p className="vc-dialog-sub">Only this server's admins can invite people.</p>}
-      {d?.server.originchats?.address && <OcAddress address={d.server.originchats.address} />}
-      {code && <InviteFriends sid={sid} link={link} />}
+      {code && !(onOc && oc) && <InviteFriends sid={sid} link={link} />}
     </Dialog>
   );
 }
