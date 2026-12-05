@@ -34,7 +34,7 @@ export function describeVia(via, lookup = () => undefined, fromInstance = false)
     }
     if (info === undefined) return { name: id === EMBER_APP_ID ? 'Ember' : (domain || 'A Nookara app'), verified: false, icon: null, domain, known: true, registered: true, app: id };
   }
-  if (OC_SITES.has(baseHost(hostOf(via.url)))) return { name: 'originChats', verified: false, icon: null, domain, known: true, registered: false, app: null, oc: true };
+  if (OC_SITES.has(baseHost(hostOf(via.url)))) return { name: 'originChats', verified: false, icon: siteIcon('https://originchats.com'), domain, known: true, registered: false, app: null, oc: true };
   // not a Nookara App: the site's own icon, through Nookara so that site never sees who looks (a site without one shows the globe)
   return { name: domain || (via.kind === 'bot' ? 'Bot connection' : 'Unknown client'), verified: false, icon: siteIcon(via.url), domain: '', known: false, registered: false, app: null };
 }
