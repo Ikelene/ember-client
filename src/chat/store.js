@@ -645,7 +645,8 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'chat_poll': setPoll(m, m.poll); break;
     case 'chat_message_delete':
-      set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.filter(x => x.id !== m.id) }) }));
+      // (and replies to it now say "Deleted message")
+      set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.filter(x => x.id !== m.id).map(x => (x.reply && String(x.reply.id) === String(m.id) ? { ...x, reply: { id: x.reply.id, deleted: true } } : x)) }) }));
       break;
     case 'chat_starboard': dispatchEvent(new CustomEvent('vc-starboard', { detail: m })); break; // a starboard got a post / a star count changed
     case 'chat_shop_update': dispatchEvent(new CustomEvent('vc-shop', { detail: m })); break; // an instance: my pay request for a shop role was paid / declined / expired

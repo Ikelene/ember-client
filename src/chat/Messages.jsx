@@ -474,14 +474,16 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
     : openUser(name, el, 'right', m.inst ? (alias && !unmarked ? { ...m.author, alias_name: alias.name } : m.author) : undefined));
   const author = useFace(m.author); // a Nookara person on an instance: their live Nookara picture / colour / rank
   const shown = useName(m.author && m.inst ? { ...m.author, inst: m.inst } : m.author); // display name (displayNames.js), else the username
+  // what it replies to; on an Ember server a reply whose message was deleted keeps reply_to with no reply: "Deleted message"
+  const reply = m.reply || (m.inst && m.reply_to != null && String(m.reply_to) !== '0' ? { id: String(m.reply_to), deleted: true } : null);
   const replyAlias = replyAliasOf(m.reply);
-  const replyAuthor = useFace(useMemo(() => (m.reply?.author && m.inst ? { ...m.reply.author, inst: m.inst } : m.reply?.author), [m.reply?.author, m.inst]));
+  const replyAuthor = useFace(useMemo(() => (reply?.author && m.inst ? { ...reply.author, inst: m.inst } : reply?.author), [reply?.author, m.inst]));
   useEffect(() => { if (m.inst && isNookara(m.author?.kind)) wantNookaraFaces([m.author]); }, [m.inst, nookaraId(m.author)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const a = aliasMemberOf(alias); if (m.inst && isNookara(a?.kind)) wantNookaraFaces([a]); }, [m.inst, nookaraId(alias?.member)]); // eslint-disable-line react-hooks/exhaustive-deps
   // somebody I blocked, in a server: "Blocked User" with the default picture, and the whole message under a cover until clicked
   // (only for me; everyone else sees them as usual). The real name stays behind the clicks, so their menu can still unblock.
   const blockedAuthor = useBlocked(view.kind === 'channel' && !hook && !m.system ? m.author : null, m.inst);
-  const replyBlocked = useBlocked(view.kind === 'channel' ? m.reply?.author : null, m.inst);
+  const replyBlocked = useBlocked(view.kind === 'channel' ? reply?.author : null, m.inst);
   const [unmasked, setUnmasked] = useState(false);
   const blockMode = useSyncExternalStore(subscribeLook, () => getLook().blocked); // Settings > Blocking: hide / button / show
   const masked = blockedAuthor && !unmasked && blockMode !== 'show';
@@ -590,17 +592,19 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
           <span className="vc-sr-quote">{m.statusReply}</span>
         </div>
       )}
-      {m.reply && (
-        <div className="vc-reply-to" onClick={e => { const row = document.querySelector(`.vc-msg[data-id="${m.reply.id}"]`); if (row) scrollToMessage(row, { smooth: motionOK(e.currentTarget) }); else if (m.reply.id && String(m.reply.id) !== '0') jumpToMessage(view, m.reply.id); }}>
+      {reply && (
+        <div className="vc-reply-to" onClick={e => { const row = document.querySelector(`.vc-msg[data-id="${reply.id}"]`); if (reply.deleted) return; if (row) scrollToMessage(row, { smooth: motionOK(e.currentTarget) }); else if (reply.id && String(reply.id) !== '0') jumpToMessage(view, reply.id); }}>
           <span className="vc-reply-line" />
           {replyAuthor ? <Avatar user={replyBlocked ? blockedFace(replyAuthor) : aliasFace(replyAlias, replyAuthor)} size={16} /> : null}
-          {m.reply.earlier
+          {reply.deleted
+            ? <span className="vc-reply-text vc-reply-earlier">Deleted message</span>
+            : reply.earlier
             ? <span className="vc-reply-text vc-reply-earlier">Replying to an earlier message</span>
             : replyBlocked
             ? <><b className="vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={11} /></b><span className="vc-reply-text vc-blocked-quote">Message from someone you blocked</span></>
             : <><b style={replyAuthor?.color ? { color: replyAuthor.color } : undefined}>{replyAlias ? replyAlias.name : <NameText u={replyAuthor} fallback="Nookara" />}</b>
               {replyAlias && <AliasMark alias={replyAlias} by={replyAuthor} size={12} />}
-              <ReplyText body={m.reply.body} ctx={ctx} /></>}
+              <ReplyText body={reply.body} ctx={ctx} /></>}
         </div>
       )}
       <InteractionLine m={m} sid={view.sid} onUser={onUser} />
@@ -874,7 +878,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   for (const m of list) {
     const day = new Date(m.created_at).toDateString();
     if (!prev || new Date(prev.created_at).toDateString() !== day) rows.push(<div className="vc-day" key={`d${day}`}><span>{dayOf(m.created_at)}</span></div>);
-    const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
+    const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || (m.inst && m.reply_to) || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
     if (newFrom && m.id === newFrom) rows.push(<div className="vc-new-line" key="new-line"><span>New</span></div>);
     rows.push(<Message key={m.nonce || m.id} fresh={isFresh(m)} m={m} head={head} ctx={ctx} canMod={canMod} onReply={onReply} onUser={onUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
     prev = m;
