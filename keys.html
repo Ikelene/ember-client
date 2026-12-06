@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Nookara encrypted DMs</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <script>
+      // same rule as index.html: under /chat this page uses Ember's own sign-in (ember_token), never the website's session
+      (function () {
+        var get = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (k) { return k === 'velora_token' && /^\/chat(\/|$)/.test(location.pathname) ? null : get.call(this, k); };
+      })();
+    </script>
+    <style>
+      :root { color-scheme: dark light; --bg: #15161a; --fg: #ececf1; --mut: #9a9ba6; --card: #1f2026; --line: #2e2f37; --acc: #ff7a3d; --err: #ff6b6b; }
+      @media (prefers-color-scheme: light) { :root { --bg: #f6f6f8; --fg: #16171c; --mut: #5d5e69; --card: #fff; --line: #dcdce3; --err: #c62828; } }
+      * { box-sizing: border-box; border-radius: 0; }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+      #app { max-width: 460px; margin: 0 auto; padding: 18px; }
+      h1 { font-size: 18px; margin: 0 0 6px; }
+      h2 { font-size: 15px; margin: 0 0 8px; }
+      .muted { color: var(--mut); }
+      .card { background: var(--card); border: 1px solid var(--line); padding: 14px; margin: 12px 0; }
+      .consent { border-color: var(--acc); }
+      .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+      .site + .site { margin-top: 6px; }
+      form { display: grid; gap: 8px; }
+      input, select, button { font: inherit; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+      button { cursor: pointer; }
+      button.primary { background: var(--acc); border-color: var(--acc); color: #160800; font-weight: 600; }
+      button:disabled { opacity: .6; cursor: default; }
+      a { color: var(--acc); margin-right: 10px; }
+      .err { color: var(--err); margin: 0; min-height: 1em; }
+      .log { margin: 0; padding-left: 18px; color: var(--mut); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main id="app"><p>Loading…</p></main>
+    <script type="module" src="/src/keyhelper/main.js"></script>
+  </body>
+</html>

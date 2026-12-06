@@ -36,5 +36,6 @@ export default defineConfig(({ command }) => ({
     __EMBER_REPO__: JSON.stringify(process.env.EMBER_REPO || 'Nookara-Project/ember-client'),
   },
   server: { proxy },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // keys.html: the key window Scratch projects open (src/keyhelper), served by Nookara at /chat/keys
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { main: 'index.html', keys: 'keys.html' } } },
 }))
