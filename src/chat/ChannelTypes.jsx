@@ -574,7 +574,7 @@ const hex = n => `#${Number(n).toString(16).padStart(6, '0')}`;
 export function Embeds({ list, ctx }) {
   if (!list?.length) return null;
   return list.map((e, i) => (e.link ? <LinkCard key={i} e={e.link} /> : (
-    <div key={i} className="vc-embed hook" style={e.color != null ? { '--ec': hex(e.color) } : undefined}>
+    <div key={i} className={`vc-embed hook${e.image ? ' wide' : ''}`} style={e.color != null ? { '--ec': hex(e.color) } : undefined}>
       <div className="vc-embed-main">
         {e.author && (
           <div className="vc-embed-author">

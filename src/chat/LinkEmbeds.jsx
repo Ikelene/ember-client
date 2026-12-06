@@ -104,10 +104,11 @@ function OneEmbed({ url, inst, priv }) {
 export function LinkCard({ e }) {
   const [wide, setWide] = useState(null);
   const under = wide ?? e.large === true;
-  const look = ev => { const { naturalWidth: w, naturalHeight: h } = ev.currentTarget; if (e.large !== false && w) setWide(w >= 400 && w > h * 1.3); };
+  // (a page's share picture is usually ~1.9:1 and 600+ wide: anything landscape and big enough goes under the text, large)
+  const look = ev => { const { naturalWidth: w, naturalHeight: h } = ev.currentTarget; if (e.large !== false && w) setWide(w >= 300 && w > h * 1.15); };
   const pic = e.image && <img className={`${under ? 'vc-embed-image' : 'vc-embed-thumb'} vc-viewable`} src={e.image} alt="" loading="lazy" onLoad={look} onClick={() => viewPicture(e.image)} />;
   return (
-    <div className="vc-embed vc-link-embed vl-rise" style={e.color != null ? { '--ec': `#${Number(e.color).toString(16).padStart(6, '0')}` } : undefined}>
+    <div className={`vc-embed vc-link-embed vl-rise${under ? ' wide' : ''}`} style={e.color != null ? { '--ec': `#${Number(e.color).toString(16).padStart(6, '0')}` } : undefined}>
       <div className="vc-embed-main">
         {e.site && <div className="vc-embed-site">{e.site}</div>}
         {e.title && <a className="vc-embed-title" href={e.url} target="_blank" rel="noopener noreferrer nofollow">{e.title}</a>}

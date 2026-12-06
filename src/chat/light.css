@@ -341,6 +341,7 @@ html.vc-rounded.vc-light .vc-search-scope:hover { color: #16161b; }
 html.vc-rounded.vc-light .vc-results-tip code { background: #f0f0f3; }
 html.vc-rounded.vc-light .vc-embed { background: #f3f3f6; border: 1px solid #d6d6de; border-left: 1px solid #d6d6de; }
 html.vc-rounded.vc-light .vc-embed[style*="--ec"] { border-left: 1px solid #d6d6de; }
+html.vc-light .vc-embed.wide .vc-embed-image { background: #e8e8ee; }
 html.vc-rounded.vc-light .vc-embeds .vc-embed, html.vc-rounded.vc-light .vc-embed.hook { border-left: 4px solid var(--ec, #d6d6de); }
 html.vc-rounded.vc-light .vc-yt { background: #f3f3f6; border: 1px solid #d6d6de; border-left: 1px solid #d6d6de; }
 html.vc-rounded.vc-light .vc-yt-play { color: #16161b; }
