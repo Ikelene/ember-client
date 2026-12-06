@@ -183,12 +183,12 @@ export function BotsManager({ inst, sid }) {
   const [copied, setCopied] = useState('');
   const [err, setErr] = useState('');
   const plan = usePlan('bots', inst && list ? list.length : undefined); // (only a server's own bots count against its plan)
-  const load = () => { if (inst && plan.gate) { setList([]); return; } apiFetch('/chat/bots', o).then(d => setList(inst ? (d.bots || []).filter(b => !b.gallery) : d.bots)).catch(e => { if (inst && plan.catchPlan(e)) setList([]); else setErr("Couldn't load the bots."); }); }; // (gated: nothing to ask for, the page shows empty behind the overlay)
+  const load = () => { if (inst && plan.gate) { setList([]); return; } apiFetch(inst && sid ? `/chat/bots?sid=${sid}` : '/chat/bots', o).then(d => setList(inst ? (d.bots || []).filter(b => !b.gallery) : d.bots)).catch(e => { if (inst && plan.catchPlan(e)) setList([]); else setErr("Couldn't load the bots."); }); }; // (gated: nothing to ask for, the page shows empty behind the overlay)
   useEffect(() => { load(); }, [inst]); // eslint-disable-line react-hooks/exhaustive-deps
   const copy = (t, k) => navigator.clipboard?.writeText(t).then(() => { setCopied(k); setTimeout(() => setCopied(''), 1400); });
   async function create(e) {
     e.preventDefault(); setErr('');
-    try { const d = await apiFetch('/chat/bots', { ...o, method: 'POST', body: JSON.stringify({ name: name.trim(), description: desc }) }); setToken({ id: d.bot.id, token: d.token }); setName(''); setDesc(''); load(); }
+    try { const d = await apiFetch('/chat/bots', { ...o, method: 'POST', body: JSON.stringify({ name: name.trim(), description: desc, ...(inst && sid ? { sid } : {}) }) }); setToken({ id: d.bot.id, token: d.token }); setName(''); setDesc(''); load(); }
     catch (er) { if (!(inst && plan.catchPlan(er))) setErr(errText(er)); }
   }
   const bid = b => encodeURIComponent(b.id);
