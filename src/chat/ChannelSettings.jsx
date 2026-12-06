@@ -28,8 +28,8 @@ const startOf = (channel, cats) => ({ name: channel.name || '', topic: channel.t
 export function ChannelSettings({ sid, channel: opened, onClose, tab }) {
   const d = useChat(s => s.detail[sid]);
   const channel = d?.channels.find(c => c.cid === opened.cid); // (live: the saved values)
-  // voice channels link to Discord voice channels, on an instance (its server carries the audio; Nookara's own servers can't)
-  const canBridge = has(d?.server.perms, P.MANAGE_SERVER) && ((channel?.type || 'text') === 'text' || (channel?.type === 'voice' && !!instOpt(sid)));
+  // voice channels link to Discord voice channels and forums to Discord forums, on an instance (its server carries them; Nookara's own servers can't)
+  const canBridge = has(d?.server.perms, P.MANAGE_SERVER) && ((channel?.type || 'text') === 'text' || (['voice', 'forum'].includes(channel?.type) && !!instOpt(sid)));
   const groups = useMemo(() => [
     ['Channel', [['overview', 'Overview', LayoutGrid, ['Name', 'Topic', 'Category', 'Icon', 'Type', 'Webhooks', 'Post', 'Messages']], ['perms', 'Permissions', Shield, ['Private', 'Roles', 'See', 'Send', 'Attach']]]],
     ['Integrations', canBridge ? [['bridge', 'Bridge', ArrowLeftRight, ['Discord', 'Fluxer', 'Matrix', 'Link']]] : []],

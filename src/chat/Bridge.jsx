@@ -3,7 +3,7 @@ import { siteHref } from './hosts.js';
 // bundle - a Matrix space comes over with the instance's own bot instead),
 // and the Bridge tab in Server settings (Nookara's bot for Nookara-hosted servers, the instance owner's own bot on an instance).
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, ExternalLink, RefreshCw, Link2, Unlink, Volume2, Hash, Lock, EyeOff, Smile, Shield, Image as ImageIcon, ArrowLeftRight, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, RefreshCw, Link2, Unlink, Volume2, Hash, Lock, MessagesSquare, EyeOff, Smile, Shield, Image as ImageIcon, ArrowLeftRight, TriangleAlert } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { go, loadServers, refreshServer, toast, errorText, ask, useChat } from './store.js';
 import { Dialog, ServerCreationNotice } from './Dialogs.jsx';
@@ -31,6 +31,8 @@ const ERR = {
   already_bridged: 'This server already has a bridge for that platform.',
   text_channels_only: 'Only text channels can be bridged.',
   voice_channels_only: 'A voice channel can only be linked to a voice channel.',
+  forum_channels_only: 'A forum can only be linked to a Discord forum.',
+  forums_discord_only: 'Forums can only be bridged with Discord.',
 };
 // an instance's bridge runs on its owner's own bot, not Nookara's
 const INST_ERR = {
@@ -259,7 +261,7 @@ export function BridgeSettings({ sid, gated, onPlan }) {
   const instBridges = useChat(s => (inst ? s.instances?.find(i => i.origin === inst)?.features?.bridges : null));
   const [linking, setLinking] = useState(false);
   const [busy, setBusy] = useState('');
-  const text = useMemo(() => (channels || []).filter(c => (c.type || 'text') === 'text' || c.type === 'voice'), [channels]);
+  const text = useMemo(() => (channels || []).filter(c => (c.type || 'text') === 'text' || c.type === 'voice' || c.type === 'forum'), [channels]);
   const call = async (key, fn) => { setBusy(key); try { await fn(); reload(); refreshServer(sid); return true; } catch (e) { if (!plan.catchPlan(e)) toast(why(e, inst)); return false; } finally { setBusy(''); } };
   const block = plan.gate || (st.error && planOf(st.error) ? { ...planOf(st.error), what: 'bridges' } : null); // (the plan has no bridges)
   useEffect(() => { if (block && !gated) onPlan?.(block); }, [!!block, !!gated]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -299,7 +301,7 @@ export function BridgeSettings({ sid, gated, onPlan }) {
               const l = b.links.find(x => sameCh(x.cid, c.cid));
               const voice = c.type === 'voice';
               return <div key={c.cid} className="vc-br-row ro">
-                <span className="vc-br-ch">{voice ? <Volume2 size={14} /> : <Hash size={14} />} {c.name}</span>
+                <span className="vc-br-ch">{voice ? <Volume2 size={14} /> : c.type === 'forum' ? <MessagesSquare size={14} /> : <Hash size={14} />} {c.name}</span>
                 <ArrowLeftRight size={14} className="vc-br-arrow on" />
                 <span className="vc-br-ch"><PlatformIcon p={b.platform} size={14} /> {voice || roomy(b.platform) ? '' : '#'}{l.ext_name || 'channel'}</span>
                 {voice || roomy(b.platform) ? <Check size={14} className="vc-br-ok" /> : l.hook ? <Check size={14} className="vc-br-ok" /> : <small className="vc-br-flag" title="The bot couldn't make a webhook there yet - it needs Manage webhooks">no webhook</small>}
@@ -417,16 +419,17 @@ export function ChannelBridge({ sid, channel }) {
   if (st.loading && !st.data) return null;
   if (st.error) return null; // not allowed to manage the bridge
   // a voice channel: Discord voice channels only (everyone over there shows up here as themselves, the bot carries the sound)
-  const voice = channel.type === 'voice';
-  const bridges = (st.data?.bridges || []).filter(b => !voice || b.platform === 'discord');
+  // a forum: Discord forums only (each thread there is a post here, and the other way round)
+  const voice = channel.type === 'voice', forum = channel.type === 'forum';
+  const bridges = (st.data?.bridges || []).filter(b => !(voice || forum) || b.platform === 'discord');
   const names = [...new Set(['Discord', 'Fluxer', ...(st.data?.bridges || []).map(b => b.platform_name)])].filter(Boolean);
-  const fits = x => (voice ? x.kind === 'voice' : x.kind !== 'voice');
+  const fits = x => (voice ? x.kind === 'voice' : forum ? x.kind === 'forum' : x.kind !== 'voice' && x.kind !== 'forum');
   if (voice && st.data?.voice_links === false) return <div className="vc-field"><span>Bridge</span><small className="vc-hint">This server can't link voice channels: its voice bridge parts aren't installed.</small></div>;
   return (
     <div className="vc-field"><span>Bridge</span>
       {!bridges.length ? (
         <div className="vc-br-chnote">
-          <small>{voice ? 'Link this server to a Discord server first, then pick a Discord voice channel here.' : `Link this server to ${names.length > 2 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : 'a Discord or Fluxer server'} first, then pick a channel here.`}</small>
+          <small>{voice || forum ? `Link this server to a Discord server first, then pick a Discord ${voice ? 'voice channel' : 'forum'} here.` : `Link this server to ${names.length > 2 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : 'a Discord or Fluxer server'} first, then pick a channel here.`}</small>
           <button type="button" className="btn btn-surface btn-sm" onClick={() => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'settings', sid, tab: 'bridge' } }))}><Link2 size={13} /> Link a server</button>
         </div>
       ) : bridges.map(b => {
@@ -443,7 +446,9 @@ export function ChannelBridge({ sid, channel }) {
               {b.ext_channels.filter(fits).map(x => <option key={x.id} value={x.id} disabled={!!x.encrypted}>{voice || roomy(b.platform) ? '' : '#'}{x.name}{x.category ? ` (${x.category})` : ''}{x.encrypted ? " (encrypted - can't be bridged)" : ''}</option>)}
             </select>
           </div>
-          <small className="vc-hint"><PlatformIcon p={b.platform} size={12} /> {voice
+          <small className="vc-hint"><PlatformIcon p={b.platform} size={12} /> {forum
+            ? (l ? `Each thread in ${b.platform_name} ${l.ext_name} (${b.guild_name}) is a post here and each post here is a thread there, with replies, edits, titles and tags (by name) going both ways. Threads under ordinary text channels stay on ${b.platform_name}.` : `Pick a forum in ${b.guild_name} to bridge with ${b.platform_name}.`)
+            : voice
             ? (l ? `People in ${b.platform_name} ${l.ext_name} (${b.guild_name}) show up here as themselves, and while someone is in here the ${b.platform_name} bot joins over there so they hear everyone.` : `Pick a voice channel in ${b.guild_name} to bridge with ${b.platform_name}.`)
             : roomy(b.platform) ? (l ? `Messages here and in the ${b.platform_name} room ${l.ext_name} go both ways. Over there, ${b.guild_name} posts them with the sender's name in front.` : `Pick a ${b.platform_name} room. Only rooms ${b.guild_name} is in show here: invite it to a room to add one.`)
             : (l ? `Messages here and in ${b.platform_name} #${l.ext_name} (${b.guild_name}) go both ways.` : `Pick a channel in ${b.guild_name} to bridge with ${b.platform_name}.`)}{!b.enabled ? ' The bridge is paused in Server settings.' : ''}</small>
