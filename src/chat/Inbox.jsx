@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Bookmark, Check, CheckCheck, Inbox as InboxIco, MessageCircle, Settings, ShieldCheck, UserPlus, UsersRound, X } from 'lucide-react';
 import { apiFetch } from '../api.js';
-import { useChat, getState, go, jumpToMessage, toast, errorText, effectiveNotify, isBlockedPerson, isMineMsg, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markServerRead, loadFriends, setHomeRequests, socialFriendAction } from './store.js';
+import { useChat, getState, mentionsMe, go, jumpToMessage, toast, errorText, effectiveNotify, isBlockedPerson, isMineMsg, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markServerRead, loadFriends, setHomeRequests, socialFriendAction } from './store.js';
 import { notifyingServers, serverMessages } from './inboxServers.js';
 import { serverUnreadCount } from './unread.js';
 import { instOf, isInst } from './ids.js';
@@ -149,23 +149,28 @@ function ServerSection({ srv, mentions }) {
     if (had?.sig === sig && Date.now() - had.at < 30e3) return undefined;
     let live = true;
     const t = setTimeout(async () => {
-      const [pinged, ...chans] = await Promise.all([
+      const [pinged, looked, ...chans] = await Promise.all([
         // (Nookara's own servers: their mentions come with the inbox already)
         srv.pings && isInst(sid) ? apiFetch(`/chat/servers/${sid}/search?q=${encodeURIComponent('mentions:me')}`).then(d => d.messages || []).catch(() => []) : [],
+        // and a look through the channels the pings are in: the search leaves some out (voice channels' chat, an older
+        // server's search), and a mention that only says "1 mention" doesn't tell you anything
+        srv.pings ? Promise.all((srv.pingChans || []).slice(0, 4).map(cid => apiFetch(`/chat/channels/${cid}/messages?limit=50`)
+          .then(d => (d.messages || []).map(m => ({ ...m, channel: m.channel || cid, server: m.server || sid })).filter(mentionsMe)).catch(() => []))).then(x => x.flat()) : [],
         ...srv.all.slice(0, 8).map(c => apiFetch(`/chat/channels/${c.cid}/messages?limit=${LOOK}`).then(d => [c.cid, d.messages || []]).catch(() => [c.cid, []])),
       ]);
       if (!live) return;
-      const next = { pinged, byChannel: Object.fromEntries(chans) };
+      const next = { pinged: [...pinged, ...looked], byChannel: Object.fromEntries(chans) };
       srvCache.set(sid, { sig, at: Date.now(), got: next });
       setGot(next);
     }, got ? 400 : 0);
     return () => { live = false; clearTimeout(t); };
   }, [sid, sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const inst = isInst(sid) ? instOf(sid) : null;
+  const livePings = useChat(s => s.pingMsgs); // (mentions that came in while Ember was open: the messages themselves)
   const rows = useMemo(() => {
-    const pinged = [...(got?.pinged || []), ...(inst ? [] : (mentions || []).filter(m => m.server === sid && m.unread))];
+    const pinged = [...(got?.pinged || []), ...(srv.pingChans || []).flatMap(cid => livePings[cid] || []), ...(inst ? [] : (mentions || []).filter(m => m.server === sid && m.unread))];
     return serverMessages(srv, { pinged, byChannel: got?.byChannel || {} }, effectiveNotify, m => isMineMsg(m) || isBlockedPerson(m.author, inst));
-  }, [srv, got, mentions, inst, sid]);
+  }, [srv, got, mentions, inst, sid, livePings]);
   const total = srv.pings || rows.length; // red: mentions, like the server list. grey: new messages
   const shown = more ? rows : rows.slice(0, SHOWN);
   const rest = rows.length - shown.length;

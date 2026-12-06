@@ -27,3 +27,20 @@ test('the messages under a server: new ones only, mentions first, each once', ()
   }, notify, x => x.author.username === 'me');
   assert.deepEqual(rows.map(r => [r.id, !!r.ping]), [['30', true], ['15', true], ['21', false]]);
 });
+
+test('a ping found twice (search, live, its channel) shows once, and the newest ones win', () => {
+  const srv = { sid: 'a', pings: 2, all: [], read: { quiet: '10' } };
+  const m = (id, channel) => ({ id: String(id), channel, author: { username: 'bea' } });
+  const rows = serverMessages(srv, { pinged: [m(12, 'quiet'), m(15, 'quiet'), m(12, 'quiet'), m(18, 'quiet'), m(15, 'quiet')] }, notify);
+  assert.deepEqual(rows.map(r => r.id), ['18', '15']);
+});
+
+test('a server says which channels its mentions are in', () => {
+  const [a] = notifyingServers({
+    servers: [{ sid: 'a', name: 'A' }],
+    detail: { a: { channels: [{ cid: 'quiet', name: 'general', mentions: 1 }, { cid: 'loud', name: 'vc' }, { cid: 'hush', name: 'h', mentions: 3 }] } },
+    mentions: { loud: 1 },
+  }, notify);
+  assert.deepEqual(a.pingChans, ['quiet', 'loud']);
+  assert.equal(a.pings, 2);
+});
