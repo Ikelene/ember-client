@@ -25,7 +25,7 @@ import { ManageFacts } from './ClientVia.jsx';
 import { useInstClients } from './clientVia.js';
 import { MaskIcon } from './Alias.jsx';
 import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
-import { playhead } from './activityUi.js';
+import { playhead, viaApp } from './activityUi.js';
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
@@ -128,7 +128,7 @@ export function ActivityCard({ a, compact = false }) {
   const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   return (
     <div className={`vc-act${compact ? ' compact' : ''}${a.type === 'listening' ? ' listen' : ''}`}>
-      <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : a.type === 'custom' ? 'Activity' : (VERB[a.type] || 'Playing')}{a.app ? <span> via {a.app}</span> : null}</div>
+      <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : a.type === 'custom' ? 'Activity' : (VERB[a.type] || 'Playing')}{viaApp(a) ? <span> via {viaApp(a)}</span> : null}</div>
       <div className="vc-act-row">
         <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 20 : 26} />}</span>
         <span className="vc-act-txt">

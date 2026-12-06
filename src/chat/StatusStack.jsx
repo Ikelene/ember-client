@@ -7,7 +7,7 @@ import { viaProxy } from './mediaProxy.js';
 import { ActivityIcon } from './Profile.jsx';
 import { VERB, onPlatform } from './profiles.jsx';
 import { Parts } from './dynamic/Parts.jsx';
-import { activityLine, playhead, splitUi } from './activityUi.js';
+import { activityLine, playhead, splitUi, viaApp } from './activityUi.js';
 import './status-stack.css';
 
 const keyOf = a => a.ui_key || `${a.app || ''}|${a.source || ''}|${a.key || a.name}`;
@@ -28,7 +28,7 @@ function Row({ a }) {
     <li className={`ss-row${open && rest.length ? ' open' : ''}`}>
       <div className="ss-line">
         <span className="ss-art">{art && bad !== art ? <img src={viaProxy(art)} alt="" onError={() => setBad(art)} /> : <ActivityIcon a={a} size={18} />}</span>
-        <span className="ss-txt" data-tip={[a.name, a.details, a.state, a.app && `via ${a.app}`].filter(Boolean).join('\n')}>
+        <span className="ss-txt" data-tip={[a.name, a.details, a.state, viaApp(a) && `via ${viaApp(a)}`].filter(Boolean).join('\n')}>
           <b>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> : a.name}</b>
           <small>{activityLine(a, verb)}</small>
         </span>
