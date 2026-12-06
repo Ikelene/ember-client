@@ -391,33 +391,31 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-skel { height: 56px; margin-top: 8px; background: linear-gradient(90deg, #151517, #1e1e22, #151517); background-size: 200% 100%; animation: vc-shimmer 1.2s linear infinite; }
 
 /* activities ("rich presence") */
-.vc-act { margin-top: 8px; padding: 10px 12px; background: var(--box); border: 1px solid var(--border); text-align: left; }
-.vc-act-head { margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.vc-act { margin-top: 10px; padding: 12px 14px 14px; background: var(--box); border: 1px solid var(--border); text-align: left; }
+.vc-act-head { margin-bottom: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .vc-act-head span { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); }
-.vc-act-row { display: flex; align-items: center; gap: 12px; }
-.vc-act-art { width: 64px; height: 64px; flex: none; display: grid; place-items: center; overflow: hidden; background: #0a0a0c; border: 1px solid var(--border); color: var(--accent); }
-.vc-act.compact .vc-act-art { width: 46px; height: 46px; }
-.vc-act-art img { width: 100%; height: 100%; object-fit: cover; }
-.vc-act-txt { min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; color: var(--dim); }
+.vc-act-row { display: flex; align-items: center; gap: 14px; }
+/* the picture: big, with the app's small icon on its corner when it has both (a game's art + its logo, an album + Spotify) */
+.vc-act-art { position: relative; width: 84px; height: 84px; flex: none; display: grid; place-items: center; background: #0a0a0c; border: 1px solid var(--border); color: var(--accent); }
+.vc-act.compact .vc-act-art { width: 68px; height: 68px; }
+.vc-act-art > img:not(.vc-act-badge) { width: 100%; height: 100%; object-fit: cover; }
+.vc-act-art .vc-act-badge { position: absolute; right: -5px; bottom: -5px; width: 26px; height: 26px; padding: 2px; object-fit: cover; background: var(--box); border: 1px solid var(--border); }
+.vc-act.compact .vc-act-art .vc-act-badge { width: 22px; height: 22px; }
+.vc-act-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; color: var(--dim); }
 .vc-act-txt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-act-txt b { font-size: 13.5px; color: #fff; }
+/* the name may take two lines (game and song titles are long) */
+.vc-act-txt b { font-size: 15.5px; line-height: 1.3; color: #fff; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .vc-act-txt a { color: #fff; }
 .vc-act-time { display: flex; align-items: center; gap: 4px; color: #7fbf8f !important; font-variant-numeric: tabular-nums; }
 .vc-sub-activity { color: #fff; font-weight: 750; }
-.vc-song-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 5px; min-width: 160px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.vc-song-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 160px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .vc-song-times { display: flex; justify-content: space-between; }
 .vc-song-track { display: block; height: 4px; overflow: hidden; border-radius: 99px; background: #34343a; }
 .vc-song-track i { display: block; height: 100%; border-radius: inherit; background: #1db954; transition: width .9s linear; }
-/* listening (Spotify, Chime...): a smaller card than games get */
-.vc-act.listen { padding: 8px 10px; }
-.vc-act.listen .vc-act-head { margin-bottom: 6px; font-size: 10.5px; }
-.vc-act.listen .vc-act-row { gap: 10px; }
-.vc-act.listen .vc-act-art { width: 48px; height: 48px; }
-.vc-act.listen.compact .vc-act-art { width: 40px; height: 40px; }
-.vc-act.listen .vc-act-txt { font-size: 12px; }
-.vc-act.listen .vc-act-txt b { font-size: 13px; }
-.vc-act.listen .vc-song-progress { gap: 3px; margin-top: 4px; min-width: 140px; font-size: 10.5px; }
-.vc-act.listen .vc-song-track { height: 3px; }
+/* listening (Spotify, Chime...): the album art a little smaller than a game's, the playhead across the card */
+.vc-act.listen .vc-act-art { width: 72px; height: 72px; }
+.vc-act.listen.compact .vc-act-art { width: 60px; height: 60px; }
+.vc-act.listen .vc-song-track { height: 4px; }
 
 /* the large profile */
 .vc-modal-back { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; padding: 20px; background: rgba(5, 5, 7, .72); backdrop-filter: blur(3px); animation: vc-fade .2s ease-out; }

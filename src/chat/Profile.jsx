@@ -130,7 +130,7 @@ export function ActivityCard({ a, compact = false }) {
     <div className={`vc-act${compact ? ' compact' : ''}${a.type === 'listening' ? ' listen' : ''}`}>
       <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : a.type === 'custom' ? 'Activity' : (VERB[a.type] || 'Playing')}{viaApp(a) ? <span> via {viaApp(a)}</span> : null}</div>
       <div className="vc-act-row">
-        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 20 : 26} />}</span>
+        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 28 : 34} />}{a.image && a.icon && a.icon !== a.image && <img className="vc-act-badge" src={viaProxy(a.icon)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
         <span className="vc-act-txt">
           <b>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> : a.name}</b>
           {a.details && <span>{a.details}</span>}
