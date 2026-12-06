@@ -97,6 +97,8 @@ async function holdKeys(secret) {
   flushOutbox();
 }
 const privateKeys = () => N.openBlob(keys.sealed, keys.deviceKey);
+// the keys window (src/keyhelper) hands them to a Scratch project the person allowed, once, after they said yes there
+export const keysForHandoff = async () => { if (!keys) throw new Error('e2ee_locked'); return { user: me.username, user_id: me.id, ...(await privateKeys()) }; };
 
 // ── first setup / replacing lost keys ──
 // on a homeserver that is not Nookara a PIN never locks the keys (passphrase_required, here and from the home), and each
