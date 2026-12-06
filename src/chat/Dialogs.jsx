@@ -1,5 +1,6 @@
 // Pop-up dialogs: make / find / join servers, invites, server + channel settings, new DM / group.
 import { TypePicker, TypeSettings } from './ChannelTypes.jsx';
+import { configFor } from './channelTypes.js';
 import { Handle } from './Handle.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
