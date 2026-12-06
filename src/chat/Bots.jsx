@@ -220,7 +220,7 @@ export function BotsManager({ inst, sid }) {
         {inst ? (
           <div className="vc-note bm-note">
             <Info size={14} />
-            <span><b>Server-only bots.</b> Bots you make here belong to this server only. They are mostly handy if you would rather not use Nookara services. Want a bot that works in any server, can be added by anyone and can be listed in Discover? Make it in Settings &gt; Developer &gt; Bots instead.</span>
+            <span><b>Server-only bots.</b> Bots you make here live on this homeserver, and this page lists the ones in this server. They are mostly handy if you would rather not use Nookara services. Want a bot that works in any server, can be added by anyone and can be listed in Discover? Make it in Settings &gt; Developer &gt; Bots instead.</span>
             <button type="button" className="btn btn-surface btn-sm" onClick={() => dispatchEvent(new CustomEvent("vc-dialog", { detail: { kind: "chat-settings", page: "Bots" } }))}><Bot size={13} /> Open Developer &gt; Bots</button>
           </div>
         ) : (
@@ -251,12 +251,12 @@ export function BotsManager({ inst, sid }) {
                 <input type="file" hidden accept={pictureAccept('image/*')} onChange={e => avatar(b, e.target.files[0])} />
               </label>
               <div className="bm-main">
-                <div className="bm-name"><b>{b.username}</b> <BotTag small verified={!!b.verified} />{inst && <small>{b.servers ? 'In the server' : 'Not in the server yet'}</small>}</div>
+                <div className="bm-name"><b>{b.username}</b> <BotTag small verified={!!b.verified} />{inst && <small>{(b.in_server ?? b.servers) ? 'In the server' : 'Not in the server yet'}</small>}</div>
                 <input className="form-input" maxLength={300} defaultValue={b.description} placeholder="What does it do?" onBlur={e => e.target.value !== b.description && patch(b, { description: e.target.value })} />
                 <div className="bm-actions">
                   <span className="grow" />
                   {!inst && <AddBotButton username={b.username} info={{ bot: { id: b.id, username: b.username, mine: true, public: !!b.verified } }} className="btn btn-primary btn-sm" />}
-                  {inst && sid && !b.servers && <button type="button" className="btn btn-primary btn-sm" onClick={() => addHere(b)}><Plus size={13} /> Add to server</button>}
+                  {inst && sid && !(b.in_server ?? b.servers) && <button type="button" className="btn btn-primary btn-sm" onClick={() => addHere(b)}><Plus size={13} /> Add to server</button>}
                   <button type="button" className="btn btn-surface btn-sm" onClick={() => copy(b.id, b.id)}>{copied === b.id ? <Check size={13} /> : <ServerCog size={13} />} ID {b.id}</button>
                   <button type="button" className="btn btn-surface btn-sm" onClick={() => reset(b)}><RefreshCw size={13} /> New token</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => del(b)}><Trash2 size={13} /> Delete</button>
