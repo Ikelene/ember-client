@@ -16,5 +16,7 @@ export function playhead(a, now) {
   const p = a.paused ? sampled || 0 : Number.isFinite(sampled) && at > 0 ? sampled + Math.max(0, now - at) : now - Number(a.since || now);
   return Math.min(duration, Math.max(0, p));
 }
+// which app sent it ("via Spotify"); never for games - "Playing via Bonfire" / "via Discord RPC" only named the desktop app
+export const viaApp = a => (a.app && a.app !== a.name && a.type !== 'custom' && (a.type || 'playing') !== 'playing' ? a.app : '');
 // the line under an activity's name
-export const activityLine = (a, verb) => a.details || a.state || (a.type === 'custom' ? a.app || '' : [verb || 'Playing', a.app && a.app !== a.name ? `via ${a.app}` : ''].filter(Boolean).join(' '));
+export const activityLine = (a, verb) => a.details || a.state || (a.type === 'custom' ? a.app || '' : [verb || 'Playing', viaApp(a) ? `via ${viaApp(a)}` : ''].filter(Boolean).join(' '));

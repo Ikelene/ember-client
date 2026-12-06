@@ -25,5 +25,7 @@ test('the clock of a song: counted on from what the app said, still while paused
 });
 test('the line under the name', () => {
   assert.equal(activityLine({ type: 'listening', details: 'Someone' }, 'Listening to'), 'Someone');
-  assert.equal(activityLine({ type: 'playing', name: 'Game', app: 'Hyperfocus' }, 'Playing'), 'Playing via Hyperfocus');
+  assert.equal(activityLine({ type: 'playing', name: 'Game', app: 'Hyperfocus' }, 'Playing'), 'Playing');
+  assert.equal(activityLine({ name: 'Roblox', app: 'Bonfire' }), 'Playing');
+  assert.equal(activityLine({ type: 'listening', name: 'Song', app: 'Spotify' }, 'Listening to'), 'Listening to via Spotify');
 });
