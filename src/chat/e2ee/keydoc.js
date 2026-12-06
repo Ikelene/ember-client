@@ -59,14 +59,15 @@ export const activeKeys = b => [{ kid: b.kid, enc_pub: b.enc_pub }, ...((b.clien
 export const signerKey = (b, kid) => (b.kid === kid ? b.sig_pub : (b.clients?.list || []).find(c => c.kid === kid)?.sig_pub || (b.past || []).find(p => p.kid === kid)?.sig_pub || null);
 
 // ── the secret that locks my keys at my home ──
-// Nookara keeps its PIN (6 digits or more) or password (10 or more). Any other homeserver is run by someone who holds the salt
-// and the check value and could try every PIN in hours: there it is a passphrase of 12 characters or more (or the recovery code).
+// Nookara: a password of 10 or more (a PIN is no longer offered or taken for new ones, Ikelene 2026-12-06: it's just a weaker
+// password; accounts set up with one still unlock with it, typed as their password). Any other homeserver is run by someone who holds
+// the salt and the check value and could try short secrets in hours: there it is a passphrase of 12 characters or more (or the recovery code).
 export const PASSPHRASE_MIN = 12;
-export const secretKinds = home => (home?.nookara === false ? ['passphrase'] : ['pin', 'password']);
+export const secretKinds = home => (home?.nookara === false ? ['passphrase'] : ['password']);
 export function validSecret(home, type, v) {
   const s = String(v ?? '');
   if (home?.nookara === false) return type !== 'pin' && s.length >= Math.max(PASSPHRASE_MIN, Number(home.min) || 0) && !/^\d+$/.test(s); // (min: what the home's passcode_rules ask, never less than 12)
-  return type === 'pin' ? /^\d{6,}$/.test(s) : s.length >= 10;
+  return type !== 'pin' && s.length >= 10;
 }
 // the `passcode` and `recovery` halves of a setup call say what they were locked with on a homeserver (Nookara's take no such field)
 export const secretKindOf = (home, half) => (home?.nookara === false ? { secret_kind: half === 'recovery' ? 'recovery' : 'passphrase' } : {});

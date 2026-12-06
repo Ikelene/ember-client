@@ -95,24 +95,24 @@ function render() {
   const site = pageOrigin ? siteName(pageOrigin) : '';
   root.replaceChildren(h('h1', {}, 'Unlock encrypted DMs'));
   if (done) { root.append(h('p', {}, done)); return; }
-  if (!pageOrigin) { root.append(h('p', { class: 'muted' }, 'A Scratch project with the Nookara extension opens this window to unlock your encrypted DMs. Your PIN, password or recovery code is only typed here, never into the project.')); }
+  if (!pageOrigin) { root.append(h('p', { class: 'muted' }, 'A Scratch project with the Nookara extension opens this window to unlock your encrypted DMs. Your password or recovery code is only typed here, never into the project.')); }
 
   const card = h('section', { class: 'card' + (asking ? ' consent' : '') });
   if (st === 'signed_out') card.append(h('p', {}, 'Sign in to Ember on nookara.cc first, then come back to this window.'), h('a', { href: '/chat', target: '_blank', rel: 'noopener' }, 'Open Ember'), h('button', { onclick: () => location.reload() }, 'I signed in'));
   else if (st === 'loading') card.append(h('p', {}, 'Reading your keys…'));
-  else if (st === 'none') card.append(h('p', {}, `${me || 'This account'} hasn't set up encrypted DMs yet. Set them up in Ember first (it gives you a PIN and a recovery code), then try again.`), h('a', { href: '/chat', target: '_blank', rel: 'noopener' }, 'Open Ember'));
+  else if (st === 'none') card.append(h('p', {}, `${me || 'This account'} hasn't set up encrypted DMs yet. Set them up in Ember first (it gives you a password and a recovery code), then try again.`), h('a', { href: '/chat', target: '_blank', rel: 'noopener' }, 'Open Ember'));
   else if (asking && pageUser && me && !sameUser(me, pageUser)) card.append(h('p', { class: 'err' }, `This window is signed in as ${me}, but the project is signed in as ${pageUser}. Sign in to the same account in both.`));
   else {
     if (asking) {
       card.append(h('h2', {}, `A project on ${site} wants to unlock your encrypted DMs`),
-        h('p', {}, `It will be able to read and send all of ${me}'s encrypted DMs until it stops. Your PIN or password stays here.`),
+        h('p', {}, `It will be able to read and send all of ${me}'s encrypted DMs until it stops. Your password stays here.`),
         h('p', { class: 'muted' }, `Only allow it if you trust the project you are running right now. Other extensions running with it on ${site} could reach the keys too.`));
     }
     if (st === 'locked') {
       const p = E2EE.passcodeInfo();
       const form = h('form', { onsubmit: ev => { ev.preventDefault(); unlock(form); } },
         h('label', {}, `Unlock for ${me}`),
-        h('select', { name: 'kind' }, h('option', { value: 'passcode' }, p?.type === 'pin' ? 'With my PIN' : 'With my password'), h('option', { value: 'recovery' }, 'With my recovery code')),
+        h('select', { name: 'kind' }, h('option', { value: 'passcode' }, 'With my password'), h('option', { value: 'recovery' }, 'With my recovery code')),
         h('input', { name: 'secret', type: 'password', autocomplete: 'off', required: '', autofocus: '' }),
         h('button', { class: asking ? '' : 'primary', type: 'submit' }, 'Unlock'),
         h('p', { id: 'nk-err', class: 'err', role: 'alert' }));

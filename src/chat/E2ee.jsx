@@ -144,9 +144,9 @@ function Unlock({ onDone, onCancel }) {
   };
   return (
     <form onSubmit={submit} className="e2-fields">
-      <p>{usePass ? `Enter your DM ${p?.type === 'password' ? (S.secretHome().nookara ? 'password' : 'passphrase') : 'PIN'} to read your DMs on this device.` : 'Enter your recovery code.'}</p>
+      <p>{usePass ? `Enter your DM ${S.secretHome().nookara ? 'password' : 'passphrase'} to read your DMs on this device.` : 'Enter your recovery code.'}</p>
       {locked && mode === 'passcode' && <p className="e2-warn"><AlertTriangle size={15} /> Too many wrong tries, so password unlock is off.</p>}
-      <input className="form-input" autoFocus type={usePass ? 'password' : 'text'} inputMode={usePass && p?.type === 'pin' ? 'numeric' : undefined} autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={usePass ? '' : 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX'} aria-label={usePass ? 'PIN or password' : 'Recovery code'} />
+      <input className="form-input" autoFocus type={usePass ? 'password' : 'text'} autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={usePass ? '' : 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX'} aria-label={usePass ? 'Password' : 'Recovery code'} />
       {err && <p className="e2-err">{err}</p>}
       <div className="vc-dialog-btns">
         {onCancel && <button type="button" className="btn btn-surface" onClick={onCancel}>Later</button>}
@@ -154,7 +154,7 @@ function Unlock({ onDone, onCancel }) {
       </div>
       <div className="e2-links">
         {usePass ? <button type="button" onClick={() => { setMode('recovery'); setV(''); setErr(''); }}>Use my recovery code</button>
-          : !locked && <button type="button" onClick={() => { setMode('passcode'); setV(''); setErr(''); }}>Use my {p?.type === 'password' ? (S.secretHome().nookara ? 'password' : 'passphrase') : 'PIN'}</button>}
+          : !locked && <button type="button" onClick={() => { setMode('passcode'); setV(''); setErr(''); }}>Use my {S.secretHome().nookara ? 'password' : 'passphrase'}</button>}
         <button type="button" onClick={() => setMode('link')}>Link from another device</button>
         <button type="button" onClick={() => setMode('replace')}>I lost everything, start again</button>
       </div>
@@ -229,7 +229,7 @@ function QuickUnlock() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const p = S.passcodeInfo();
-  const what = p?.type === 'pin' ? 'PIN' : S.secretHome().nookara ? 'password' : 'passphrase';
+  const what = S.secretHome().nookara ? 'password' : 'passphrase';
   const submit = async e => {
     e.preventDefault();
     setBusy(true); setErr('');
@@ -242,7 +242,7 @@ function QuickUnlock() {
   };
   return (
     <form className="e2-quick" onSubmit={submit}>
-      <input className="form-input" type="password" inputMode={p?.type === 'pin' ? 'numeric' : undefined} autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={`DM ${what}`} aria-label={`DM ${what}`} />
+      <input className="form-input" type="password" autoComplete="off" value={v} onChange={e => setV(e.target.value)} placeholder={`DM ${what}`} aria-label={`DM ${what}`} />
       <button type="submit" className="btn btn-primary" disabled={!v || busy}>{busy ? 'Unlocking...' : 'Unlock'}</button>
       {err && <p className="e2-err">{err}</p>}
     </form>
@@ -264,7 +264,7 @@ export function E2eeLockedPanel({ canSkip = false }) {
       <Lock size={22} />
       <div>
         <b>{status === 'none' ? (canSkip ? 'Encrypt your DMs?' : 'Set up encrypted DMs to reply') : 'Unlock your DMs on this device'}</b>
-        <p>{status === 'none' ? `${S.secretHome().nookara || canSkip ? "Messages to you aren't encrypted until you do" : "Nobody can message you until you do"}. Once you've set up, only you and the people you talk to can read your DMs, not even ${S.secretHome().nookara ? 'Nookara' : 'your homeserver'}.` : `Your messages are encrypted. This device needs your ${S.secretHome().nookara ? 'PIN, password' : 'passphrase'} or recovery code, or a link from another device.`}</p>
+        <p>{status === 'none' ? `${S.secretHome().nookara || canSkip ? "Messages to you aren't encrypted until you do" : "Nobody can message you until you do"}. Once you've set up, only you and the people you talk to can read your DMs, not even ${S.secretHome().nookara ? 'Nookara' : 'your homeserver'}.` : `Your messages are encrypted. This device needs your ${S.secretHome().nookara ? 'password' : 'passphrase'} or recovery code, or a link from another device.`}</p>
         {canSkip && <p>{status === 'none' ? `Or chat unencrypted: ${S.secretHome().nookara ? 'Nookara' : 'the homeserver'} can read what you send. You can set this up later.` : `Or chat unencrypted: ${S.secretHome().nookara ? 'Nookara' : 'the homeserver'} can read what you send, and encrypted messages stay locked here until you unlock.`}</p>}
         {quick && <QuickUnlock />}
       </div>

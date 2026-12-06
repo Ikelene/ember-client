@@ -32,7 +32,7 @@ async function stretchPasscode(passcode, saltS, params = ARGON) {
   const out = await argon2id({ password: passcode, salt: N.unb64(saltS), parallelism: params.p, iterations: params.t, memorySize: params.m, hashLength: 64, outputType: 'binary' });
   return N.stretched(out);
 }
-// what locks the keys: Nookara keeps its PIN or password; on any other homeserver it is a passphrase (keydoc.js)
+// what locks the keys: a password on Nookara (older accounts may have a PIN), a passphrase on any other homeserver (keydoc.js)
 export const secretHome = () => ({ nookara: info?.passcode_rules ? false : home.nookara || isNookaraId(mySid()), name: home.name, min: Number(info?.passcode_rules?.min_length) || 0 });
 export const validPasscode = (type, v) => validSecret(secretHome(), type, v);
 

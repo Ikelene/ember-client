@@ -123,26 +123,27 @@ test('another device unlocks with the passphrase or the recovery code', async ()
   assert.equal(B3.myKid(), B1.myKid());
 });
 
-test('a Nookara home keeps its PIN, and its setup call is as it was', async () => {
+test('a Nookara home takes a password, never a new PIN, and its setup call is as it was', async () => {
   A1 = await device();
   A1.setHome(alice.home);
   assert.equal(await A1.init(), 'none');
   assert.equal(A1.secretHome().nookara, true);
-  await A1.setup('pin', '123456');
+  await assert.rejects(A1.setup('pin', '123456'), /weak_passcode/);
+  await A1.setup('password', 'a long dm password');
   const sent = alice.a.calls.find(c => c.method === 'POST' && c.path === '').body;
-  assert.equal(sent.passcode.type, 'pin');
+  assert.equal(sent.passcode.type, 'password');
   assert.equal('secret_kind' in sent.passcode, false);
   assert.equal('secret_kind' in sent.recovery, false);
   assert.equal(A1.mySid(), ALICE);
 });
 
-test('a home that refuses a PIN is heard (400 passphrase_required)', async () => {
+test('a home that refuses a short password is heard (400 passphrase_required)', async () => {
   // a home that forgot to say its rules in /me, so the client would let a password of 10 through as on Nookara
   const strict = fakeHome({ id: 'l:9@c.example', owner: 'l:9@c.example' });
   const D = await device();
   D.setHome({ ...strict.home, nookara: true, req: async (p, o) => { const r = await strict.home.req(p, o); if (p === '/me') delete r.passcode_rules; return r; } });
   await D.init();
-  await assert.rejects(D.setup('pin', '123456'), e => e.message === 'passphrase_required' && e.status === 400);
+  await assert.rejects(D.setup('password', 'tencharsok'), e => e.message === 'passphrase_required' && e.status === 400);
   assert.equal(D.getStatus(), 'none');
 });
 

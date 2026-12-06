@@ -262,13 +262,13 @@ test('a link preview is made on the device, travels inside the message, and come
 test('a homeserver that is not Nookara takes a passphrase, never a PIN', () => {
   const hs = { nookara: false }, nk = { nookara: true };
   assert.deepEqual(KD.secretKinds(hs), ['passphrase']);
-  assert.deepEqual(KD.secretKinds(nk), ['pin', 'password']);
+  assert.deepEqual(KD.secretKinds(nk), ['password']);
   assert.equal(KD.validSecret(hs, 'pin', '123456'), false);
   assert.equal(KD.validSecret(hs, 'pin', '123456789012'), false);
   assert.equal(KD.validSecret(hs, 'passphrase', '123456789012'), false, 'twelve digits is still a PIN');
   assert.equal(KD.validSecret(hs, 'passphrase', 'eleven char'), false);
   assert.equal(KD.validSecret(hs, 'passphrase', 'twelve chars'), true);
-  assert.equal(KD.validSecret(nk, 'pin', '123456'), true);
+  assert.equal(KD.validSecret(nk, 'pin', '123456'), false, 'no new PINs on Nookara');
   assert.equal(KD.validSecret(nk, 'pin', '12345'), false);
   assert.equal(KD.validSecret(nk, 'password', 'ten chars!'), true);
   assert.deepEqual(KD.secretKindOf(hs, 'passcode'), { secret_kind: 'passphrase' });
