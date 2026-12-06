@@ -85,6 +85,7 @@ let state = {
   savedMedia: null,
   emojis: null,            // custom emojis from my servers: [{ sid, name, icon, emojis: [...] }]        // Saved Media (starred GIFs + files on the account), loaded on first use
   mentions: {},            // cid -> mentions that came in live (on top of the server's count)
+  pingMsgs: {},            // cid -> those messages themselves (newest last, a few per channel): the Inbox shows who pinged and what they said
   unreadN: {},             // cid -> { sid, n }: messages that came in live while you weren't looking (on top of the server's unread_count)
   srvMentions: {},         // sid -> the same, per server
   notify: {},              // target (cid / sid) -> { level, muted_until, push }
@@ -1013,7 +1014,7 @@ function addMessage(key, msg, lastRead = null) {
     if (!n || n.level !== 'none') ping(key, sdm && msg.enc ? { ...msg, body: 'New message', attachments: [] } : msg, n?.level === 'all' || !!sdm, packActive());
     // a red count on the channel + server for mentions (replies to you count)
     if (!counted && key.startsWith('c:') && mentionsMe(msg)) {
-      set(s => ({ mentions: { ...s.mentions, [msg.channel]: (s.mentions[msg.channel] || 0) + 1 }, srvMentions: { ...s.srvMentions, [msg.server]: (s.srvMentions[msg.server] || 0) + 1 } }));
+      set(s => ({ mentions: { ...s.mentions, [msg.channel]: (s.mentions[msg.channel] || 0) + 1 }, srvMentions: { ...s.srvMentions, [msg.server]: (s.srvMentions[msg.server] || 0) + 1 }, pingMsgs: { ...s.pingMsgs, [msg.channel]: [...(s.pingMsgs[msg.channel] || []), msg].slice(-20) } }));
     }
   }
   // message sounds (a pack replaces the normal notification sound): the conversation I'm looking at, or whatever would have pinged me
@@ -3805,9 +3806,9 @@ export function effectiveNotify(cid, sid) {
 export function isMuted(target) { const n = state.notify[target]; return !!(n?.muted_until && n.muted_until > Date.now()); }
 export function clearMentions(sid, cids) {
   set(s => {
-    const mentions = { ...s.mentions };
+    const mentions = { ...s.mentions }, pingMsgs = { ...s.pingMsgs };
     let live = s.srvMentions[sid] || 0, fromServer = 0;
-    cids.forEach(cid => { live -= mentions[cid] || 0; delete mentions[cid]; fromServer += s.detail[sid]?.channels.find(c => c.cid === cid)?.mentions || 0; });
+    cids.forEach(cid => { live -= mentions[cid] || 0; delete mentions[cid]; delete pingMsgs[cid]; fromServer += s.detail[sid]?.channels.find(c => c.cid === cid)?.mentions || 0; });
     const dd = s.detail[sid];
     const channels = dd ? dd.channels.map(c => (cids.includes(c.cid) ? { ...c, mentions: 0 } : c)) : null;
     // with the server's channels loaded, its badge = what's left on its channels (a stale count can't get stuck)
@@ -3815,14 +3816,14 @@ export function clearMentions(sid, cids) {
       live = channels.reduce((n, c) => n + (mentions[c.cid] || 0), 0);
       const left = channels.reduce((n, c) => n + (c.mentions || 0), 0);
       return {
-        mentions,
+        mentions, pingMsgs,
         srvMentions: { ...s.srvMentions, [sid]: live },
         servers: s.servers.map(x => (x.sid === sid ? { ...x, mentions: left } : x)),
         detail: { ...s.detail, [sid]: { ...dd, channels } },
       };
     }
     return {
-      mentions,
+      mentions, pingMsgs,
       srvMentions: { ...s.srvMentions, [sid]: Math.max(0, live) },
       servers: s.servers.map(x => (x.sid === sid ? { ...x, mentions: Math.max(0, (x.mentions || 0) - fromServer) } : x)),
     };
