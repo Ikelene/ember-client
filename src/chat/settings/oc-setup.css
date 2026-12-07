@@ -55,3 +55,4 @@
 .ocg-result a { color: var(--accent); }
 .ocg-result code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 .ocg-toggle { margin-top: 10px; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.ocg-lead a { color: var(--accent); display: inline-flex; align-items: center; gap: 3px; }

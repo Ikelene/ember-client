@@ -7,6 +7,7 @@ import { Copy, ExternalLink } from 'lucide-react';
 import { toast } from '../store.js';
 import './oc-setup.css';
 
+const GUIDE = 'https://docs.nookara.cc/host/originchats/';
 const UPDATE = 'https://docs.nookara.cc/host/updating/';
 const DOCS = 'https://docs.nookara.cc/guides/originchats/#on-a-homeserver-of-your-own';
 
@@ -151,7 +152,7 @@ export function OcSetupGuide({ hs, enabled, hostEnv, onUse }) {
     <div className="ocg">
       <p className="ocg-lead">
         The originChats app knows one server for each address, so every server here needs a name of its own, like <code>oc-s0123456789.{base}</code>.
-        That takes one wildcard DNS record and something that answers for all of those names. About ten minutes.
+        That takes one wildcard DNS record and something that answers for all of those names. About ten minutes. <a href={GUIDE} target="_blank" rel="noreferrer">The full guide <ExternalLink size={11} /></a>
       </p>
       <div className="vc-in-seg ocg-ways" role="tablist" aria-label="Where your DNS is">
         <button type="button" role="tab" aria-selected={cf} className={cf ? 'on' : ''} onClick={() => setWay('cloudflare')}>My domain is on Cloudflare</button>
