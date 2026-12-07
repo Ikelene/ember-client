@@ -7,6 +7,7 @@ import { Copy, ExternalLink } from 'lucide-react';
 import { toast } from '../store.js';
 import './oc-setup.css';
 
+const UPDATE = 'https://docs.nookara.cc/host/updating/';
 const DOCS = 'https://docs.nookara.cc/guides/originchats/#on-a-homeserver-of-your-own';
 
 // chat.example.org -> example.org (a name with only two parts, or an address, stays an example)
@@ -120,15 +121,15 @@ export function OtherDnsFigure({ base }) {
 const compose = ({ origin, base, host, internal }) => {
   let domain = 'chat.example.org';
   try { domain = new URL(origin).hostname; } catch { /* keep the example */ }
-  return `# docker-compose.yml, service "ember", under environment:
-EMBER_PUBLIC_URL: "https://${domain}"
-EMBER_TRUST_PROXY: "1"
-EMBER_ORIGINCHATS_HOST: "${host || `oc-{slug}.${base}`}"
+  return `# .env, next to docker-compose.yml:
+EMBER_PUBLIC_URL=https://${domain}
+EMBER_TRUST_PROXY=1
+EMBER_ORIGINCHATS_HOST=${host || `oc-{slug}.${base}`}
+EMBER_DOMAIN=${domain}${internal ? '
+EMBER_CADDY_ISSUER=internal' : ''}
 
-# service "caddy", under environment:
-EMBER_DOMAIN: "${domain}"${internal ? '\nEMBER_CADDY_ISSUER: "internal"' : ''}
-
-# then, next to docker-compose.yml:
+# then, in that folder:
+docker compose pull
 docker compose --profile caddy up -d`;
 };
 
@@ -185,9 +186,9 @@ export function OcSetupGuide({ hs, enabled, hostEnv, onUse }) {
                   <CloudflareSslFigure base={base} />
                 </Step>
                 <Step n={++n} title="Let your server answer for those names">
-                  <p>ember-server's <code>docker-compose.yml</code> comes with an optional Caddy that does it. Set these, then start it:</p>
+                  <p>ember-server's <code>docker-compose.yml</code> comes with an optional Caddy that does it. Put these in your <code>.env</code>, then start it:</p>
                   <CopyBlock text={compose({ origin: hs.origin, base, host, internal: true })} />
-                  <p className="vc-hint">Already have nginx, Apache or Traefik? Send every <code>oc-*.{base}</code> name to Ember with its own <code>Host</code> header and WebSockets on. <a href={DOCS} target="_blank" rel="noreferrer">Examples <ExternalLink size={11} /></a></p>
+                  <p className="vc-hint">An older setup with the settings written in <code>docker-compose.yml</code>? Move them to <code>.env</code> first, see <a href={UPDATE} target="_blank" rel="noreferrer">updating <ExternalLink size={11} /></a>. Already have nginx, Apache or Traefik? Send every <code>oc-*.{base}</code> name to Ember with its own <code>Host</code> header and WebSockets on. <a href={DOCS} target="_blank" rel="noreferrer">Examples <ExternalLink size={11} /></a></p>
                 </Step>
               </>
             )}
@@ -199,7 +200,7 @@ export function OcSetupGuide({ hs, enabled, hostEnv, onUse }) {
               <OtherDnsFigure base={base} />
             </Step>
             <Step n={++n} title="Let your server answer for those names">
-              <p>ember-server's <code>docker-compose.yml</code> comes with an optional Caddy. It gets a free certificate for each server's name the first time it's opened, and only for names Ember says are its servers. Ports 80 and 443 have to reach it.</p>
+              <p>ember-server's <code>docker-compose.yml</code> comes with an optional Caddy. It gets a free certificate for each server's name the first time it's opened, and only for names Ember says are its servers. Ports 80 and 443 have to reach it. Put these in your <code>.env</code>:</p>
               <CopyBlock text={compose({ origin: hs.origin, base, host, internal: false })} />
               <p className="vc-hint">Have your own proxy? It needs a wildcard certificate for <code>*.{base}</code>, and sends those names to Ember with their own <code>Host</code> header and WebSockets on. <a href={DOCS} target="_blank" rel="noreferrer">Examples <ExternalLink size={11} /></a></p>
             </Step>
