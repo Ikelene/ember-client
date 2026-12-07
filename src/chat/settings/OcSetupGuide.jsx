@@ -125,8 +125,7 @@ const compose = ({ origin, base, host, internal }) => {
 EMBER_PUBLIC_URL=https://${domain}
 EMBER_TRUST_PROXY=1
 EMBER_ORIGINCHATS_HOST=${host || `oc-{slug}.${base}`}
-EMBER_DOMAIN=${domain}${internal ? '
-EMBER_CADDY_ISSUER=internal' : ''}
+EMBER_DOMAIN=${domain}${internal ? '\nEMBER_CADDY_ISSUER=internal' : ''}
 
 # then, in that folder:
 docker compose pull
