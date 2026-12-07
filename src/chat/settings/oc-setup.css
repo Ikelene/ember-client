@@ -1,0 +1,57 @@
+/* Federation > originChats: how to set it up (OcSetupGuide.jsx). Sharp corners, like everything here. */
+.ocg { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+.ocg-lead { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.ocg code, .ocg-marks code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; padding: 1px 5px; background: var(--box, #0a0a0c); border: 1px solid var(--border); color: var(--text); }
+.ocg-ways { margin-bottom: 14px; }
+.ocg-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.ocg-step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
+.ocg-n { width: 26px; height: 26px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #16141c); font-weight: 700; font-size: 13px; }
+.ocg-step-body > b { display: block; font-size: 14px; margin: 3px 0 6px; color: var(--text); }
+.ocg-step-body p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ocg-step-body p b { color: var(--text); }
+.ocg-step-body .vc-hint { display: block; margin-top: 6px; }
+.ocg-step-body a { color: var(--accent); display: inline-flex; align-items: center; gap: 3px; }
+.ocg-check { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.ocg-use { margin-left: 6px; }
+.ocg-marks { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.ocg-marks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; }
+.ocg-marks li > span { width: 18px; height: 18px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #16141c); font-size: 11px; font-weight: 700; margin-top: 1px; }
+.ocg-code { position: relative; margin: 6px 0 4px; }
+.ocg-code pre { margin: 0; padding: 10px 12px; padding-right: 84px; background: var(--box, #0a0a0c); border: 1px solid var(--border); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.5; color: var(--text); overflow-x: auto; white-space: pre; }
+.ocg-code .btn { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; gap: 5px; }
+
+/* the drawings */
+.ocg-fig { display: block; width: 100%; max-width: 600px; height: auto; margin: 4px 0; font-family: inherit; }
+.ocg-f-panel { fill: var(--box-2, #141418); stroke: var(--border-2, #2a2a30); }
+.ocg-f-bar { fill: var(--box, #0e0e11); stroke: var(--border-2, #2a2a30); }
+.ocg-f-dot { fill: var(--border-2, #2a2a30); }
+.ocg-f-path { fill: var(--muted); font-size: 12px; }
+.ocg-f-label { fill: var(--muted); font-size: 11px; }
+.ocg-f-box { fill: var(--box, #0e0e11); stroke: var(--border-2, #2a2a30); }
+.ocg-f-box.hot { stroke: var(--accent); stroke-width: 2; }
+.ocg-f-val { fill: var(--text); font-size: 13px; }
+.ocg-f-val.mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
+.ocg-f-val.hot { font-weight: 700; }
+.ocg-f-note { fill: var(--muted); font-size: 11.5px; }
+.ocg-f-line { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.ocg-f-badge { fill: var(--accent); }
+.ocg-f-badge-t { fill: var(--accent-ink, #16141c); font-size: 11px; font-weight: 700; }
+.ocg-f-toggle { fill: var(--border-2, #2a2a30); }
+.ocg-f-toggle.on { fill: #f38020; }
+.ocg-f-knob { fill: #fff; }
+.ocg-f-cloud { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.ocg-f-cloud.on { fill: #f38020; stroke: #f38020; }
+.ocg-f-btn { fill: var(--accent); }
+.ocg-f-btn-t { fill: var(--accent-ink, #16141c); font-size: 12px; font-weight: 700; }
+.ocg-f-hl { fill: none; stroke: var(--accent); stroke-width: 2; }
+.ocg-f-radio { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.ocg-f-radio.on { stroke: var(--accent); stroke-width: 2; }
+.ocg-f-radio-dot { fill: var(--accent); }
+
+/* the check */
+.ocg-result { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 9px 11px; border: 1px solid var(--border); border-left: 3px solid var(--red, #e5484d); font-size: 13px; line-height: 1.45; color: var(--text); }
+.ocg-result.ok { border-left-color: var(--green, #6f9e7c); }
+.ocg-result svg { flex: none; margin-top: 2px; }
+.ocg-result a { color: var(--accent); }
+.ocg-result code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.ocg-toggle { margin-top: 10px; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
