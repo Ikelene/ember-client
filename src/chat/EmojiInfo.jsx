@@ -5,6 +5,7 @@ import { Users, Lock, Copy, SmilePlus, History } from 'lucide-react';
 import { emojiLock, rememberLock, originLabel } from './cloneLock.js';
 import { serverMenuIcon } from './serverMenuIcon.jsx';
 import { apiFetch } from '../api.js';
+import { withCaptcha } from './captcha.js';
 import { go, loadServersOf, toast, errorText, customEmoji, getState } from './store.js';
 import { instOpt } from './ids.js';
 import { Twemoji } from './emoji.jsx';
@@ -56,7 +57,7 @@ export function EmojiInfoHost() {
   const lock = info.eid && srv !== null ? emojiLock(info) : null;
   async function join() {
     setBusy(true);
-    try { await apiFetch(`/chat/servers/${srv.sid}/join`, { method: 'POST', body: JSON.stringify({}) }); await loadServersOf(srv.sid); setInfo(null); go({ kind: 'server', sid: srv.sid }); }
+    try { await withCaptcha(extra => apiFetch(`/chat/servers/${srv.sid}/join`, { method: 'POST', body: JSON.stringify(extra) })); await loadServersOf(srv.sid); setInfo(null); go({ kind: 'server', sid: srv.sid }); }
     catch (e) { toast(errorText(e.message)); }
     setBusy(false);
   }

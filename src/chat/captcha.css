@@ -1,0 +1,39 @@
+/* captchas (captcha.js, Captcha.jsx): Cap's full-size widget in Ember's look, flat and square like the rest */
+cap-widget {
+  --cap-background: var(--surface-2, #151517);
+  --cap-border-color: var(--border, #35353d);
+  --cap-border-radius: 0;
+  --cap-color: var(--text, #e7e7ea);
+  --cap-font: inherit;
+  --cap-widget-height: 34px;
+  --cap-widget-width: 260px;
+  --cap-widget-padding: 14px;
+  --cap-gap: 14px;
+  --cap-checkbox-size: 24px;
+  --cap-checkbox-border: 1px solid var(--muted, #45454f);
+  --cap-checkbox-border-radius: 0;
+  --cap-checkbox-background: var(--bg, #1a1a1d);
+  --cap-checkbox-margin: 2px;
+  --cap-spinner-color: var(--accent, #9d8ad1);
+  --cap-spinner-background-color: color-mix(in srgb, var(--text, #fff) 12%, transparent);
+  --cap-spinner-thickness: 4px;
+  --cap-focus-ring: var(--accent, #9d8ad1);
+  --cap-invalid-border-color: var(--red, #c26a6a);
+  --cap-invalid-ring-color: var(--red, #c26a6a);
+  --cap-troubleshoot-color: var(--dim, #a1a1aa);
+}
+html.vc-rounded cap-widget { --cap-border-radius: 10px; --cap-checkbox-border-radius: 5px; }
+.vc-capmsg { width: min(460px, 100%); margin: 6px 0 4px; }
+.vc-cap-hint { margin: 0 0 6px; color: var(--dim); }
+.vc-cap { display: flex; flex-direction: column; gap: 6px; }
+.vc-cap.off { opacity: .6; pointer-events: none; }
+.vc-cap-box { min-height: 62px; }
+.vc-cap-err { color: var(--red, #c26a6a); font-size: 12.5px; }
+.vc-cap-done, .vc-cap-gone { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 14px; }
+.vc-cap-done { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.vc-cap-done svg { color: var(--accent); }
+.vc-cap-gone { color: var(--dim); }
+html.vc-rounded :is(.vc-cap-done, .vc-cap-gone) { border-radius: 10px; }
+.vc-cap-foot { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 7px; color: var(--dim); font-size: 12.5px; }
+.vc-cap-foot:empty { display: none; }
+.vc-cap-ask .vc-cap { align-items: center; margin: 10px 0 4px; }

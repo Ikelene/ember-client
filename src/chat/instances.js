@@ -8,6 +8,7 @@ import { apiFetch, getToken } from '../api.js';
 import { K, acctKey, registry, hooks, normOrigin, instOf, loadSessions, loadSessionTags, tokenTag, saveSession, fromInstance, parseK } from './ids.js';
 import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
+import { withCaptcha } from './captcha.js';
 import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, openLink, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
 import { isV2, hasSeveral, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
 import { locate, currentOrigin, onSignedOut, roturSession } from './homeserver.js';
@@ -833,9 +834,10 @@ export async function joinCommunity(origin, code, password, which) {
   const c = connections.get(origin);
   const sid = which ?? (hasSeveral(c?.info) ? null : c?.info?.community?.sid);
   if (!code && sid == null) throw new Error('server_not_found');
-  const d = code
-    ? await apiFetch(`/chat/join/${encodeURIComponent(String(code).trim().split(/[/#?]/).filter(Boolean).pop())}`, { method: 'POST', inst: origin })
-    : await apiFetch(`/chat/servers/${K(origin, sid)}/join`, { method: 'POST', body: JSON.stringify(password ? { password } : {}) });
+  // a server that asks for a captcha first (PROTOCOL §6.10) answers captcha_required: the popup, then the same again with its token
+  const d = await withCaptcha(extra => (code
+    ? apiFetch(`/chat/join/${encodeURIComponent(String(code).trim().split(/[/#?]/).filter(Boolean).pop())}`, { method: 'POST', inst: origin, body: JSON.stringify(extra) })
+    : apiFetch(`/chat/servers/${K(origin, sid)}/join`, { method: 'POST', body: JSON.stringify(password ? { password, ...extra } : extra) })));
   if (d.pending) { c.pending = true; mirror(); return { pending: true }; }
   await loadInstanceData(origin);
   // The server adds a socket to the new server's events only once that socket has finished its chat_hello. A join that lands

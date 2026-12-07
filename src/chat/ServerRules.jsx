@@ -231,6 +231,7 @@ export function JoiningPage({ sid, onDirty, goTo, instAdmin }) {
           </div>
         )}
         <small className="vc-hint vc-gap-top">An invite link always lets someone in, whatever this is set to.</small>
+        {'captcha' in j && <Toggle label="Ask for a captcha" hint="People prove they're human before they join or ask to join, invite links too. You, homeserver admins and bots skip it." on={!!j.captcha} onChange={v => set('join', 'captcha', v)} />}
       </Card>
       <Card title="Members" icon={Users}>
         <NumField label="Member limit" value={j.max_members} nullable fallback={100} cap={cap} max={10000000} onChange={v => set('join', 'max_members', v)}

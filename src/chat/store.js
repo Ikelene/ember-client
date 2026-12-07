@@ -538,7 +538,7 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
-const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_poll', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
+const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_poll', 'chat_captcha', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE]); // (what still matters while locked)
 // "who posted recently" (channel list, Modern): people who posted in a channel lately, newest first. The server's list comes
@@ -568,6 +568,8 @@ export function voiceSocketReady(inst = NOOKARA) { voiceHook?.({ type: 'voice_so
 // me, as that instance knows me
 const meOn = inst => (inst === NOOKARA || !inst ? state.me : connections.get(inst)?.user) || state.me;
 export const isMineMsg = msg => isMine(msg);
+// is this account id me, on the homeserver of this message (a captcha for one person, PROTOCOL §6.10)
+export const isMeIn = (msg, id) => { const u = connections.get(msg.inst || instOf(msg.channel || ''))?.user; return !!u && !!id && u.id === id; };
 const isMine = msg => {
   const inst = msg.inst || instOf(msg.channel || '');
   if (inst === NOOKARA) return msg.author?.username === state.me?.username;
@@ -648,7 +650,7 @@ function onEvent(m, inst = NOOKARA) {
     }
     case 'chat_message_update':
       if (m.message?.enc) { openSdm(m.message).then(o => set(s => ({ msgs: upd(s.msgs, `c:${o.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === o.id ? { ...o, reactions: o.reactions || x.reactions } : x)) }) }))); break; }
-      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions, ...(m.message.poll ? { poll: mergePoll(m.message.poll, x.poll) } : {}) } : x)) }) }));
+      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions, ...(m.message.poll ? { poll: mergePoll(m.message.poll, x.poll) } : {}), ...(m.message.captcha ? { captcha: mergeCaptcha(m.message.captcha, x.captcha) } : {}) } : x)) }) }));
       watchSignature(m.message);
       break;
     case 'modmail': { // a moderator message to me
@@ -696,6 +698,7 @@ function onEvent(m, inst = NOOKARA) {
       set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, reactions: m.reactions.length ? m.reactions : undefined } : x)) }) }));
       break;
     case 'chat_poll': setPoll(m, m.poll); break;
+    case 'chat_captcha': setCaptcha(m, m.captcha); break;
     case 'chat_message_delete':
       // (and replies to it now say "Deleted message")
       set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.filter(x => x.id !== m.id).map(x => (x.reply && String(x.reply.id) === String(m.id) ? { ...x, reply: { id: x.reply.id, deleted: true } } : x)) }) }));
@@ -2067,6 +2070,12 @@ export async function editMessage(id, text, m) {
     await patch(undefined);
   }
 }
+// a captcha's news (PROTOCOL §6.10): whether I solved it stays when it doesn't say
+const mergeCaptcha = (next, had) => (next ? { ...next, mine: next.mine ?? had?.mine ?? false } : next);
+export function setCaptcha(m, captcha) {
+  if (!captcha) return;
+  set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, captcha: mergeCaptcha(captcha, x.captcha) } : x)) }) }));
+}
 // a poll's new numbers (PROTOCOL §6.9): what I picked stays when they don't say
 export function setPoll(m, poll) {
   set(s => ({ msgs: upd(s.msgs, `c:${m.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.id ? { ...x, poll: mergePoll(poll, x.poll) } : x)) }) }));
@@ -3043,7 +3052,7 @@ export function errorText(code) {
     invalid_credentials: 'Wrong username or password.', invalid_username: 'Usernames are 2-32 letters, numbers, _ or .', invalid_password: 'Passwords are 8-200 characters.', username_taken: 'That username is taken.', registration_closed: 'This homeserver is closed for new accounts.', nookara_unreachable: "The homeserver couldn't reach Nookara.", wrong_accounts_mode: "That doesn't work in this homeserver's account mode.", request_not_found: 'That request is gone.', server_full: 'That server is full.', invalid_join_policy: "That isn't a join setting.", invalid_upload_max_mb: 'Upload size must be 1-500 MB.', cannot_remove_owner: "The owner can't be removed.", mixed_instances: "That mixes two homeservers' servers.", not_on_instances: "That isn't something homeservers do.", invalid_export: "That isn't an Ember export.", payload_too_large: 'That is too big.', server_not_found: 'That server is gone.', banned: "You're banned from this homeserver.",
     console_needs_ember: 'Commands can only be run from Ember itself.', bad_purpose: 'Pick what the channel is for.', not_linked: "That server isn't linked any more.", claim_not_found: 'That code is gone - get a new one.',
     plan_feature: "Not included in this server's plan.", plan_limit: "This server's plan limit is reached.", member_cap_reached: "This server is full for its plan.", read_only: 'This server is read-only right now.',
-    password_required: 'This server needs a password to join.', wrong_password: "That password isn't right.", invite_only: 'This server only lets people in with an invite link.', not_on_allowlist: "You're not on this server's list of people who can join.", server_full: 'This server is full.',
+    password_required: 'This server needs a password to join.', captcha_required: 'Prove you’re human first.', captcha_failed: 'The captcha check didn’t pass. Try again.', captcha_unavailable: 'The captcha service isn’t answering right now. Try again in a bit.', captcha_cancelled: 'You need to do the captcha to join this server.', captcha_closed: 'This captcha is closed.', captcha_not_for_you: 'This captcha is for someone else.', not_a_captcha: 'That message has no captcha.', wrong_password: "That password isn't right.", invite_only: 'This server only lets people in with an invite link.', not_on_allowlist: "You're not on this server's list of people who can join.", server_full: 'This server is full.',
     bot_offline: "That bot isn't online right now.", bot_timeout: "The bot didn't answer in time.", poll_closed: 'That poll is over.', poll_has_votes: "People already voted, so the question can't change.", poll_anonymous: 'That poll is anonymous.', invalid_poll: "That poll doesn't work: it needs a question and 2 to 10 different answers.", unknown_command: "That command isn't available here (any more).", unknown_component: "That button doesn't work any more.", unknown_interaction: 'That form expired - run the command again.',
     timed_out: "You're timed out here for now - try again later.", automod_blocked: "AutoMod blocked that message: it has a word this server doesn't allow.", slow_down: "You're sending messages too fast - wait a moment.",
     upload_rate_limited: "You're uploading too fast - wait a minute.", upload_quota: "You've stored as many files as this server lets each member keep. Delete some first.", file_type_not_allowed: "This server doesn't take that kind of file.", storage_full: "This server's storage is full.", image_too_large: 'That picture is too big to process.',

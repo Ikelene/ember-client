@@ -27,6 +27,7 @@ import { PLATFORM_NAMES } from './platformNames.js';
 import { GameEventLine } from './GameServer.jsx';
 import { MessageParts } from './dynamic/DynamicChannel.jsx';
 import { NewPoll, Poll } from './Polls.jsx';
+import { MessageCaptcha } from './Captcha.jsx';
 import { endPoll, isOver, usePolls } from './polls.js';
 import { ChartBar } from 'lucide-react';
 import { Badge as PluginBadge } from './dynamic/Parts.jsx';
@@ -633,6 +634,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         )}
         {tr && <Translation tr={tr} ctx={ctx} onHide={() => setTr(null)} />}
         {m.poll && <Poll m={m} ctx={ctx} />}
+        {m.captcha && <MessageCaptcha m={m} />}
         <GameInvites invites={invites} />
         <Embeds list={embeds} ctx={ctx} />
         {ocInvites && <OcInviteCards urls={links} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} look={linkPreviews && !view.dm && (!m.suppress_embeds || isOcOrigin(m.inst))} />}

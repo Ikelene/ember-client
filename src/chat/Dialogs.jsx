@@ -9,6 +9,7 @@ import { Users, Copy, Check, Upload, Trash2, Hash, Search, Globe, ShieldCheck, B
 import { joinAndOpen } from './instances.js';
 import { BotGallery } from './BotGallery.jsx';
 import { apiFetch, uploadFetch } from '../api.js';
+import { withCaptcha } from './captcha.js';
 import { getState, useChat, go, messageSomeone, loadServersOf, refreshServer, loadGroups, toast, errorText, ask, answerAsk, loadFriends, sendMessage, inviteLinkFor, startSocialDm, fullHandle } from './store.js';
 import { NameText, displayNameOf } from './displayNames.js';
 import { NOOKARA, instOf, isInst, fromInstance, normOrigin } from './ids.js';
@@ -211,7 +212,7 @@ export function JoinInvite({ code, inst, onClose }) {
           <div className="vc-dialog-btns"><span className="grow" /><button type="button" className="btn btn-surface" onClick={close}>Not now</button>
             <button type="button" className="btn btn-primary" disabled={!!conn && !ready} onClick={async () => {
               if (inst && !conn) { close(); joinAndOpen(inst, code); return; } // (connects with your account and joins; the Add a server dialog only when it has to ask)
-              try { if (!joined) await apiFetch(`/chat/join/${encodeURIComponent(code)}`, { method: 'POST', inst: inst || undefined }); await loadServersOf(s.sid); close(); go({ kind: 'server', sid: s.sid }); }
+              try { if (!joined) await withCaptcha(extra => apiFetch(`/chat/join/${encodeURIComponent(code)}`, { method: 'POST', inst: inst || undefined, body: JSON.stringify(extra) })); await loadServersOf(s.sid); close(); go({ kind: 'server', sid: s.sid }); }
               catch (e) { toast(errorText(e.message)); }
             }}>{joined ? 'Open it' : 'Join server'}</button></div>
         </>

@@ -12,6 +12,7 @@ import { EditPost, ForumCrumb, OcForum, PostMenuButton } from '../chat/oc/OcForu
 import { DynamicOffline, DynamicPage, DynamicStrip, showsPage } from '../chat/dynamic/DynamicChannel.jsx';
 import { useDynamic } from '../chat/dynamic/state.js';
 import { RoturAskHost } from '../chat/RoturSignIn.jsx';
+import { CaptchaHost } from '../chat/Captcha.jsx';
 import { isOc } from '../chat/instances.js';
 import { MediaViewerHost } from '../chat/MediaViewer.jsx';
 import { viewPicture, copyImage, downloadImage } from '../chat/mediaViewer.js';
@@ -807,6 +808,7 @@ function ChatPage() {
       {dialog?.kind === 'chat-settings' && <SettingsDialog key={`${dialog.page || 'settings'}${dialog.target || ''}${dialog.hs?.origin || ''}${dialog.hs?.tab || ''}`} page={dialog.page} target={dialog.target} hs={dialog.hs} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'forward' && <ForwardDialog message={dialog.message} from={dialog.from} onClose={() => setDialog(null)} />}
       <AskHost />
+      <CaptchaHost />
       <RoturAskHost />
       {(signedIn || homeMode) && <E2eeGate />}
       <UploadDestHost />
