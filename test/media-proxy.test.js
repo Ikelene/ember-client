@@ -12,3 +12,9 @@ test('everything else is left alone', () => {
   assert.equal(viaProxy(null), null);
   assert.equal(viaProxy(undefined), undefined);
 });
+test('videos / sounds linked from any other site stream through Nookara', () => {
+  for (const u of ['https://chat.velocityyy.dev/uploads/2026/12/f0ebedc92852750d68809466.webm', 'https://example.com/a/b.mp4?x=1', 'https://cdn.example.org/song.mp3', 'https://x.example.co/clip.MOV']) {
+    assert.equal(viaProxy(u), `https://nookara.cc/media-proxy/stream?u=${encodeURIComponent(u)}`);
+  }
+  for (const u of ['http://example.com/a.mp4', 'https://example.com:8443/a.mp4', 'https://me@example.com/a.mp4', 'https://cdn.nookara.cc/uploads/videos/a.mp4', 'https://example.com/a.mp4.html', 'https://example.com/a.png']) assert.equal(viaProxy(u), u);
+});

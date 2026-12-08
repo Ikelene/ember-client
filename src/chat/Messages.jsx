@@ -219,9 +219,9 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
         const inner = a.type === 'file' ? <FileCard a={a} live={seen} /> : TEMP_LINK.test(a.url) ? <TempMedia a={a} live={seen} /> : isVoiceAtt(a)
           ? <SavableMedia a={a} name={shownName(a.name)}><VoicePlayer src={a.url} name={a.name} /></SavableMedia>
           : a.type === 'video'
-          ? <SavableMedia a={a} name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={a.url} /></SavableMedia>
+          ? <SavableMedia a={a} name={shownName(a.name)}><VideoPlayer className="vc-att-video" src={viaProxy(a.url)} /></SavableMedia>
           : a.type === 'audio'
-            ? <SavableMedia a={a} name={shownName(a.name)}><AudioPlayer src={a.url} name={shownName(a.name)} /></SavableMedia>
+            ? <SavableMedia a={a} name={shownName(a.name)}><AudioPlayer src={viaProxy(a.url)} name={shownName(a.name)} /></SavableMedia>
             : <a href={a.url} target="_blank" rel="noopener noreferrer" className="vc-file">{shownName(a.name) || a.url}</a>;
         return hidden(a) ? <div key={a.url} className="vc-att-spoiler-box">{inner}{cover(a)}</div> : <Fragment key={a.url}>{inner}</Fragment>;
       })}

@@ -10,7 +10,12 @@ export const UPLOAD_ORIGIN_SRC = R`(?:ember\.|cdn\.)?nookara\.cc|${OLD_HOST_SRC}
 const VID_EXT = 'mp4|webm|mov', AUD_EXT = 'mp3|ogg|wav|m4a|aac|flac|weba|opus';
 export const VID = new RegExp(R`^https:\/\/((?:${UPLOAD_ORIGIN_SRC})\/uploads|files\.catbox\.moe)\/\S+\.(${VID_EXT})$`, 'i');
 export const AUD = new RegExp(R`^https:\/\/((?:${UPLOAD_ORIGIN_SRC})\/uploads|files\.catbox\.moe)\/\S+\.(${AUD_EXT})$`, 'i');
-export const VUP = new RegExp(R`^https:\/\/(?:${UPLOAD_ORIGIN_SRC})\/uploads\/(images|videos|audio|files)\/[^\s?#]+(#n=[^\s#]*)?$`, 'i');
+// a video / sound file linked from any other site (no port, no user@): it plays here, streamed through Nookara (mediaProxy.js) so that
+// site never sees who watched. The media-proxy's /stream route checks the same: https, a public name, a video / sound name on the end
+const OUT_HOST = R`(?!(?:[a-z0-9-]+\.)*nookara\.cc\/)[a-z0-9.-]+\.[a-z]{2,}`;
+export const OUT_VID = new RegExp(R`^https:\/\/${OUT_HOST}\/[^\s?#]*\.(mp4|m4v|webm|mov)(\?[^\s#]*)?$`, 'i');
+export const OUT_AUD = new RegExp(R`^https:\/\/${OUT_HOST}\/[^\s?#]*\.(${AUD_EXT}|oga)(\?[^\s#]*)?$`, 'i');
+export const VUP =new RegExp(R`^https:\/\/(?:${UPLOAD_ORIGIN_SRC})\/uploads\/(images|videos|audio|files)\/[^\s?#]+(#n=[^\s#]*)?$`, 'i');
 // an account-storage or old catbox link: gets "#n=<real name>" appended when sent
 export const NAMED_LINK = new RegExp(R`^https:\/\/((files|litter)\.catbox\.moe|(?:${UPLOAD_ORIGIN_SRC})\/uploads)\/`);
 // a picture the "Save to Saved Media" button works on (account uploads, /t/ temp files, catbox)

@@ -21,7 +21,7 @@ import { emojiDataSync } from './emojiData.js';
 import { extractInvites } from './gameInvite.js';
 import { isHiddenInviteLine } from './inviteLink.js';
 import { highlight } from './codeColors.js';
-import { VID, AUD, VUP, NOOKARA_FILE, TEMP_FILE, inLinks } from './uploadLinks.js'; // account uploads also live on cdn.nookara.cc (/uploads/ only)
+import { VID, AUD, VUP, OUT_VID, OUT_AUD, NOOKARA_FILE, TEMP_FILE, inLinks } from './uploadLinks.js'; // account uploads also live on cdn.nookara.cc (/uploads/ only)
 import { TEMP_HOST } from '../compat.js';
 
 const IMG = /^https:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?(#\S*)?$/i;
@@ -46,7 +46,13 @@ const cbItem = full => {
   return VID.test(u) ? { url: u, type: 'video', name } : AUD.test(u) ? { url: u, type: 'audio', name }
     : { url: u, type: 'file', name, host: /litter\./i.test(u) ? 'litterbox' : 'catbox' };
 };
-const noFrag = u => (CB.test(u) ? u.split('#')[0] : u);
+// a video / sound file on another site (it plays through Nookara's media proxy, see mediaProxy.js)
+const outItem = u => {
+  let name = u.split(/[?#]/)[0].split('/').pop();
+  try { name = decodeURIComponent(name); } catch { /* as it is */ }
+  return { url: u, type: OUT_VID.test(u) ? 'video' : 'audio', name: name.slice(0, 150) };
+};
+const noFrag = u =>(CB.test(u) ? u.split('#')[0] : u);
 // a stored file's name can hold ( ) ' , which cut URL_RE's match short: "Download (2).mp4" came out as a second file called "Download (2".
 // The whole word instead, without what's really sentence punctuation (a closing bracket counts only when nothing in the link opened it).
 function wholeLink(text, at) {
@@ -314,6 +320,7 @@ export function renderBody(body, ctx) {
       if (!ctx?.bio && isVel(t) && !IMG.test(t)) { media.push(velItem(t)); continue; } // Nookara-stored videos / sounds / files, the same
       if (!ctx?.bio && VID.test(t)) { media.push({ url: t, type: 'video' }); continue; } // so do videos / audio files uploaded to Nookara
       if (!ctx?.bio && AUD.test(t)) { media.push({ url: t, type: 'audio', name: decodeURIComponent(t.split('/').pop()) }); continue; }
+      if (!ctx?.bio && (OUT_VID.test(t) || OUT_AUD.test(t))) { media.push(outItem(t)); continue; } // a video / sound linked from another site plays too
       const item = /^(\s*)([-*]|(\d{1,3})[.)])\s+(.+)$/.exec(line);
       if (item) {
         const depth = Math.floor(item[1].replace(/\t/g, '  ').length / 2);
@@ -359,7 +366,9 @@ export function renderBody(body, ctx) {
       // so do Nookara-stored DM files (never unfurled: Nookara fetching its own temporary file would count as someone opening it)
       if (isVel(u)) { const it = velItem(u); if (!images.includes(u) && !images.includes(it.url) && !media.some(x => x.url === it.url)) { if (IMG.test(u)) images.push(u); else media.push(it); } continue; }
       if (ocGif(u) && ctx?.linkImages !== false) { if (!images.includes(ocGif(u))) images.push(ocGif(u)); continue; } // (one in a sentence shows underneath, like there)
-      if (IMG.test(u) || VID.test(u) || AUD.test(u) || /^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i.test(u) || NOOKARA_FILE.test(u)) continue;
+      // (a video / sound from another site in the middle of a sentence keeps its text, and plays underneath)
+      if (!ctx?.bio && (OUT_VID.test(u) || OUT_AUD.test(u))) { if (!media.some(x => x.url === u)) media.push(outItem(u)); continue; }
+      if (IMG.test(u) || VID.test(u) || AUD.test(u) ||/^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i.test(u) || NOOKARA_FILE.test(u)) continue;
       if (!ctx?.bio && parseEmberLink(u)) continue; // a channel / message in Ember: the pill in the text is enough
       if (!links.includes(u)) links.push(u);
     }

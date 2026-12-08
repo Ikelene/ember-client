@@ -88,8 +88,8 @@ function Post({ m, sid, ctx, onVote, big, label, rank }) {
         <GameInvites invites={invites} />
         {other.length > 0 && (
           <div className="vc-stb-media">
-            {other.map(a => (a.type === 'video' ? <SavableMedia key={a.url} a={a} name={a.name}><VideoPlayer className="vc-att-video" src={a.url} /></SavableMedia>
-              : a.type === 'audio' ? <SavableMedia key={a.url} a={a} name={a.name}><AudioPlayer src={a.url} name={a.name} /></SavableMedia>
+            {other.map(a => (a.type === 'video' ? <SavableMedia key={a.url} a={a} name={a.name}><VideoPlayer className="vc-att-video" src={viaProxy(a.url)} /></SavableMedia>
+              : a.type === 'audio' ? <SavableMedia key={a.url} a={a} name={a.name}><AudioPlayer src={viaProxy(a.url)} name={a.name} /></SavableMedia>
                 : <FileCard key={a.url} a={a} />))}
           </div>
         )}
