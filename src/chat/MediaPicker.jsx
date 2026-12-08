@@ -29,7 +29,7 @@ export function StarButton({ gif }) {
 // onPick(attachment) for GIFs + Saved Media, onSendLink(url) for a Glint clip; tab = the tab to open on ('clips' from the + menu)
 // docked: under the chat box on a phone (pickerDock.js): no search focus
 export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, docked = false }) {
-  const [tab, setTab] = useState(tab0 || 'saved'); // Saved Media opens first
+  const [tab, setTab] = useState(tab0 || 'gifs'); // GIFs (the categories) open first
   const clips = useMyClips();
   const hasClips = liveClips(clips).length > 0;
   const box = useRef(null);
