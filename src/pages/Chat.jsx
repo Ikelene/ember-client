@@ -359,22 +359,34 @@ function GifPauseGate() {
 // a crash anywhere in Ember shows the crash screen (reload / report) instead of a blank page
 export default function Chat() {
   useLayoutEffect(() => { applyDesign(); return clearDesign; }, []); // rounded / square (chat/design.js)
-  // Ember's own tab title + icon while you're here (the rest of Nookara keeps Nookara's)
-  useEffect(() => {
-    const link = document.querySelector('link[rel~="icon"]');
-    const old = { title: document.title, href: link?.href };
-    document.title = 'Ember';
-    if (link) link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=4`;
-    return () => { document.title = old.title; if (link && old.href) link.href = old.href; };
-  }, []);
+  // Ember's own tab title + icon, always (Ikelene 2026-12-08: it kept turning into Nookara's): never put back on the way out,
+  // and anything that swaps the icon for another (the host page, an extension) gets Ember's put straight back
+  useEffect(() => { document.title = 'Ember'; return keepEmberIcon(); }, []);
   return <CrashGuard><ChatPage /></CrashGuard>;
 }
 // the tab icon with what's waiting on it: a white dot for unread messages, a red one with the count when you're pinged
 let faceImg = null;
+const EMBER_ICON = `${EMBER_ASSETS}/favicon-circle-64.png?v=4`;
+let tabIcon = EMBER_ICON; // what the tab shows now: Ember's icon, or Ember's icon with the unread dot / count drawn on it
+// one <link rel=icon> (png, so a browser never skips it for a type it doesn't match), pointing at tabIcon; any other icon link goes
+function setTabIcon(href = tabIcon) {
+  tabIcon = href;
+  const links = [...document.querySelectorAll('link[rel~="icon"]')];
+  let link = links.shift();
+  links.forEach(l => l.remove());
+  if (!link) { link = document.createElement('link'); document.head.appendChild(link); }
+  if (link.rel !== 'icon') link.rel = 'icon';
+  if (link.type !== 'image/png') link.type = 'image/png';
+  if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+}
+function keepEmberIcon() {
+  setTabIcon();
+  const watch = new MutationObserver(() => { const l = document.querySelectorAll('link[rel~="icon"]'); if (l.length !== 1 || l[0].getAttribute('href') !== tabIcon || l[0].type !== 'image/png') setTabIcon(); });
+  watch.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'rel', 'type'] });
+  return () => watch.disconnect();
+}
 function drawTabIcon(count, pings) {
-  const link = document.querySelector('link[rel~="icon"]');
-  if (!link) return;
-  if (!count && !pings) { link.href = `${EMBER_ASSETS}/favicon-circle-64.png?v=4`; return; }
+  if (!count && !pings) { setTabIcon(EMBER_ICON); return; }
   const paint = () => {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -397,10 +409,10 @@ function drawTabIcon(count, pings) {
       g.lineWidth = 4;
       g.beginPath(); g.arc(50, 50, 11, 0, Math.PI * 2); g.fill(); g.stroke();
     }
-    try { link.href = c.toDataURL('image/png'); } catch { /* fine */ }
+    try { setTabIcon(c.toDataURL('image/png')); } catch { /* fine */ }
   };
   if (faceImg?.complete && faceImg.naturalWidth) { paint(); return; }
-  if (!faceImg) { faceImg = new Image(); faceImg.src = `${EMBER_ASSETS}/favicon-circle-64.png?v=4`; }
+  if (!faceImg) { faceImg = new Image(); faceImg.src = EMBER_ICON; }
   faceImg.addEventListener('load', () => { const t = drawTabIcon.want; if (t) drawTabIcon(t[0], t[1]); }, { once: true });
 }
 function useTabBadge() {

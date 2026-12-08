@@ -417,3 +417,21 @@ html.vc-rounded:root :is(.vc-unread-pill.mention, .vc-count, .vc-rail-badge, .vc
 html.vc-rounded:root .vc-rail .vc-rail-me > button, html.vc-rounded:root .vc-rail .vc-rail-me > button:hover { width: 38px; height: 38px; }
 html.vc-rounded .vc-rail .vc-rail-me { --av-k: .86; }
 html.vc-rounded.vc-light .vc-rail-item .vc-pill { background: var(--text); }
+
+/* ── channel list like Nat's reference (2026-12-08): taller, airier rows with bigger icons, light grey names, a soft grey
+   selected row, and categories drawn as a thin divider line (the name, chevron and + show when you point at it) ── */
+html.vc-rounded .vc-ch { margin: 1px 0; }
+html.vc-rounded .vc-ch-btn { padding: 11px 10px; gap: 14px; font-size: 15.5px; line-height: 22px; color: var(--dim); }
+html.vc-rounded .vc-ch-btn > svg, html.vc-rounded .vc-ch-btn > .vc-ch-img, html.vc-rounded .vc-ch-btn .vc-ch-priv > svg:first-child { width: 20px !important; height: 20px !important; }
+html.vc-rounded .vc-ch-btn > .vc-ch-img { border-radius: 50%; }
+html.vc-rounded .vc-ch.on .vc-ch-btn, html.vc-rounded .vc-ch.unread .vc-ch-btn { color: var(--text); }
+html.vc-rounded .vc-ch.muted:not(.on) .vc-ch-btn { color: var(--muted); }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name { position: relative; min-height: 22px; margin: 6px 0; padding: 4px 8px; color: transparent; transition: color .15s; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name::after { content: ''; position: absolute; left: 8px; right: 0; top: 50%; height: 1px; background: var(--m-line-2); pointer-events: none; transition: opacity .15s; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { color: transparent; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line) { color: var(--muted); }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line)::after { opacity: 0; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible) .vc-cat-add { color: var(--muted); }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add:hover { color: var(--text); }
+html.vc-rounded .vc-side-list .vc-cat:first-child > .vc-cat-name { margin-top: 0; }
+@media (hover: none) { html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { color: var(--muted); } }
