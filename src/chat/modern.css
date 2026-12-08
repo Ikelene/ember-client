@@ -1,6 +1,6 @@
 /* Ember, modern (Rounded look only, 2026-11-07). Loaded after rounded.css; every rule hangs off html.vc-rounded, so the square
    look is untouched. What it adds on top of rounded.css's radii:
-   - Roboto (self-hosted, chat/fonts, OFL) everywhere in the app
+   - Manrope (self-hosted, chat/fonts, OFL; Roboto until 2026-12-08) everywhere in the app, other fonts in Text & layout
    - bigger everything: rail icons, rows, message text, composer, buttons, inputs, menus, dialogs
    - layered surfaces: the sidebar and the conversation float as soft cards over a darker app background
    - calmer hierarchy: neutral selected rows, accent only where it means something (unread, active, primary)
@@ -13,9 +13,25 @@
 @font-face { font-family: 'Ember Roboto'; font-style: italic; font-display: swap; font-weight: 100 900; src: url('./fonts/roboto-latin-wght-italic.woff2') format('woff2-variations'), url('./fonts/roboto-latin-wght-italic.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/* Manrope (the default since 2026-12-08), Outfit and Nunito Sans: Text & layout > Font (look.js FONTS); self-hosted, OFL, fontsource builds */
+@font-face { font-family: 'Ember Manrope'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/manrope-latin-wght-normal.woff2') format('woff2-variations'), url('./fonts/manrope-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Ember Manrope'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/manrope-latin-ext-wght-normal.woff2') format('woff2-variations'), url('./fonts/manrope-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Ember Outfit'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/outfit-latin-wght-normal.woff2') format('woff2-variations'), url('./fonts/outfit-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Ember Outfit'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/outfit-latin-ext-wght-normal.woff2') format('woff2-variations'), url('./fonts/outfit-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Ember Nunito Sans'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/nunito-sans-latin-wght-normal.woff2') format('woff2-variations'), url('./fonts/nunito-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Ember Nunito Sans'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/nunito-sans-latin-ext-wght-normal.woff2') format('woff2-variations'), url('./fonts/nunito-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Ember Nunito Sans'; font-style: italic; font-display: swap; font-weight: 100 900; src: url('./fonts/nunito-sans-latin-wght-italic.woff2') format('woff2-variations'), url('./fonts/nunito-sans-latin-wght-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* the Modern tokens live on <html> only, so look.js (Theme / Text & layout settings) can override them inline there */
 html.vc-rounded {
-  --m-font: 'Ember Roboto', Roboto, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --m-font: 'Ember Manrope', Manrope, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   /* surfaces, darkest to lightest */
   --m-app: #08080a;      /* behind everything (rail); darker and closer together since 2026-12-08 */
   --m-side: #0e0e10;     /* sidebar + member list */
@@ -44,7 +60,7 @@ html.vc-rounded, html.vc-rounded .vc {
 }
 html.vc-rounded body, html.vc-rounded .vc, html.vc-rounded .vc-dialog, html.vc-rounded .bf-sd, html.vc-rounded .vc-ctx, html.vc-rounded .vc-pop, html.vc-rounded .vc-tooltip { font-family: var(--m-font); }
 html.vc-rounded .vc :is(button, input, textarea, select), html.vc-rounded :is(.vc-dialog, .bf-sd, .vc-ctx, .vc-pop) :is(button, input, textarea, select) { font-family: inherit; }
-html.vc-rounded .vc { -webkit-font-smoothing: antialiased; letter-spacing: .005em; }
+html.vc-rounded .vc { -webkit-font-smoothing: antialiased; letter-spacing: .005em; font-weight: var(--m-fw, 400); }
 
 /* ── the frame: rail on the app background, sidebar + conversation as floating cards ── */
 html.vc-rounded .vc { background: var(--m-app); padding: var(--m-gap) var(--m-gap) var(--m-gap) 0; gap: var(--m-gap); }

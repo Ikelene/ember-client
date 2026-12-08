@@ -126,7 +126,7 @@ export function TextLayoutPage() {
         <div className="lp-ticks"><span>Small</span><span>Default</span><span>Large</span><span>Extra large</span></div>
       </SCard>
       <SCard title="Font" target="font">
-        <OptionCards cols={3} value={L.font} onPick={v => (v === 'custom' && !custom ? file.current?.click() : setLook({ font: v }))} options={Object.entries(FONTS).map(([k, f]) => ({ v: k, label: f.name, sub: k === 'custom' && !custom ? 'Choose a file' : f.sub, art: <span className="lp-aa" style={{ fontFamily: f.stack }}>Aa</span> }))} />
+        <OptionCards cols={3} value={L.font} onPick={v => (v === 'custom' && !custom ? file.current?.click() : setLook({ font: v }))} options={Object.entries(FONTS).map(([k, f]) => ({ v: k, label: f.name, sub: k === 'custom' && !custom ? 'Choose a file' : f.sub, art: <span className="lp-aa" style={{ fontFamily: f.stack, fontWeight: f.weight }}>Aa</span> }))} />
         <div className="lp-fontfile">
           <button type="button" className="btn btn-surface btn-sm" onClick={() => file.current?.click()}><Upload size={14} /> {custom ? 'Replace font file' : 'Browse font file'}</button>
           {custom && <button type="button" className="btn btn-danger btn-sm" onClick={() => { setCustomFont(''); setCustom(false); if (L.font === 'custom') setLook({ font: 'roboto' }); }}><Trash2 size={14} /> Remove</button>}

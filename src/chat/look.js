@@ -25,19 +25,23 @@ export const THEMES = {
 };
 export const RADIUS = { none: 0, small: 0.5, medium: 1, large: 1.6 };
 export const FONTS = {
-  roboto: { name: 'Roboto', sub: 'Ember Modern default', stack: "'Ember Roboto', Roboto, system-ui, sans-serif" },
+  // self-hosted in chat/fonts (OFL); weight: the normal text's weight, for fonts that read best a little lighter
+  manrope: { name: 'Manrope', sub: 'Ember default', stack: "'Ember Manrope', Manrope, system-ui, sans-serif" },
+  outfit: { name: 'Outfit', sub: 'Round and light', stack: "'Ember Outfit', Outfit, system-ui, sans-serif", weight: 350 },
+  nunito: { name: 'Nunito Sans', sub: 'Soft, rounded ends', stack: "'Ember Nunito Sans', 'Nunito Sans', system-ui, sans-serif" },
+  roboto: { name: 'Roboto', sub: 'The old default', stack: "'Ember Roboto', Roboto, system-ui, sans-serif" },
   system: { name: 'System', sub: 'Segoe UI / San Francisco', stack: "system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" },
   humanist: { name: 'Humanist', sub: 'Verdana / Tahoma', stack: "Verdana, Tahoma, 'DejaVu Sans', sans-serif" },
   serif: { name: 'Serif', sub: 'Georgia', stack: "Georgia, 'Times New Roman', serif" },
   mono: { name: 'Monospace', sub: 'Consolas / SF Mono', stack: "'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace" },
-  custom: { name: 'Custom', sub: 'Your .ttf file', stack: "'Ember Custom', 'Ember Roboto', sans-serif" },
+  custom: { name: 'Custom', sub: 'Your .ttf file', stack: "'Ember Custom', 'Ember Manrope', sans-serif" },
 };
 export const DENSITY = { spacious: 22, comfortable: 14, compact: 6 };
 export const EMOJI = { small: 16, default: 22, large: 30 };
 
 export const DEFAULT_LOOK = {
   theme: 'dark', bg: '', panel: '', text: '', accent: '', mention: '',
-  radius: 'small', textSize: 15.5, font: 'roboto', density: 'compact', emoji: 'large', hideScroll: false, // (small / compact / large since 2026-12-08)
+  radius: 'small', textSize: 15.5, font: 'manrope', density: 'compact', emoji: 'large', hideScroll: false, // (small / compact / large since 2026-12-08)
   recentPosters: true, clientIcons: true, blocked: 'button',
 };
 
@@ -53,6 +57,11 @@ export function getLook() {
     if (cache.density === 'comfortable') cache.density = 'compact';
     if (cache.emoji === 'default') cache.emoji = 'large';
     cache.v = 2;
+  }
+  // 2026-12-08 (Ikelene): Manrope became the default font, Roboto stays as a choice
+  if (!(cache.v >= 3)) {
+    if (cache.font === 'roboto') cache.font = 'manrope';
+    cache.v = 3;
     try { if (localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* private mode */ }
   }
   return cache;
@@ -87,7 +96,7 @@ function loadCustomFont() {
   loadedFont.load().then(f => document.fonts.add(f)).catch(() => { loadedFont = null; });
 }
 
-const VARS = ['--m-app', '--m-side', '--m-main', '--m-raised', '--m-hover', '--m-on', '--m-text-color', '--rk', '--m-text', '--m-emoji', '--m-jumbo', '--m-gap-msg', '--m-font', '--m-mention', '--m-bgimg'];
+const VARS = ['--m-app', '--m-side', '--m-main', '--m-raised', '--m-hover', '--m-on', '--m-text-color', '--rk', '--m-text', '--m-emoji', '--m-jumbo', '--m-gap-msg', '--m-font', '--m-fw', '--m-mention', '--m-bgimg'];
 const hexOk = v => /^#[0-9a-f]{6}$/i.test(v || '');
 const mix = (a, b, p) => `color-mix(in srgb, ${a} ${100 - p}%, ${b} ${p}%)`;
 export function applyLook() { writeLook(); syncAccentInk(); }
@@ -123,7 +132,9 @@ function writeLook() {
   set('--m-jumbo', `${Math.round(48 * textK)}px`);
   set('--m-gap-msg', `${DENSITY[L.density] ?? 6}px`);
   if (L.font === 'custom') loadCustomFont();
-  set('--m-font', (FONTS[L.font] || FONTS.roboto).stack);
+  const font = FONTS[L.font] || FONTS.manrope;
+  set('--m-font', font.stack);
+  set('--m-fw', String(font.weight || 400));
   set('--m-mention', hexOk(L.mention) ? L.mention : 'var(--m-ping)');
   // white unless you pick one (or a theme brings its own); 'profile' = your Nookara profile colour, as it used to be (Ikelene 2026-12-08)
   const accent = L.accent === 'profile' ? '' : hexOk(L.accent) ? L.accent : t.accent || '#ffffff';
