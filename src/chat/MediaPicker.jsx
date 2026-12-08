@@ -3,7 +3,7 @@
 // Game Clips = your Glint clips (only when you have some) - picking one sends its link, which shows as the Glint clip card.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
-import { Search, Star, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
+import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, loadMedia, saveGif, unsaveGif, deleteMedia, saveFilesToMedia, getUploadLimits } from './store.js';
 import { GlintMark, NewTag } from './glint.jsx';
@@ -71,30 +71,63 @@ export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, do
         <button type="button" className={tab === 'gifs' ? 'on' : ''} onClick={() => setTab('gifs')}>GIFs</button>
         {(hasClips || tab === 'clips') && <button type="button" className={`vc-picker-clips-tab${tab === 'clips' ? ' on' : ''}`} onClick={() => setTab('clips')}>Game Clips <NewTag /></button>}
       </div>
-      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} docked={docked} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} add={add} uploading={uploading} clips={clips} />}</div>
+      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} add={add} uploading={uploading} clips={clips} />}</div>
     </div>
   );
 }
 
-function Gifs({ onPick, docked = false }) {
+// the category tiles shown before you search: Favorites (your Saved Media) first, then a search each, with its first GIF behind the
+// name. The server fetches those once a day for everyone (gif-library.js categories); kept here for the rest of the visit.
+let catsCache = null;
+function Categories({ onTerm, onFavorites }) {
+  const [cats, setCats] = useState(catsCache);
+  const [err, setErr] = useState(null);
+  const fav = useChat(s => s.savedMedia?.find(m => m.kind === 'gif' || (m.kind === 'image' && /\.gif(?:$|[?#])/i.test(m.url || ''))));
+  useEffect(() => {
+    if (catsCache) return;
+    apiFetch('/chat/gifs/categories').then(d => { catsCache = d.categories || []; setCats(catsCache); }).catch(e => setErr(e.message));
+  }, []);
+  return (
+    <>
+      {err === 'gifs_not_configured' && <div className="vc-empty-note">GIF search isn't set up yet (it needs a Klipy API key on the server).</div>}
+      <div className="vc-gif-cats">
+        <button type="button" className="vc-gif-cat fav vl-rise" onClick={onFavorites} title="Your Saved Media">
+          {fav && <img src={viaProxy(fav.preview || fav.url)} alt="" loading="lazy" />}
+          <span><Star size={14} fill="currentColor" />Favorites</span>
+        </button>
+        {(cats || []).map((c, i) => (
+          <button type="button" key={c.term} className="vc-gif-cat vl-rise" style={{ '--i': Math.min(i + 1, 12) }} onClick={() => onTerm(c.term)} title={`Search "${c.term}"`}>
+            {c.preview && <img src={viaProxy(c.preview)} alt="" loading="lazy" />}
+            <span>{c.term}</span>
+          </button>
+        ))}
+      </div>
+      {!cats && !err && <div className="vc-loading"><i /><i /><i /></div>}
+    </>
+  );
+}
+
+function Gifs({ onPick, docked = false, onFavorites }) {
   const [q, setQ] = useState('');
+  const input = useRef(null);
   const [list, setList] = useState(null);
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
+    if (!q.trim()) { setList(null); setMore(false); setErr(null); return undefined; } // no words: the categories
     const t = setTimeout(async () => {
       setBusy(true); setErr(null);
       try { const d = await apiFetch(`/chat/gifs?q=${encodeURIComponent(q)}&page=1`); setList(d.gifs); setMore(d.has_more); setPage(1); }
       catch (e) { setErr(e.message); setList([]); }
       setBusy(false);
-    }, q ? 300 : 0);
+    }, 300);
     return () => clearTimeout(t);
   }, [q]);
   useEffect(() => { if (!getState().savedMedia) loadMedia(); }, []);
   async function loadMore() {
-    if (busy || !more) return;
+    if (busy || !more || !q.trim()) return;
     setBusy(true);
     try { const d = await apiFetch(`/chat/gifs?q=${encodeURIComponent(q)}&page=${page + 1}`); setList(l => [...l, ...d.gifs.filter(g => !l.some(x => x.id === g.id))]); setMore(d.has_more); setPage(p => p + 1); }
     catch { /* keep what we have */ }
@@ -102,8 +135,9 @@ function Gifs({ onPick, docked = false }) {
   }
   return (
     <>
-      <label className="vc-search vc-picker-search"><Search size={15} /><input autoFocus={!docked} placeholder="Search KLIPY" value={q} onChange={e => setQ(e.target.value)} /><img className="vc-klipy-logo" src="/assets/klipy/powered-white.png" alt="Powered by KLIPY" /></label>
+      <label className="vc-search vc-picker-search">{q ? <button type="button" className="vc-gif-back" title="Back to categories" onClick={e => { e.preventDefault(); setQ(''); input.current?.focus(); }}><ArrowLeft size={15} /></button> : <Search size={15} />}<input ref={input} autoFocus={!docked} placeholder="Search KLIPY" value={q} onChange={e => setQ(e.target.value)} /><img className="vc-klipy-logo" src="/assets/klipy/powered-white.png" alt="Powered by KLIPY" /></label>
       <div className="vc-picker-scroll" onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) loadMore(); }}>
+        {!q.trim() && <Categories onTerm={t => { setQ(t); }} onFavorites={onFavorites} />}
         {err === 'gifs_not_configured' && <div className="vc-empty-note">GIF search isn't set up yet (it needs a Klipy API key on the server).</div>}
         {err && err !== 'gifs_not_configured' && <div className="vc-empty-note">Couldn't load GIFs right now.</div>}
         {list && !list.length && !err && <div className="vc-empty-note">No GIFs found.</div>}
