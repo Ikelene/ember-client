@@ -1,5 +1,6 @@
 // "Sign in with Rotur": a homeserver that takes Rotur accounts (rotur.js). Joining a server on another homeserver with one needs a
 // sign-in there too, and a pop-up needs a click: instances.js asks for it here (askRotur) and goes on joining once it's done.
+import { tilde } from './social.js';
 import { useEffect, useState } from 'react';
 import { LogIn, TriangleAlert } from 'lucide-react';
 import { Dialog } from './Dialogs.jsx';
@@ -58,7 +59,7 @@ function AskDialog({ a, handle, end }) {
       {close => (
         <>
           <div className="vc-invite-srv"><HomeserverIcon hs={{ domain: a.host, name: a.name, icon_url: a.icon }} /><div><b>{a.name}</b><small>{a.host}</small></div></div>
-          <p className="vc-dialog-sub">This server is on another homeserver. Rotur has to tell it who {handle || 'you'} is, so you sign in there once. After that it stays signed in.</p>
+          <p className="vc-dialog-sub">This server is on another homeserver. Rotur has to tell it who {tilde(handle) || 'you'} is, so you sign in there once. After that it stays signed in.</p>
           <div className="vc-dialog-btns"><span className="grow" /><button type="button" className="btn btn-surface" onClick={close}>Not now</button><RoturButton origin={a.origin} want={a.want} onDone={() => end(true)} /></div>
         </>
       )}

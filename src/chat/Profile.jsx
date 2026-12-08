@@ -1,5 +1,5 @@
 import { siteHref } from './hosts.js';
-import { Handle } from './Handle.jsx';
+import { Handle, tilde } from './Handle.jsx';
 import { viaProxy } from './mediaProxy.js';
 // People: square avatars with a status square, the mini profile (the same card as the
 // profile editor's preview) and the large profile it expands into.
@@ -323,7 +323,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   // display name big, @username small beside the pronouns (displayNames.js). An Ember server's own name for them wins there.
   // (in a DM: always username@domain, my own homeserver's people too)
   // always username@domain (Matrix-style): which homeserver someone is on is part of who they are, DM or server
-  const handle = fullHandle(plain ? who?.handle || p?.handle || username : p?.username || vname, plain ? who.inst : NOOKARA);
+  const handle = tilde(fullHandle(plain ? who?.handle || p?.handle || username : p?.username || vname, plain ? who.inst : NOOKARA));
   const serverName = who?.inst && who?.display_name && who.display_name !== who.username ? who.display_name : '';
   const rotur = plain && isRoturPerson(who), roturName = rotur ? p?.account_name || String(who.username || '').replace(/@[^@]*$/, '') : '';
   // (an originChats server knows no display names: theirs from home, unless they have a nickname there)

@@ -2,6 +2,7 @@
 // PROTOCOL 4.1). Picture, banner, display name, pronouns, name color and bio are saved on that server, not on Nookara. Signed in to
 // Nookara as well, you can copy your Nookara profile over once, or keep the two in sync (accountProfile.js does the copying; while
 // it is in sync the fields here are locked, because the next sync would overwrite them).
+import { tilde } from './social.js';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, RefreshCw, Lock } from 'lucide-react';
@@ -117,7 +118,7 @@ export default function AccountProfileEditor({ origin, onDirty }) {
   return (
     <div className="bf-pe">
       <div className="bf-pe-intro">
-        <h3>{homeAcct ? `Your profile, ${homeAcct.account?.handle || srvName}` : `Your profile on ${srvName}`}</h3>
+        <h3>{homeAcct ? `Your profile, ${tilde(homeAcct.account?.handle) || srvName}` : `Your profile on ${srvName}`}</h3>
         <p>{homeAcct ? `Your account is on ${srvName}, so your profile is kept there. Everyone sees it: on ${srvName}, on other homeservers, in your DMs and with your friends.` : `${srvName} has its own accounts, so this profile is saved on that server (${inst?.host || origin}) and only shows there.`}</p>
       </div>
       {(signedIn || synced) && (

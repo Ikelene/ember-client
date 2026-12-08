@@ -124,7 +124,7 @@ html.vc-rounded .vc-rail-me { --rail-cut: var(--m-app); }
 }
 
 /* ══ Modern (html.vc-rounded) ══ */
-html.vc-rounded .vc-panel { width: 320px; background: var(--m-side); border-left: 0; }
+html.vc-rounded .vc-panel { width: 272px; background: var(--m-side); border-left: 0; }
 html.vc-rounded .vc-panel-tabs { padding: 10px; gap: 4px; border-bottom: 1px solid var(--m-line); }
 html.vc-rounded .vc-panel-tabs > button { height: 38px; border: 0; border-radius: calc(8px * var(--rk, 1)); }
 html.vc-rounded .vc-panel-tabs > button:hover { background: var(--m-hover); }

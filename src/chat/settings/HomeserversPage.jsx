@@ -6,7 +6,7 @@
 // restart / update). Everything here is the whole homeserver's; one server's own settings are in its Server settings.
 import { useEffect, useRef, useState } from 'react';
 import { HsVerified } from '../verifiedHomes.jsx';
-import { Handle } from '../Handle.jsx';
+import { Handle, tilde } from '../Handle.jsx';
 import { Building2, ArrowLeft, Globe, LogOut, AtSign, Users, KeyRound, ShieldCheck, TriangleAlert, RefreshCw, Trash2, Network, Crown, Settings2, Server, UserPlus, Ban, Gauge, Plus, X, RotateCw, ListChecks, Hourglass, Flag, Upload, ArrowLeftRight, Mic, Archive, Info, CircleArrowUp, Palette, Eye, EyeOff } from 'lucide-react';
 import { ReportsTab } from './HomeserverReports.jsx';
 import { BrandingTab } from './BrandingTab.jsx';
@@ -308,14 +308,14 @@ function MyHomeservers({ admins, onManage }) {
   const hidden = useHiddenServers(); // (servers taken off the rail with "Hide from list")
   // one account (a homeserver can have several here): acc = one of r.accounts, the one in use when left out
   async function signOut(r, acc = r.accounts.find(a => a.active) || r.accounts[0]) {
-    const who = acc?.handle || r.handle || r.domain;
+    const who = tilde(acc?.handle || r.handle || r.domain);
     if (!(await ask({ title: `Sign out of ${who}?`, text: `Ember forgets the sign-in for ${who} on this device.${r.accounts.length > 1 ? ` Your other ${r.domain} ${r.accounts.length === 2 ? 'account stays' : 'accounts stay'} signed in.` : r.servers.length ? ' Your servers there stay in your list, signed out, until you sign in again or forget it.' : ''}`, confirm: 'Sign out', danger: true }))) return;
     if (acc?.session) await signOutHomeAccount(acc.session); else await signOutHome(r.origin);
     toast(`Signed out of ${who}.`, true);
   }
   async function forget(r) {
     const many = r.accounts.length > 1;
-    if (!(await ask({ title: `Forget ${r.domain}?`, text: `${forgetText(r)}${many ? ` Every account of it on this device is signed out: ${r.accounts.map(a => a.handle).join(', ')}. To sign out of just one, use its own Sign out.` : ''}`, confirm: many ? 'Forget and sign out all' : 'Forget', danger: true }))) return;
+    if (!(await ask({ title: `Forget ${r.domain}?`, text: `${forgetText(r)}${many ? ` Every account of it on this device is signed out: ${r.accounts.map(a => tilde(a.handle)).join(', ')}. To sign out of just one, use its own Sign out.` : ''}`, confirm: many ? 'Forget and sign out all' : 'Forget', danger: true }))) return;
     if (r.inst) await removeInstance(r.inst.origin).catch(() => {});
     for (const a of r.accounts) if (a.session) await signOutHomeAccount(a.session); // eslint-disable-line no-await-in-loop
     forgetHomeserver(r.domain);

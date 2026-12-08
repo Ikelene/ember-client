@@ -14,7 +14,7 @@ import { ServerIcon } from './ServerIcon.jsx';
 import { snippet } from './dashboard.js';
 import { loadMentions, loadSaved, unsaveMessage } from './inbox.js';
 import { requestCards, requestKey, splitNotifs, isRequestNotif } from './inboxRequests.js';
-import { accountName, shownHandle } from './social.js';
+import { tilde, accountName, shownHandle } from './social.js';
 import { siteHref } from './hosts.js';
 import { shownName } from './aliases.js';
 
@@ -88,7 +88,7 @@ function RequestCard({ r, onDone }) {
   const domain = useChat(s => s.nkHome?.domain || '');
   const [busy, setBusy] = useState(false);
   const name = r.kind === 'far' ? accountName(r.person, domain) : r.name;
-  const handle = r.kind === 'far' ? shownHandle(r.person, domain) : '';
+  const handle = r.kind === 'far' ? tilde(shownHandle(r.person, domain)) : '';
   const dm = r.kind === 'dm';
   async function answer(yes) {
     setBusy(true);

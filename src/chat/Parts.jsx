@@ -25,7 +25,7 @@ import { sidePosts } from './oc/posts.js';
 import { postMenu } from './oc/OcForum.jsx';
 import { useServerHome } from './serverHome.js';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
-import { nookaraDmRows } from './social.js';
+import { nookaraDmRows, tilde } from './social.js';
 import { SocialDmRow } from './SocialHome.jsx';
 import { useName, NameText, personName, displayNameOf, useDisplayNamesVersion, wantDisplayNames, serverOwnName } from './displayNames.js';
 import { useChat, retryNow, go, keyOf, setStatus, setCustom, isMuted, effectiveNotify, ask, refreshServer, toast, errorText, setDetailLayout, patchState, saveSettings, saveRailOrder, getState, statusOf, presenceFor, useFace, isBlockedPerson, isBlockedName, blockedFace, BLOCKED_NAME, loadMoreMembers, lastHomeView, bridgedTyper, pfpIn } from './store.js';
@@ -332,7 +332,7 @@ function RailMe() {
   const { nk, here, home, u } = useWhoHere();
   if (nk && !me) return null;
   const status = conn !== 'open' && (lost || !connected) ? 'offline' : p?.status || 'online';
-  const tip = u ? `${u.display_name || u.username} on ${here.host}` : nk ? 'Your profile and status' : home ? home.account.handle : 'Not signed in';
+  const tip = u ? `${u.display_name || u.username} on ${here.host}` : nk ? 'Your profile and status' : home ? tilde(home.account.handle) : 'Not signed in';
   const open = e => { const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect(); dispatchEvent(new CustomEvent('vc-open-me', { detail: { left, right, top, bottom, side: 'right' } })); };
   return (
     <div className="vc-rail-item vc-rail-me">
@@ -681,7 +681,7 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
         onContextMenu={e => (sys ? openMenu(e, [{ label: 'Open', onClick: () => go({ kind: 'dm', username: c.username }) }, 'sep', ...pinMenuItems(k)]) : userMenu(e, c.username, { onProfile: () => dispatchEvent(new CustomEvent('vc-open-big', { detail: { username: c.username, dm: true } })), extra: ['sep', ...pinMenuItems(k)] }))}
         onClick={() => go({ kind: 'dm', username: c.username })}>
         {sys ? <span className="vc-av vc-sys-av" style={{ width: 32, height: 32 }}><Logo size={18} /></span> : <Avatar user={{ username: c.username, pfp: c.pfp || people[c.username]?.pfp }} size={32} status={p?.status || 'offline'} />}
-        <span className="vc-dm-txt"><b title={sys ? undefined : fullHandle(c.username)}>{sys ? 'Nookara' : <NameText u={{ username: c.username }} fallback={c.username} />}{c.bot && <BotTag small />}</b>{!sys && subtitle(p) && <small>{subtitle(p)}</small>}</span>
+        <span className="vc-dm-txt"><b title={sys ? undefined : tilde(fullHandle(c.username))}>{sys ? 'Nookara' : <NameText u={{ username: c.username }} fallback={c.username} />}{c.bot && <BotTag small />}</b>{!sys && subtitle(p) && <small>{subtitle(p)}</small>}</span>
         {!on && <TypingMark names={typersOf(typing, k)} people={people} />}
         {(c.unread > 0) && !on && <span className="vc-count">{c.unread > 99 ? '99+' : c.unread}</span>}
       </button>
@@ -947,13 +947,13 @@ function HomeWho({ home, me }) {
     openMenu(e, [
       { label: editable ? 'Edit profile' : 'My account', icon: UserRound, onClick: edit },
       others.length && 'sep',
-      ...others.map(a => ({ label: a.handle, hint: a.kind === 'nookara' ? 'Nookara account' : a.hsName, icon: Repeat, onClick: () => switchToAccount(a).catch(() => toast(`${a.handle} was signed out - add it again.`)) })),
+      ...others.map(a => ({ label: tilde(a.handle), hint: a.kind === 'nookara' ? 'Nookara account' : a.hsName, icon: Repeat, onClick: () => switchToAccount(a).catch(() => toast(`${tilde(a.handle)} was signed out - add it again.`)) })),
       'sep',
       { label: 'Add account', icon: UserPlus, onClick: () => dispatchEvent(new Event('vc-add-account')) },
     ]);
   };
   return (
-    <button type="button" className="vc-me-who" title={home.account.handle} onClick={open}>
+    <button type="button" className="vc-me-who" title={tilde(home.account.handle)} onClick={open}>
       <Avatar user={{ username: home.account.username, pfp }} size={36} />
       <span className="vc-me-txt"><b>{name}</b><small><Handle handle={home.account.handle} /></small></span>
     </button>

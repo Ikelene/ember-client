@@ -31,7 +31,7 @@ import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAU
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
 import { social as socialApi, socialBase, socialFetch, createDm, setNookaraSocial, dmHostUrl } from './socialApi.js';
 import { isRotur, ROTUR_DOMAIN } from './rotur.js';
-import { emptySocial, friendLists, mergeDms, cleanDm, socialReduce, socialRefetch, dmTitle, splitHandle, stableId, cleanHandle, accountName, remoteFriendLists, splitNookaraDms, nookaraDmView, dmHandle, listPresence, rememberNames } from './social.js';
+import { emptySocial, friendLists, mergeDms, cleanDm, socialReduce, socialRefetch, dmTitle, splitHandle, stableId, cleanHandle, accountName, remoteFriendLists, splitNookaraDms, nookaraDmView, dmHandle, listPresence, rememberNames, tilde } from './social.js';
 import { attachmentRefs } from './signing-payload.js';
 import { applyFlagUpdate, applyFlagToMembers } from './accountFlags.js';
 import { spoilerName } from './spoiler.js';
@@ -3533,7 +3533,7 @@ export async function addSocialFriend(input, message) {
   if (roturHome() || isRoturName(handle)) { toast(roturHome() ? ROTUR_SOCIAL : ROTUR_OTHER); return false; }
   try {
     const d = await socialApi.addFriend({ handle }, message);
-    toast(d.status === 'friends' ? `You and ${accountName(d.friend, h.domain) || handle} are friends now!` : `Friend request sent to ${handle}.`, true);
+    toast(d.status === 'friends' ? `You and ${accountName(d.friend, h.domain) || handle} are friends now!` : `Friend request sent to ${tilde(handle)}.`, true);
     loadSocialFriends();
     return true;
   } catch (e) { toast(socialErrorText(e)); return false; }

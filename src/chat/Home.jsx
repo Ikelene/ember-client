@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, UsersRound, Sparkles, Bookmark, Search, Compass, Plus, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, go, fullHandle, loadFriends, toast, errorText, ask, toggleBlock, setHomeRequests, addSocialFriend, socialFriendAction, startSocialDm } from './store.js';
-import { accountName, shownHandle, dmTitle, dmUnread, cleanHandle, nookaraDmRows } from './social.js';
+import { tilde, accountName, shownHandle, dmTitle, dmUnread, cleanHandle, nookaraDmRows } from './social.js';
 import { PersonCard, DmFace } from './SocialHome.jsx';
 import { face } from './socialHome.js';
 import { NameText, displayNameOf } from './displayNames.js';
@@ -135,7 +135,7 @@ export default function Home({ onUser }) {
     <div key={f.id} className="hm-friend vl-rise">
       <button type="button" className="hm-friend-who" onClick={() => setCard(f)}>
         <Avatar user={face(f)} size={34} status={sub == null ? social.presence[f.id] || 'offline' : undefined} />
-        <span><b>{accountName(f, myDomain)}</b><small>{sub ? `${sub} - ` : ''}{shownHandle(f, myDomain)}</small></span>
+        <span><b>{accountName(f, myDomain)}</b><small>{sub ? `${sub} - ` : ''}{tilde(shownHandle(f, myDomain))}</small></span>
       </button>
       {tools}
     </div>
@@ -191,7 +191,7 @@ export default function Home({ onUser }) {
                       ) : (
                         <button type="button" key={c.username} className="hm-tile vl-rise" onClick={() => go({ kind: 'dm', username: c.username })}>
                           <Avatar user={{ username: c.username, pfp: c.pfp || people[c.username]?.pfp }} size={44} status={presence[c.username]?.status || 'offline'} />
-                          <b title={fullHandle(c.username)}><NameText u={{ username: c.username }} fallback={c.username} /></b>
+                          <b title={tilde(fullHandle(c.username))}><NameText u={{ username: c.username }} fallback={c.username} /></b>
                           {c.unread > 0 && <i>{c.unread > 99 ? '99+' : c.unread}</i>}
                         </button>
                       )))}

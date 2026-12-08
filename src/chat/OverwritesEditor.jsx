@@ -2,6 +2,7 @@
 // overwrites on the left (@everyone, roles, members, people from other homeservers too), every channel permission on the
 // right with deny / inherit / allow, "Synced with category" and Sync, and a "Check a member" panel that asks the server what
 // someone may really do here. Saved together with the bulk PUT.
+import { tilde } from './social.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Shield, Plus, Trash2, X, Slash, Check, RefreshCw, Search, UserCheck, Link2, TriangleAlert } from 'lucide-react';
 import { apiFetch } from '../api.js';
@@ -64,7 +65,7 @@ export function OverwritesEditor({ sid, channel = null, category = null, onDirty
     const m = memberOf(o.id);
     // Display name (user@domain), people of this homeserver too
     const handle = m?.handle || (m?.username ? fullHandle(m.username, inst) : o.id);
-    return `${m?.display_name || o.display_name || m?.username || o.name || o.id} (${handle})`;
+    return `${m?.display_name || o.display_name || m?.username || o.name || o.id} (${tilde(handle)})`;
   };
   // @everyone is always listed (an empty one is just "nothing changed")
   const shown = [...(rows.some(o => o.everyone) ? [] : [{ type: 'role', id: 'everyone', everyone: true, allow: 0, deny: 0 }]), ...rows]

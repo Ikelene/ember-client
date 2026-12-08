@@ -7,7 +7,7 @@ const BG_KEY = 'bf_look_bg';     // background image (data URL), kept apart beca
 const FONT_KEY = 'bf_look_font'; // a custom .ttf (data URL)
 
 export const THEMES = {
-  dark: { name: 'Dark', app: '#0b0b0d', side: '#131316', main: '#18181b', raised: '#202024', hover: '#222226', on: '#2c2c32', text: '#e2e2e6' },
+  dark: { name: 'Dark', app: '#08080a', side: '#0e0e10', main: '#111113', raised: '#19191c', hover: '#18181b', on: '#212125', text: '#e2e2e6' },
   midnight: { name: 'Midnight', app: '#060912', side: '#0c1120', main: '#101629', raised: '#172036', hover: '#1a2440', on: '#24304f', text: '#e3e8f5', accent: '#7aa2ff' },
   dim: { name: 'Dim', app: '#1a1a1f', side: '#222228', main: '#28282f', raised: '#313139', hover: '#33333b', on: '#3d3d47', text: '#ececf1', accent: '#f0a37a' },
   amoled: { name: 'AMOLED', app: '#000000', side: '#000000', main: '#050505', raised: '#111111', hover: '#141414', on: '#1f1f1f', text: '#f2f2f2', accent: '#b6f36a' },
@@ -115,8 +115,9 @@ function writeLook() {
   set('--m-gap-msg', `${DENSITY[L.density] ?? 14}px`);
   if (L.font === 'custom') loadCustomFont();
   set('--m-font', (FONTS[L.font] || FONTS.roboto).stack);
-  set('--m-mention', hexOk(L.mention) ? L.mention : 'var(--accent)');
-  const accent = hexOk(L.accent) ? L.accent : t.accent || '';
+  set('--m-mention', hexOk(L.mention) ? L.mention : 'var(--m-ping)');
+  // white unless you pick one (or a theme brings its own); 'profile' = your Nookara profile colour, as it used to be (Ikelene 2026-12-08)
+  const accent = L.accent === 'profile' ? '' : hexOk(L.accent) ? L.accent : t.accent || '#ffffff';
   if (accent && body) {
     const n = parseInt(accent.slice(1), 16);
     body.style.setProperty('--accent', accent);

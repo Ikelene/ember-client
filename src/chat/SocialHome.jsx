@@ -12,7 +12,7 @@ import { isRotur } from './rotur.js';
 import { Avatar } from './Profile.jsx';
 import { Dialog } from './Dialogs.jsx';
 import { openMenu } from './menus.js';
-import { accountName, shownHandle, dmHandle, dmHandles, dmTitle, dmUnread, sameAccount, cleanHandle } from './social.js';
+import { tilde, accountName, shownHandle, dmHandle, dmHandles, dmTitle, dmUnread, sameAccount, cleanHandle } from './social.js';
 import './dashboard.css';
 import './home.css';
 import { useDomain, face } from './socialHome.js';
@@ -36,7 +36,7 @@ export function PersonCard({ person, dm = false, onClose }) {
   const status = p?.presence?.status || social.presence[person.id] || 'offline';
   const handle = dm ? dmHandle(who, domain) : shownHandle(who, domain); // (in a DM: always username@domain)
   return (
-    <Dialog title={<>{accountName(who, domain)}<FlagTag flag={who.flag} /></>} sub={handle ? `@${handle}` : undefined} onClose={onClose}>
+    <Dialog title={<>{accountName(who, domain)}<FlagTag flag={who.flag} /></>} sub={handle ? `@${tilde(handle)}` : undefined} onClose={onClose}>
       {close => (
         <div className="sh-card">
           <div className="sh-card-top"><Avatar user={face(who)} size={64} status={status} /><div><b>{STATUS[status]}{p?.presence?.activity ? ` - ${p.presence.activity}` : ''}</b>{who.pronouns && <small>{who.pronouns}</small>}{p?.stale && <small>Their homeserver can't be reached right now.</small>}</div></div>
@@ -186,7 +186,7 @@ export default function SocialHome() {
     <div key={f.id} className="hm-friend vl-rise">
       <button type="button" className="hm-friend-who" onClick={() => setCard(f)}>
         <Avatar user={face(f)} size={34} status={sub == null ? st(f) : undefined} />
-        <span><b>{accountName(f, domain)}</b><small>{sub ?? STATUS[st(f)]}{shownHandle(f, domain) && shownHandle(f, domain).includes('@') ? ` - ${shownHandle(f, domain)}` : ''}</small></span>
+        <span><b>{accountName(f, domain)}</b><small>{sub ?? STATUS[st(f)]}{shownHandle(f, domain) && shownHandle(f, domain).includes('@') ? ` - ${tilde(shownHandle(f, domain))}` : ''}</small></span>
       </button>
       {tools}
     </div>

@@ -17,12 +17,12 @@
 html.vc-rounded {
   --m-font: 'Ember Roboto', Roboto, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   /* surfaces, darkest to lightest */
-  --m-app: #0b0b0d;      /* behind everything (rail) */
-  --m-side: #131316;     /* sidebar + member list */
-  --m-main: #18181b;     /* the conversation */
-  --m-raised: #202024;   /* composer, cards, menus */
-  --m-hover: #222226;
-  --m-on: #2c2c32;
+  --m-app: #08080a;      /* behind everything (rail); darker and closer together since 2026-12-08 */
+  --m-side: #0e0e10;     /* sidebar + member list */
+  --m-main: #111113;     /* the conversation */
+  --m-raised: #19191c;   /* composer, cards, menus */
+  --m-hover: #18181b;
+  --m-on: #212125;
   --m-line: rgba(255, 255, 255, .06);
   --m-line-2: rgba(255, 255, 255, .1);
   --m-gap: 8px;
@@ -30,7 +30,8 @@ html.vc-rounded {
   --m-card: calc(12px * var(--rk));
   --m-text: 15.5px;
   --m-emoji: 22px;
-  --m-mention: var(--accent);
+  --m-mention: var(--m-ping);
+  --m-ping: #b3202a;     /* mention / unread badges: deeper red, white text reads on it (was the pale --red) */
 }
 html.vc-rounded, html.vc-rounded .vc {
   --bg: var(--m-main); --surface: var(--m-side); --surface-2: var(--m-raised); --surface-3: color-mix(in srgb, var(--m-raised) 80%, #fff 6%); --border: var(--m-line); --border-2: var(--m-line-2);
@@ -48,30 +49,31 @@ html.vc-rounded .vc { -webkit-font-smoothing: antialiased; letter-spacing: .005e
 /* ── the frame: rail on the app background, sidebar + conversation as floating cards ── */
 html.vc-rounded .vc { background: var(--m-app); padding: var(--m-gap) var(--m-gap) var(--m-gap) 0; gap: var(--m-gap); }
 html.vc-rounded .vc-left { gap: 0; }
-html.vc-rounded .vc-rail { width: 72px; padding: 6px 0 12px; gap: 10px; background: transparent; border-right: 0; }
+html.vc-rounded .vc-rail { width: 60px; padding: 6px 0 12px; gap: 8px; background: transparent; border-right: 0; }
 html.vc-rounded .vc-side-col { width: 340px; background: var(--m-side); border: 0; border-radius: var(--m-card); overflow: hidden; }
 html.vc-rounded .vc-main { background: var(--m-main); border-radius: var(--m-card); overflow: hidden; box-shadow: 0 0 0 1px var(--m-line); }
 html.vc-rounded .vc-side-col { box-shadow: 0 0 0 1px var(--m-line); }
 
 /* ── server rail ── */
-html.vc-rounded .vc-rail-item { width: 72px; }
-html.vc-rounded .vc-rail-item > button { width: 48px; height: 48px; border-radius: calc(12px * var(--rk, 1)); border: 0; background: var(--m-raised); color: var(--dim); transition: border-radius .2s cubic-bezier(.2, .8, .2, 1), background .15s, color .15s, transform .18s cubic-bezier(.2, .8, .2, 1); }
-html.vc-rounded .vc-rail-item > button:hover { border-radius: calc(10px * var(--rk, 1)); background: var(--m-on); transform: none; color: #fff; }
-html.vc-rounded .vc-rail-item.active > button { border-radius: calc(10px * var(--rk, 1)); box-shadow: 0 0 0 2px var(--accent); background: var(--m-raised); }
-html.vc-rounded .vc-srv-ico { font-size: 16px; font-weight: 600; }
-html.vc-rounded .vc-pill { width: 5px; left: 0; border-radius: 0 calc(5px * var(--rk, 1)) calc(5px * var(--rk, 1)) 0; }
-html.vc-rounded .vc-rail-item:hover .vc-pill { height: 22px; }
-html.vc-rounded .vc-rail-item.unread .vc-pill { height: 10px; }
-html.vc-rounded .vc-rail-item.active .vc-pill { height: 36px; }
-html.vc-rounded .vc-rail-sep { width: 36px; height: 2px; background: var(--m-line-2); }
-html.vc-rounded .vc-rail-badge { left: calc(50% + 12px); bottom: -4px; min-width: 20px; height: 20px; font-size: 12px; border-color: var(--m-app); }
+html.vc-rounded .vc-rail-item { width: 60px; }
+html.vc-rounded .vc-rail-item > button { width: 40px; height: 40px; border-radius: calc(11px * var(--rk, 1)); border: 0; background: var(--m-raised); color: var(--dim); transition: border-radius .2s cubic-bezier(.2, .8, .2, 1), background .15s, color .15s, transform .18s cubic-bezier(.2, .8, .2, 1); }
+html.vc-rounded .vc-rail-item > button:hover { border-radius: calc(9px * var(--rk, 1)); background: var(--m-on); transform: none; color: #fff; }
+html.vc-rounded .vc-rail-item.active > button { border-radius: calc(9px * var(--rk, 1)); box-shadow: none; background: var(--m-on); color: #fff; }
+html.vc-rounded .vc-srv-ico { font-size: 14px; font-weight: 600; }
+html.vc-rounded .vc-pill { width: 3px; left: 3px; border-radius: 99px; background: var(--text); }
+html.vc-rounded .vc-rail-item:hover .vc-pill { height: 14px; }
+html.vc-rounded .vc-rail-item.unread .vc-pill { height: 6px; }
+html.vc-rounded .vc-rail-item.active .vc-pill { height: 22px; background: var(--text); }
+html.vc-rounded .vc-rail-sep { width: 28px; height: 2px; background: var(--m-line-2); }
+html.vc-rounded .vc-rail-badge { left: calc(50% + 9px); bottom: -4px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10.5px; border-width: 2.5px; border-color: var(--m-app); }
 
 /* ── sidebar ── */
 html.vc-rounded .vc-side-head { height: 54px; border-bottom: 1px solid var(--m-line); }
 html.vc-rounded .vc-side-head.banner { height: 132px; }
 html.vc-rounded .vc-side-title { height: 54px; padding: 0 16px; font-size: 16.5px; font-weight: 600; }
 html.vc-rounded .vc-side-list { padding: 8px 10px 16px; }
-html.vc-rounded .vc-side-list, html.vc-rounded .vc-members, html.vc-rounded .vc-me { --av-k: 1.06; }
+html.vc-rounded .vc-side-list, html.vc-rounded .vc-me { --av-k: 1.06; }
+html.vc-rounded .vc-members { --av-k: .88; }
 html.vc-rounded .vc-cat-name { padding: 20px 8px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
 html.vc-rounded .vc-cat-add { border-radius: calc(6px * var(--rk, 1)); padding: 3px; }
 html.vc-rounded .vc-cat-add:hover { background: var(--m-hover); }
@@ -183,11 +185,11 @@ html.vc-rounded .vc-typing { height: 28px; font-size: 13px; padding: 0 6px; }
 html.vc-rounded .vc-edit .vc-edit-input { font-size: var(--m-text, 15.5px); border-radius: calc(9px * var(--rk, 1)); padding: 10px 12px; background: var(--m-app); }
 
 /* ── member list + side panels ── */
-html.vc-rounded .vc-members { width: 280px; padding: 6px 10px 18px; background: var(--m-side); border-left: 0; }
-html.vc-rounded .vc-member { padding: 5px 10px; gap: 11px; margin: 1px 0; border-left: 0; border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .vc-members { width: 232px; padding: 4px 8px 16px; background: var(--m-side); border-left: 0; }
+html.vc-rounded .vc-member { padding: 3px 8px; gap: 9px; margin: 1px 0; border-left: 0; border-radius: calc(8px * var(--rk, 1)); }
 html.vc-rounded .vc-member:hover { background: var(--m-hover); }
-html.vc-rounded .vc-member-txt b { font-size: 14.5px; font-weight: 500; }
-html.vc-rounded .vc-member-txt small { font-size: 12.5px; }
+html.vc-rounded .vc-member-txt b { font-size: 13.5px; font-weight: 500; }
+html.vc-rounded .vc-member-txt small { font-size: 11.5px; }
 html.vc-rounded .vc-member.off { opacity: .5; }
 html.vc-rounded .vc-dm-side, html.vc-rounded .vc-results { width: 340px; border-left: 0; background: var(--m-side); }
 html.vc-rounded .vc-results-head { background: var(--m-side); border-bottom-color: var(--m-line); padding: 12px 10px 12px 16px; }
@@ -355,8 +357,8 @@ html.vc-rounded .vc-radio-viz { z-index: 1; mix-blend-mode: screen; }
 html.vc-rounded.vc-light .vc-radio-viz { mix-blend-mode: multiply; }
 html.vc-rounded.vc-hide-scroll .vc *, html.vc-rounded.vc-hide-scroll .vc { scrollbar-width: none; }
 html.vc-rounded.vc-hide-scroll .vc ::-webkit-scrollbar { display: none; }
-html.vc-rounded .vc-msg.mention { background: color-mix(in srgb, var(--m-mention) 10%, transparent); box-shadow: inset 3px 0 0 var(--m-mention); }
-html.vc-rounded .vc-mention.me { background: color-mix(in srgb, var(--m-mention) 22%, transparent); color: color-mix(in srgb, var(--m-mention) 70%, #fff); }
+html.vc-rounded .vc-msg.mention { background: color-mix(in srgb, var(--m-mention) 13%, transparent); box-shadow: inset 3px 0 0 var(--m-mention); }
+html.vc-rounded .vc-mention.me { background: color-mix(in srgb, var(--m-mention) 30%, transparent); color: color-mix(in srgb, var(--m-mention) 45%, #fff); }
 html.vc-rounded .vc-text:not(.jumbo) :is(.vc-cemoji, .vc-temoji) { width: var(--m-emoji); height: var(--m-emoji); vertical-align: calc(var(--m-emoji) * -.25); }
 /* status dots are diamonds in Modern (the phone / console marks keep their shape) */
 html.vc-rounded .vc-st:not(.mobile):not(.console), html.vc-rounded .vc-st-sq:not(.mobile):not(.console) { border-radius: calc(2px * var(--rk, 1)); transform: rotate(45deg) scale(.9); }
@@ -408,3 +410,10 @@ html.vc-rounded .vc-picker.docked { border-radius: 0; box-shadow: none; backgrou
 html.vc-rounded .vc-linkpill { border-radius: calc(4px * var(--rk, 1)); }
 html.vc-rounded .vc-linkpill-ico { border-radius: calc(4px * var(--rk, 1)); }
 html.vc-rounded .vc-search-opts { border: 0; border-radius: calc(10px * var(--rk, 1)); background: var(--m-raised); box-shadow: var(--sh-3); }
+
+/* ── 2026-12-08 tidy (Ikelene): smaller rail + member list, darker surfaces closer together, white accent by default, the
+   selected server is just a thin line (no outline) that keeps off the screen edge, and mention / unread badges in a deeper red ── */
+html.vc-rounded:root :is(.vc-unread-pill.mention, .vc-count, .vc-rail-badge, .vc-ping, .vc-bell-n, .vc-drawer-badge, .vc-dash-pill, .vc-dash-at, .hm-tabs i.hot, .hm-tile > i, .vc-in-srv > i.ping, .vc-panel-dot, .vc-panel-toggle-dot) { background: var(--m-ping); color: #fff; }
+html.vc-rounded:root .vc-rail .vc-rail-me > button, html.vc-rounded:root .vc-rail .vc-rail-me > button:hover { width: 38px; height: 38px; }
+html.vc-rounded .vc-rail .vc-rail-me { --av-k: .86; }
+html.vc-rounded.vc-light .vc-rail-item .vc-pill { background: var(--text); }

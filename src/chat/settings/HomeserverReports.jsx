@@ -1,6 +1,7 @@
 // Settings > Homeservers > Reports: messages of this homeserver's accounts that someone reported from a DM (PROTOCOL §4d).
 // DMs are end-to-end encrypted, so the homeserver holds each reported message sealed, with the one key its reporter
 // handed over: it is opened here, on the admin's device (e2ee/report.js). No other message can be read.
+import { tilde } from '../social.js';
 import { useEffect, useState } from 'react';
 import { Flag, TriangleAlert, RefreshCw, Check, X, RotateCcw, File as FileIcon, Lock } from 'lucide-react';
 import { SCard } from './ui.jsx';
@@ -11,7 +12,7 @@ import { openFile, parseFileLink } from '../e2ee/session.js';
 
 const STATUSES = [['open', 'Open'], ['resolved', 'Resolved'], ['dismissed', 'Dismissed'], ['all', 'All']];
 const REASON = { harassment: 'Harassment', spam: 'Spam', child_safety: 'Child sexual abuse material', nsfw: 'NSFW / explicit content', threats: 'Threats or self-harm', other: 'Something else' };
-const nameOf = p => (typeof p === 'string' ? p : p?.display_name || p?.handle || p?.username || p?.id || 'Someone');
+const nameOf = p => tilde(typeof p === 'string' ? p : p?.display_name || p?.handle || p?.username || p?.id || 'Someone');
 const idOf = p => (typeof p === 'string' ? p : p?.handle || p?.id || '');
 const when = t => (t ? new Date(t).toLocaleString() : '');
 const say = e => ({ not_found: 'old', forbidden: 'Only admins of this homeserver can see reports.', not_allowed: 'Only admins of this homeserver can see reports.', unreachable: "Couldn't reach the homeserver." })[e?.error || e?.message] || e?.error || e?.message || 'request_failed';

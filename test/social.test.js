@@ -94,7 +94,7 @@ test('in DMs: always username@domain, my own homeserver people too', () => {
   assert.equal(so.dmHandle({ handle: null, id: 'l:9@b.example' }, 'a.example'), '');
   assert.equal(so.dmHandle(null, 'a.example'), '');
   assert.equal(so.dmTitle({ others: [{ id: 'l:6@a.example', handle: 'bob@a.example', display_name: '' }] }, 'a.example'), 'bob'); // (no display name: the username)
-  assert.equal(so.dmHandles({ others: [{ id: 'l:6@a.example', handle: 'bob@a.example', display_name: 'Bobby' }] }, 'a.example'), 'bob@a.example'); // (the tooltip)
+  assert.equal(so.dmHandles({ others: [{ id: 'l:6@a.example', handle: 'bob@a.example', display_name: 'Bobby' }] }, 'a.example'), 'bob~a.example'); // (the tooltip: people see name~domain)
 });
 
 const ctx = { home: HOME, me: 'l:5', domain: 'a.example' };
@@ -285,4 +285,18 @@ test('a friends list seeds presence: friends[].presence.status by id, invisible 
   assert.deepEqual(so.listPresence([{ id: 'l:2@b.example', presence: { status: 'online' } }, { id: 'v:3@nookara.cc', presence: { status: 'invisible' } }, { id: 'l:4@b.example', presence: { status: 'blue' } }, { id: 'x', presence: { status: 'weird' } }, { id: 'y' }, null]),
     { 'l:2@b.example': 'online', 'v:3@nookara.cc': 'offline', 'l:4@b.example': 'blue' });
   assert.deepEqual(so.listPresence(null), {});
+});
+
+test('people see name~domain; name~domain typed in works like name@domain', () => {
+  assert.equal(so.tilde('Nori@nookara.cc'), 'Nori~nookara.cc');
+  assert.equal(so.tilde('@Nori@nookara.cc'), '@Nori~nookara.cc');
+  assert.equal(so.tilde('Signed in as Nori@nookara.cc.'), 'Signed in as Nori~nookara.cc.');
+  assert.equal(so.tilde('a@x.example, b@y.example:8443'), 'a~x.example, b~y.example:8443');
+  assert.equal(so.tilde('Nori'), 'Nori');
+  assert.equal(so.tilde(null), '');
+  assert.deepEqual(so.splitHandle('Nori~Nookara.cc'), { name: 'Nori', domain: 'nookara.cc' });
+  assert.deepEqual(so.splitHandle('l:5@a.example'), { name: 'l:5', domain: 'a.example' });
+  assert.equal(so.cleanHandle('Nori~b.example', 'a.example'), 'Nori@b.example');
+  assert.equal(so.cleanHandle('@Nori~a.example', 'a.example'), 'Nori');
+  assert.equal(so.accountName({ handle: 'bob@b.example', id: 'l:6@b.example' }, 'a.example'), 'bob~b.example');
 });

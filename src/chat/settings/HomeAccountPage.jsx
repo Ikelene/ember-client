@@ -1,7 +1,7 @@
 // Settings > My account: the account you signed in to on a homeserver (Ember Protocol v2, homeserver.js). Its handle, the
 // ways it can sign in (link another one, remove one) and a link to the homeserver's own account page.
 import { useEffect, useState } from 'react';
-import { Handle } from '../Handle.jsx';
+import { Handle, tilde } from '../Handle.jsx';
 import { CircleUserRound, Pencil, ExternalLink, KeyRound, Link2, Unlink, LogOut, Check, RefreshCw, TriangleAlert, Fingerprint } from 'lucide-react';
 import { SettingsPage, SCard } from './ui.jsx';
 import { ask, toast, useChat } from '../store.js';
@@ -62,21 +62,21 @@ export default function HomeAccountPage() {
     load(); // (also after a cancel: the answer may have got lost on the way back)
   }
   async function unlink(m) {
-    if (!(await ask({ title: `Remove ${m.name}?`, text: `You won't be able to sign in to ${a.handle} with ${m.name} any more. You can link it again later.`, confirm: 'Remove', danger: true }))) return;
+    if (!(await ask({ title: `Remove ${m.name}?`, text: `You won't be able to sign in to ${tilde(a.handle)} with ${m.name} any more. You can link it again later.`, confirm: 'Remove', danger: true }))) return;
     setBusy(m.id);
     try { setLogins(await unlinkLogin(origin, m.id)); toast(`${m.name} removed.`, true); }
     catch (e) { toast(loginErrorText(e.error, m.name)); if (e.error === 'not_linked') load(); }
     setBusy('');
   }
   async function signOut() {
-    if (!(await ask({ title: `Sign out of ${a.handle}?`, text: `${rotur ? 'Ember forgets its sign-ins for this account on this device, on every homeserver.' : `Ember forgets its sign-in for ${s.domain} on this device.`}`, confirm: 'Sign out', danger: true }))) return;
+    if (!(await ask({ title: `Sign out of ${tilde(a.handle)}?`, text: `${rotur ? 'Ember forgets its sign-ins for this account on this device, on every homeserver.' : `Ember forgets its sign-in for ${s.domain} on this device.`}`, confirm: 'Sign out', danger: true }))) return;
     signOutHome(origin);
-    toast(`Signed out of ${a.handle}.`, true);
+    toast(`Signed out of ${tilde(a.handle)}.`, true);
   }
   const manage = accountUrl || `${origin}/account`;
 
   return (
-    <SettingsPage icon={CircleUserRound} title="My account" sub={rotur ? `Your account lives on rotur.dev. Everyone sees you as ${a.handle}.` : `Your account lives on ${s.domain}${s.name && s.name !== s.domain ? ` (${s.name})` : ''}. Everyone sees you as ${a.handle}.`}>
+    <SettingsPage icon={CircleUserRound} title="My account" sub={rotur ? `Your account lives on rotur.dev. Everyone sees you as ${tilde(a.handle)}.` : `Your account lives on ${s.domain}${s.name && s.name !== s.domain ? ` (${s.name})` : ''}. Everyone sees you as ${tilde(a.handle)}.`}>
       <SCard className="ac-hero">
         <div className="ac-hero-in">
           {me?.pfp || a.avatar_url ? <Avatar user={{ username: a.username, pfp: me?.pfp || a.avatar_url }} size={64} /> : <span className="ac-hero-blank"><CircleUserRound size={30} /></span>}
@@ -106,7 +106,7 @@ export default function HomeAccountPage() {
       )}
 
       {rotur ? <SCard title="What Rotur accounts can do here"><p className="vc-note">You can join servers and chat in them. Friends, direct messages and group chats need an Ember account. Your name, picture and profile come from rotur.dev. A server on another homeserver asks you to sign in with Rotur there once.</p></SCard> : <>
-      <SCard title="Sign-in methods" sub={`The ways you can get into ${a.handle}. Link another one so you're never locked out.`}
+      <SCard title="Sign-in methods" sub={`The ways you can get into ${tilde(a.handle)}. Link another one so you're never locked out.`}
         action={<button type="button" className="btn btn-surface btn-sm" disabled={logins === null} onClick={() => { setLogins(null); load(); }}><RefreshCw size={13} /> Refresh</button>}>
         {logins === null && <div className="vc-loading"><i /><i /><i /></div>}
         {error === 'old' && <div className="sx-empty"><KeyRound size={28} /><b>{s.domain} doesn't list sign-in methods</b><span>Its software is older than this. Manage your sign-in on the homeserver itself.</span></div>}

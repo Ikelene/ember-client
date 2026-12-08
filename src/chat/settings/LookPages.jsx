@@ -74,12 +74,13 @@ export function ThemePage() {
           <ColorField label="Text" value={L.text} fallback={t.text} onChange={v => setLook({ text: v })} />
         </div>
       </SCard>
-      <SCard title="Accent colour" sub="Buttons, highlights and links. Leave it on Theme default to use your theme's (or your profile's) colour." target="accent">
+      <SCard title="Accent colour" sub="Buttons, highlights and links. Theme default is white (some themes bring their own); My profile colour uses your Nookara profile's accent." target="accent">
         <div className="lp-swatches">
           <button type="button" className={`lp-swatch-def${!L.accent ? ' on' : ''}`} onClick={() => setLook({ accent: '' })}>Theme default</button>
+          <button type="button" className={`lp-swatch-def${L.accent === 'profile' ? ' on' : ''}`} onClick={() => setLook({ accent: 'profile' })}>My profile colour</button>
           {ACCENTS.map(c => <button type="button" key={c} className={`lp-swatch${L.accent === c ? ' on' : ''}`} style={{ background: c }} aria-label={c} onClick={() => setLook({ accent: c })} />)}
         </div>
-        <ColorField label="Custom" value={L.accent} fallback={t.accent || '#e88fb4'} onChange={v => setLook({ accent: v })} />
+        <ColorField label="Custom" value={L.accent === 'profile' ? '' : L.accent} fallback={t.accent || '#ffffff'} onChange={v => setLook({ accent: v })} />
       </SCard>
       <SCard title="Corner roundness" target="radius">
         <OptionCards cols={4} value={L.radius} onPick={v => setLook({ radius: v })} options={[
@@ -89,8 +90,8 @@ export function ThemePage() {
           { v: 'large', label: 'Large', sub: 'Very round', art: <span className="lp-corner" style={{ '--r': '18px' }} /> },
         ]} />
       </SCard>
-      <SCard title="Mention highlight colour" sub="The colour of messages that mention you. Leave it empty to use your accent colour." target="mention">
-        <ColorField label="Highlight" value={L.mention} fallback={L.accent || t.accent || '#e88fb4'} onChange={v => setLook({ mention: v })} />
+      <SCard title="Mention highlight colour" sub="The colour of messages that mention you. Leave it empty for the default red." target="mention">
+        <ColorField label="Highlight" value={L.mention} fallback="#b3202a" onChange={v => setLook({ mention: v })} />
       </SCard>
       <ResetButton onClick={() => { resetLook(['theme', 'bg', 'panel', 'text', 'accent', 'radius', 'mention']); }} />
     </SettingsPage>

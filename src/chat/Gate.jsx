@@ -1,5 +1,6 @@
 // What shows where there's nothing to show yet: a server whose instance isn't connected / signed in (instead of its channels),
 // and Nookara-only places (friends, DMs, groups) while you're signed out of Nookara.
+import { tilde } from './social.js';
 import { useState } from 'react';
 import { ShieldCheck, LogIn, RefreshCw, Users, Server, TriangleAlert, Trash2, KeyRound, Globe, Ban, LifeBuoy, LogOut, UserRound, Moon, Unplug } from 'lucide-react';
 import { useChat, go, toast, errorText, ask, RESTRICTED_TEXT } from './store.js';
@@ -63,10 +64,10 @@ export function SignInPrompt({ what = 'direct messages, group chats and friends'
   const home = useHomeSession();
   if (home) { // (your profile, DMs, group chats and friends are on your homeserver: only what Nookara itself hosts needs Nookara)
     return (
-      <Box icon={<ShieldCheck size={34} />} title={`Signed in as ${home.account.handle}`}>
+      <Box icon={<ShieldCheck size={34} />} title={`Signed in as ${tilde(home.account.handle)}`}>
         <p>{isRotur(home.account) ? 'Your account and profile are on rotur.dev. Rotur accounts can chat in servers here, but not use direct messages, group chats or friends.' : `Your account, profile, direct messages, group chats and friends are on ${home.name}.`}{nookaraOnly ? ` ${nookaraOnly} need a Nookara account.` : ''}</p>
         {nookaraOnly && <div className="vc-gate-btns"><button type="button" className="btn btn-primary" onClick={() => startSignIn(back)}><ShieldCheck size={15} /> Sign in with Nookara</button></div>}
-        <div className="vc-gate-links"><button type="button" className="vc-gate-link" onClick={() => signOutHome(home.origin)}><LogOut size={12} /> Sign out of {home.account.handle}</button></div>
+        <div className="vc-gate-links"><button type="button" className="vc-gate-link" onClick={() => signOutHome(home.origin)}><LogOut size={12} /> Sign out of {tilde(home.account.handle)}</button></div>
       </Box>
     );
   }

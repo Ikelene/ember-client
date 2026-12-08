@@ -31,9 +31,12 @@ export const isTradedTag = tag => /^(hs|nk):/.test(String(tag || ''));
 // 'l:5@a.example' / 'alice@a.example' -> { name, domain } (domain '' when there is none)
 export function splitHandle(h) {
   const s = String(h ?? '').trim().replace(/^@/, '');
-  const at = s.lastIndexOf('@');
+  const at = s.lastIndexOf('@') > 0 ? s.lastIndexOf('@') : s.lastIndexOf('~'); // (people see, and may type, name~domain)
   return at > 0 ? { name: s.slice(0, at), domain: s.slice(at + 1).toLowerCase() } : { name: s, domain: '' };
 }
+// how people SEE a handle: 'alice@a.example' -> 'alice~a.example' (Ikelene 2026-12-08). Underneath (ids, links, what goes to a
+// homeserver) it stays name@domain. Works on any text: every handle in it is swapped, a leading @ (a mention) stays.
+export const tilde = s => String(s ?? '').replace(/(^|[\s,(]|@)([^\s@,()~]+)@([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?)(?=$|[\s,).!?:;])/gi, '$1$2~$3');
 export const isRemoteId = id => /^[A-Za-z0-9._:-]{1,64}@[a-z0-9.-]+(:\d{1,5})?$/i.test(String(id ?? ''));
 // an id as the homeserver that owns `domain` knows it: 'l:7' there is 'l:7@domain' everywhere else
 export const stableId = (id, domain) => { const s = String(id ?? ''); return !s || s.includes('@') || !domain ? s : `${s}@${domain}`; };
@@ -53,8 +56,8 @@ export function dmHandle(who, domain = '') {
   const d = String(domain || '').toLowerCase();
   return !s || s.includes('@') || !d ? s : `${s}@${d}`;
 }
-export const accountName = (account, myDomain) => String(account?.display_name || '').trim() || shownHandle(account, myDomain) || String(account?.id || '');
-// what was typed into "add a friend": 'alice', '@alice', 'alice@b.example' -> the handle to send, or '' when it can't be one
+export const accountName = (account, myDomain) => String(account?.display_name || '').trim() || tilde(shownHandle(account, myDomain)) || String(account?.id || '');
+// what was typed into "add a friend": 'alice', '@alice', 'alice@b.example', 'alice~b.example' -> the handle to send, or '' when it can't be one
 export function cleanHandle(input, myDomain) {
   const { name, domain } = splitHandle(input);
   if (!name || /[\s@/]/.test(name) || name.length > 64 || (!domain && String(input).trim().replace(/^@/, '').includes('@'))) return '';
@@ -99,7 +102,7 @@ export const dmTitle = (dm, myDomain) => dm?.name || (dm?.others?.length ? dm.ot
 const knownNames = new Map();
 export function rememberNames(people) { for (const p of people || []) { const n = String(p?.display_name || '').trim(); if (p?.id && n) knownNames.set(String(p.id).toLowerCase(), n); } }
 // what a tooltip on a DM's name says: everyone in it as username@domain
-export const dmHandles = (dm, myDomain) => (dm?.others || []).map(m => dmHandle(m, myDomain)).filter(Boolean).join(', ');
+export const dmHandles = (dm, myDomain) => (dm?.others || []).map(m => tilde(dmHandle(m, myDomain))).filter(Boolean).join(', ');
 const newest = (a, b) => (b.updated_at - a.updated_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 export const sortDms = list => [...list].sort(newest);
 // Lists from one or more homeservers -> one list, newest activity first. sources: [{ origin, dms }], home's own list first or

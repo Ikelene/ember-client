@@ -31,7 +31,7 @@ import { applyAccentColor } from '../theme.js';
 import { jumpToMessage, loginAgain, retryNow, useBotPeer, isMobileDevice, cachedMessages, fullHandle } from '../chat/store.js';
 import { BotTag } from '../chat/Bots.jsx';
 import { useChat, init, open, go, readHash, keyOf, loadGroups, loadMembers, toast, errorText, getState, ask, unreadTotals, meFromHome, homeFrom, socialAccount } from '../chat/store.js';
-import { dmTitle } from '../chat/social.js';
+import { dmTitle, tilde } from '../chat/social.js';
 import SocialHome, { SocialSidebar, SocialDmHead } from '../chat/SocialHome.jsx';
 import { Rail, ServerSidebar, HomeSidebar, MemberList, UserPanel, VoiceQuotaNote, OutdatedNote } from '../chat/Parts.jsx';
 import { useConnLost } from '../chat/connLost.js';
@@ -504,7 +504,7 @@ function ChatPage() {
     const r = signin.current;
     if (r) { if (r.ok) toast('Signed in with Nookara.', true); else toast(SIGNIN_TEXT[r.error]); if (r.back?.add) setDialog({ kind: 'add-instance', url: r.back.add }); else if (r.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
     const h = homeSignin.current;
-    if (h) { if (h.ok) toast(`Signed in as ${h.session.account.handle}.`, true); else toast(homeLoginText(h.error, '')); if (h.back?.add) setDialog({ kind: 'add-instance', url: h.back.add, invite: h.back.invite, server: h.back.server }); else if (h.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
+    if (h) { if (h.ok) toast(`Signed in as ${tilde(h.session.account.handle)}.`, true); else toast(homeLoginText(h.error, '')); if (h.back?.add) setDialog({ kind: 'add-instance', url: h.back.add, invite: h.back.invite, server: h.back.server }); else if (h.back?.create) setDialog({ kind: 'create-server', tab: 'create' }); }
     const l = linkBack.current;
     if (l) { if (l.linked) toast('That sign-in is linked to your account.', true); else toast(loginErrorText(l.error)); setDialog({ kind: 'chat-settings', page: 'homeaccount' }); }
     const pb = payBack.current;
@@ -708,7 +708,7 @@ function ChatPage() {
                 <>
                   <button type="button" className="vc-head-user" onClick={e => openMini(view.username, e.currentTarget)}>
                     <Avatar user={{ username: view.username, pfp: getState().people[view.username]?.pfp }} size={26} status={dmPresence?.status || 'offline'} />
-                    <b className="vc-head-name" title={fullHandle(view.username)}><NameText u={{ username: view.username }} fallback={view.username} /></b>
+                    <b className="vc-head-name" title={tilde(fullHandle(view.username))}><NameText u={{ username: view.username }} fallback={view.username} /></b>
                     {dmIsBot && <BotTag small />}
                   </button>
                   <E2eeHeadLock view={view} />
