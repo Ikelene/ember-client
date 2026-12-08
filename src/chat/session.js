@@ -32,9 +32,23 @@ function onAuthMessage(ev) {
   } catch { return; }
   location.reload(); // boots again, signed in
 }
+// When the pop-up loses its opener (iOS, Discord's login page, a trip out to another app) it comes back to Ember in its own tab
+// with #/signin?...&via=popup. Ember takes that only within POPUP_TTL of this browser starting a pop-up sign-in, so a link
+// someone sends can't sign this browser into their account. The tab that opened the pop-up hears the new token and reloads.
+const POPUP_PENDING = 'ember_popup_pending', POPUP_TTL = 15 * 60 * 1000;
+let popupStorageWatch = false;
+function onTokenStorage(ev) {
+  if (ev.key !== 'ember_token' || !ev.newValue || ev.newValue === ev.oldValue) return;
+  removeEventListener('storage', onTokenStorage); popupStorageWatch = false;
+  let back = {}; try { back = JSON.parse(sessionStorage.getItem(BACK) || '{}') || {}; sessionStorage.removeItem(BACK); } catch { /* none */ }
+  try { history.replaceState(null, '', clientUrl(back.hash && !back.hash.startsWith('#/signin') ? back.hash : '#/home')); } catch { /* fine */ }
+  location.reload();
+}
 function popupSignIn(back) {
   if (!popupListener) { popupListener = true; addEventListener('message', onAuthMessage); }
   try { sessionStorage.setItem(BACK, JSON.stringify({ hash: location.hash, ...back })); } catch { /* fine */ }
+  try { localStorage.setItem(POPUP_PENDING, String(Date.now())); } catch { /* private mode: the tab return can't work, the pop-up still can */ }
+  if (!popupStorageWatch && !getToken()) { popupStorageWatch = true; addEventListener('storage', onTokenStorage); }
   const w = 480, h = 640;
   const left = Math.max(0, Math.round(screenX + (outerWidth - w) / 2)), top = Math.max(0, Math.round(screenY + (outerHeight - h) / 2));
   let win = null;
@@ -130,11 +144,16 @@ async function finish() {
   let want = null, back = {};
   try { want = sessionStorage.getItem(STATE); back = JSON.parse(sessionStorage.getItem(BACK) || '{}') || {}; sessionStorage.removeItem(STATE); sessionStorage.removeItem(BACK); } catch { /* none */ }
   history.replaceState(null, '', clientUrl(back.hash && !back.hash.startsWith('#/signin') ? back.hash : '#/home'));
-  const code = q.get('code'), state = q.get('state');
+  const code = q.get('code'), state = q.get('state'), grant = q.get('grant');
   if (q.get('error')) return { back, error: q.get('error') === 'declined' ? 'declined' : 'failed' };
-  if (!code || !state || !want || state !== want) return { back, error: 'state' };
+  if (q.get('via') === 'popup') {
+    // the pop-up came back in its own tab (session.js popupSignIn): its state is the server's, so the proof is that this
+    // browser started a pop-up sign-in a moment ago
+    let started = 0; try { started = Number(localStorage.getItem(POPUP_PENDING)) || 0; localStorage.removeItem(POPUP_PENDING); } catch { /* none */ }
+    if (!code || !state || !grant || !started || Date.now() - started > POPUP_TTL) return { back, error: 'state' };
+  } else if (!code || !state || !want || state !== want) return { back, error: 'state' };
   try {
-    const r = await fetch(`${EMBER_API}/app-exchange`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, state }) });
+    const r = await fetch(`${EMBER_API}/app-exchange`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(grant ? { code, state, grant } : { code, state }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.token) throw new Error(d.error || 'invalid_code');
     localStorage.setItem('ember_token', d.token);
