@@ -105,6 +105,7 @@ import { MaskIcon } from '../chat/Alias.jsx';
 import { aliasOf, shownName } from '../chat/aliases.js';
 import { EMBER_ASSETS, desktopBridge, NOTIF_DISMISSED_COOKIE, notifDismissed } from '../compat.js';
 import { DmFlagBanner, NookaraDmFlagBanner } from '../chat/FlagBadge.jsx';
+import { initDrawerSwipe } from '../chat/drawerSwipe.js';
 
 function meFrom(d) {
   return { id: d.account.id != null ? String(d.account.id) : undefined, username: d.account.username, pfp: d.profile.pfp || null, color: d.profile.color || null, rank: d.account.rank, pro: !!d.account.pro };
@@ -443,7 +444,12 @@ function ChatPage() {
   useEffect(() => initSheets(), []); // phones: pop-ups and menus open as bottom sheets
   // phones: the menu drawer is a history entry, so the browser / Android back button closes it, and going back from a chat shows the chat list again
   const openDrawer = () => { if (innerWidth <= 760 && !history.state?.vcDrawer) history.pushState({ vcDrawer: 1 }, '', location.href); setDrawer(true); };
-  const closeDrawer = () => { if (history.state?.vcDrawer) history.back(); else setDrawer(false); };
+  const closing = useRef(0); // (a swipe and the Android app's own gesture can both close it: only one history.back)
+  const closeDrawer = () => { if (history.state?.vcDrawer) { if (Date.now() - closing.current < 600) return; closing.current = Date.now(); history.back(); } else setDrawer(false); };
+  const drawerRef = useRef(drawer); drawerRef.current = drawer;
+  const drawerActs = useRef(null); drawerActs.current = { openDrawer, closeDrawer };
+  // phones: swipe right anywhere on the conversation and the list comes out under your finger (chat/drawerSwipe.js)
+  useEffect(() => initDrawerSwipe({ isOpen: () => drawerRef.current, open: () => drawerActs.current.openDrawer(), close: () => drawerActs.current.closeDrawer() }), []);
   useEffect(() => {
     const sync = () => setDrawer(!!history.state?.vcDrawer && innerWidth <= 760);
     const onResize = () => { if (innerWidth > 760) setDrawer(false); };
