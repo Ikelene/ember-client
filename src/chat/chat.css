@@ -286,7 +286,7 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 /* composer */
 .vc-composer-wrap { flex: none; padding: 0 16px; position: relative; }
 .vc-composer { display: flex; align-items: flex-end; gap: 4px; padding: 5px; background: linear-gradient(180deg, #19191c, #141416); border: 1px solid var(--border); transition: border-color .15s, box-shadow .15s; }
-.vc-composer:focus-within { border-color: var(--border-2); box-shadow: 0 0 0 1px var(--accent-dim); }
+.vc-composer:focus-within { border-color: var(--border-2); box-shadow: none; }
 .vc-composer textarea { flex: 1; min-width: 0; max-height: 220px; padding: 7px 4px; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.4; resize: none; }
 .vc-composer textarea::placeholder { color: var(--muted); }
 .vc-composer.locked { justify-content: center; align-items: center; gap: 8px; margin: 0 16px 24px; padding: 14px; color: var(--muted); font-size: 13.5px; }
@@ -2961,3 +2961,11 @@ html.vc-light .vc-ch-tabs button.on { color: var(--text, #111); }
 .vc-hub-txt small, .vc-hub-note { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
 html.vc-rounded .vc-hub-row { border-radius: var(--r-md, 10px); }
 html.vc-rounded .vc-hub-row > img, html.vc-rounded .vc-hub-ini { border-radius: 9px; }
+
+/* Home list: search-style quick switcher, tabs over the conversations (2026-12-08) */
+.vc-quick-search { gap: 8px; color: var(--dim); }
+.vc-quick-search > svg { flex: none; opacity: .8; }
+.vc-dm-tabs { display: flex; gap: 2px; margin: 8px 0 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.vc-dm-tabs > button { flex: 1; min-width: 0; height: 32px; padding: 0 6px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.vc-dm-tabs > button:hover { color: var(--text); background: var(--surface-2); }
+.vc-dm-tabs > button[aria-selected="true"] { color: #fff; background: var(--surface-3); }

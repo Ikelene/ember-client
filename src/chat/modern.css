@@ -173,7 +173,7 @@ html.vc-rounded .vc-embed { border-radius: calc(9px * var(--rk, 1)); }
 html.vc-rounded .vc-composer-wrap { padding: 0 20px 8px; }
 html.vc-rounded .vc-composer-wrap > .vc-typing { position: absolute; left: 22px; right: 22px; bottom: 100%; height: 22px; pointer-events: none; text-shadow: 0 0 6px var(--m-main), 0 0 2px var(--m-main); }
 html.vc-rounded .vc-composer { gap: 4px; padding: 5px 6px; min-height: 50px; align-items: center; border: 1px solid transparent; border-radius: calc(12px * var(--rk, 1)); background: var(--m-raised); }
-html.vc-rounded .vc-composer:focus-within { border-color: var(--m-line-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+html.vc-rounded .vc-composer:focus-within { border-color: transparent; box-shadow: none; }
 html.vc-rounded .vc-composer .vc-input, html.vc-rounded .vc-composer textarea { font-size: var(--m-text, 15.5px); line-height: 1.5; }
 html.vc-rounded .vc-composer .vc-ico-btn { width: 36px; height: 36px; border-radius: calc(9px * var(--rk, 1)); }
 html.vc-rounded .vc-composer .vc-ico-btn svg { width: 20px; height: 20px; }
@@ -437,3 +437,13 @@ html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible) 
 html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add:hover { color: var(--text); }
 html.vc-rounded .vc-side-list .vc-cat:first-child > .vc-cat-name { margin-top: 0; }
 @media (hover: none) { html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { color: var(--muted); } }
+
+/* Home list (2026-12-08): search box, Home / Notes / New message rows, All / DMs / Groups tabs */
+html.vc-rounded .vc-quick-search { height: 36px; padding: 0 10px; background: var(--m-raised); border: 1px solid transparent; border-radius: calc(9px * var(--rk, 1)); font-size: 14px; }
+html.vc-rounded .vc-quick-search:hover { border-color: transparent; background: var(--m-on); color: var(--text); }
+html.vc-rounded .vc-quick-search kbd { background: none; border: 0; padding: 0; color: var(--faint, var(--dim)); font-weight: 600; opacity: .7; }
+html.vc-rounded .vc-dm-tabs { gap: 3px; margin: 8px 2px 6px; padding-top: 10px; border-top-color: var(--m-line); }
+html.vc-rounded .vc-dm-tabs > button { height: 32px; border-radius: calc(8px * var(--rk, 1)); font-size: 13px; }
+html.vc-rounded .vc-dm-tabs > button:hover { background: var(--m-hover); }
+html.vc-rounded .vc-dm-tabs > button[aria-selected="true"] { background: var(--m-on); color: var(--text); }
+html.vc-rounded.vc-light .vc-dm-tabs > button[aria-selected="true"] { color: #16161b; }

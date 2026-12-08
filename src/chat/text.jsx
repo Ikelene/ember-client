@@ -113,7 +113,8 @@ function CustomEmojiImg({ eid, animated, name, inst }) {
   // not on Nookara (someone's personal emoji is, so is every Nookara server's): an emoji only the message's Ember server has
   const [onServer, setOnServer] = useState(false);
   const there = !known && inst && inst !== NOOKARA;
-  const src = onServer && there ? `${inst}/uploads/emojis/${eid}.${animated ? 'gif' : 'png'}` : customEmoji(eid, animated);
+  // an id the lists don't have: that Ember server's own /uploads/ first (old ids from before a server moved live there), then Nookara's
+  const src = there && !onServer ? `${inst}/uploads/emojis/${eid}.${animated ? 'gif' : 'png'}` : customEmoji(eid, animated);
   // a picture that fails (address not known yet, or a hiccup) asks for the list again and tries a few more times
   const retry = () => {
     if (there && !onServer) { setOnServer(true); return; }

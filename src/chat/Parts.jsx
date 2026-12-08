@@ -12,7 +12,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from 'react-dom';
 import {
   Share2, Hash, Lock, Plus, Compass, ChevronDown, Settings, UserPlus, LogOut, House, Home,
-  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound } from 'lucide-react';
+  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound, Search, SquarePen } from 'lucide-react';
 
 import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -612,6 +612,9 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
   const presence = useChat(s => s.presence);
   const people = useChat(s => s.people);
   const pointers = useChat(s => s.social.dms); // DMs on other homeservers (store.js: Nookara's /api/v2/social)
+  // the tabs over the list (this device's own): all, dms, groups, other (DMs on other homeservers, only when there are some)
+  const [tab, setTabRaw] = useState(() => { try { return localStorage.getItem('vc-dm-tab') || 'all'; } catch { return 'all'; } });
+  const setTab = t => { setTabRaw(t); try { localStorage.setItem('vc-dm-tab', t); } catch { /* fine */ } };
   const dmNodes = useRef(new Map());
   const listRef = useRef(null);
   const previousDmRects = useRef(new Map());
@@ -651,6 +654,7 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
     }
     endDrag();
   };
+  const shown = tab === 'other' && !pointers.length ? 'all' : tab;
   const outHere = drag?.kind === 'item' && over && over.cat === null && pinned.has(drag.key);
   const outOver = e => { if (drag?.kind !== 'item') return; e.preventDefault(); overTo({ cat: null }); };
   // a conversation row can be dragged; over a pinned one it shows where it would go, over the normal list it unpins
@@ -714,12 +718,18 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
   };
   return (
     <div className="vc-side">
-      <div className="vc-side-head"><button type="button" className="vc-quick" onClick={onQuick}><span>Quick switcher</span><kbd>Ctrl</kbd><kbd>K</kbd></button></div>
+      <div className="vc-side-head"><button type="button" className="vc-quick vc-quick-search" onClick={onQuick} title="Quick switcher (Ctrl K)"><Search size={16} /><span>Find a conversation</span><kbd>Ctrl K</kbd></button></div>
       <div className="vc-side-scroll">
       <UnreadPills listRef={listRef} />
       <div className="vc-side-list" ref={listRef}>
         <button type="button" className={`vc-ch vc-home-link${view.kind === 'home' ? ' on' : ''}`} onClick={() => go({ kind: 'home' })}><House size={18} /> <span>Home</span></button>
         <button type="button" className={`vc-ch vc-home-link${view.kind === 'notes' ? ' on' : ''}`} onClick={() => go({ kind: 'notes' })}><NotebookPen size={18} /> <span>Personal Notes</span></button>
+        <button type="button" className="vc-ch vc-home-link" onClick={onNewDM}><SquarePen size={18} /> <span>New message</span></button>
+        <div className="vc-dm-tabs" role="tablist">
+          {[['all', 'All'], ['dms', 'DMs'], ['groups', 'Groups'], ...(pointers.length ? [['other', 'Elsewhere']] : [])].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={(tab === 'other' && !pointers.length ? 'all' : tab) === k} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </div>
         <NookaraConnNote />
         {modmail.messages.length > 0 && (
           <button type="button" className={`vc-dm vc-dm-mod${keyOf(view) === 'mm:' ? ' on' : ''}${keyOf(view) !== 'mm:' && modmail.unread ? ' unread' : ''}`} onClick={() => go({ kind: 'modmail' })}>
@@ -728,7 +738,7 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
             {modmail.unread > 0 && keyOf(view) !== 'mm:' && <span className="vc-count">{modmail.unread}</span>}
           </button>
         )}
-        {cats.map((cat, ci) => {
+        {shown === 'all' && cats.map((cat, ci) => {
           const shut = folded.has(cat.id);
           const rows = cat.items.map((k, i) => [k, i, byKey.get(k) || (k.startsWith('c:') ? { chan: true } : null)]).filter(([, , x]) => x);
           const n = rows.reduce((a, [k, , x]) => a + (x.dm ? Number(x.dm.unread) || (unread[k] ? 1 : 0) : unread[viewKeyOf(k)] ? 1 : 0), 0);
@@ -760,12 +770,13 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
             </div>
           );
         })}
-        <div className={`vc-cat-name static${outHere ? ' drop-out' : ''}`} onDragOver={outOver} onDrop={e => { e.preventDefault(); drop(); }}>Direct messages <span className="vc-cat-add" role="button" tabIndex={0} title="New message" onClick={onNewDM}><Plus size={14} /></span></div>
-        {dms.length + pointers.length === 0 && <div className="vc-side-empty">No messages yet. Start one with the + above.</div>}
-        {nookaraDmRows(dms.filter(c => !pinned.has(dmKey(c.username))), pointers).map(r => (r.kind === 'dm' ? dmRow(r.c, null) : <SocialDmRow key={r.dm.id} dm={r.dm} />))}
-        <div className={`vc-cat-name static${outHere ? ' drop-out' : ''}`} onDragOver={outOver} onDrop={e => { e.preventDefault(); drop(); }}>Group chats <span className="vc-cat-add" role="button" tabIndex={0} title="New group chat" onClick={onNewGroup}><Plus size={14} /></span></div>
-        {groups.length === 0 && <div className="vc-side-empty">No group chats.</div>}
-        {groups.filter(g => !pinned.has(groupKey(g.room))).map(g => groupRow(g, null))}
+        {(shown === 'all' || shown === 'dms') && dms.length + pointers.length === 0 && <div className="vc-side-empty">No messages yet. Start one with New message.</div>}
+        {(shown === 'all' || shown === 'dms') && nookaraDmRows(dms.filter(c => shown !== 'all' || !pinned.has(dmKey(c.username))), pointers).map(r => (r.kind === 'dm' ? dmRow(r.c, null) : <SocialDmRow key={r.dm.id} dm={r.dm} />))}
+        {shown === 'other' && nookaraDmRows([], pointers).map(r => <SocialDmRow key={r.dm.id} dm={r.dm} />)}
+        {shown === 'all' && groups.length > 0 && <div className={`vc-cat-name static${outHere ? ' drop-out' : ''}`} onDragOver={outOver} onDrop={e => { e.preventDefault(); drop(); }}>Group chats <span className="vc-cat-add" role="button" tabIndex={0} title="New group chat" onClick={onNewGroup}><Plus size={14} /></span></div>}
+        {shown === 'groups' && <button type="button" className="vc-ch vc-home-link vc-dm-newgrp" onClick={onNewGroup}><Plus size={18} /> <span>New group chat</span></button>}
+        {shown === 'groups' && groups.length === 0 && <div className="vc-side-empty">No group chats yet.</div>}
+        {(shown === 'all' || shown === 'groups') && groups.filter(g => shown !== 'all' || !pinned.has(groupKey(g.room))).map(g => groupRow(g, null))}
         <PinCategoryHost />
       </div>
       </div>
