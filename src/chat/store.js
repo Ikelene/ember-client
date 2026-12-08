@@ -26,6 +26,7 @@ import { myIdOn } from './tokens.js';
 import { readChannel as readMsgCache, writeChannel as writeMsgCache, dropChannels as dropMsgCache } from './msgCache.js';
 import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress, isOc } from './instances.js';
 import { ocText } from './oc/text.js';
+import { portableEmojis } from './oc/emojiLinks.js';
 import { movedHome, hostedSlug } from './moved.js';
 import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAULT_HOMESERVER, resolve as resolveHomeserver, homeInfo, remoteToken, isOwnUrl, domainReportsUrl } from './homeserver.js';
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
@@ -1533,6 +1534,7 @@ const isNetworkError = e => !e?.status && (e instanceof TypeError || ['offline',
 // -> the pending copy's nonce (a forward watches it for the server's refusal). noStatusReply: a forward isn't the status reply being drafted
 // retry (outbox only): { tries, at } of a queued message going again
 export function sendMessage(v, text, { replyTo, attachments, uploads, noStatusReply, retry } = {}) {
+  text = portableText(v, text);
   if (uploads?.length) { sendAfterUpload(v, text, { replyTo, attachments, uploads }); return undefined; }
   if (!retry) setTimeout(() => dispatchEvent(new CustomEvent('vc-sent', { detail: keyOf(v) })), 0); // the open conversation jumps to the bottom
   const key = keyOf(v);
@@ -1651,6 +1653,16 @@ function plainOk(who, add = false) {
   plainSeen.add(k);
   try { localStorage.setItem(PLAIN_OK(), JSON.stringify([...new Set([...list, k])].slice(-500))); } catch { /* private mode */ }
   return true;
+}
+// an emoji from an Ember server, sent anywhere that isn't that server, carries where its picture is (oc/emojiLinks.js portableEmojis):
+// people who aren't on that server see it too. originChats servers write their own links (oc/client.js)
+function portableText(v, text) {
+  if (typeof text !== 'string' || !text.includes('<')) return text;
+  const there = v?.kind === 'channel' && isInst(v.cid) ? instOf(v.cid) : null;
+  if (there && isOc(there)) return text;
+  let dest = 'nookara.cc'; try { if (there) dest = new URL(there).host; } catch { /* odd */ }
+  const answers = host => [...connections.values()].some(c => c.info?.features?.emoji_numbers === true && (() => { try { return new URL(c.origin).host === host; } catch { return false; } })());
+  return portableEmojis(text, dest, eid => state.emojiUrls[eid], answers);
 }
 async function sendDm(d) {
   dmSends.set(d.nonce, d);

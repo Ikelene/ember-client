@@ -341,3 +341,12 @@ test('jumping to a message asks for what is around it', async () => {
   const [b, e] = await ask(`after=${id}&limit=50&page=1`, { messages: [5, 6, 7].map(raw), at_end: true });
   assert.deepEqual(b.bounds, { above: 50, below: 0 }); assert.deepEqual(e.messages.map(m => m.body), ['n6', 'n7']); assert.equal(e.has_more, false);
 });
+
+test('an Ember server emoji sent somewhere else carries its server, so everyone sees it', async () => {
+  const { portableEmojis } = await import('../src/chat/oc/emojiLinks.js');
+  const urls = { e464b14c621: 'https://chat.example.dev/uploads/emojis/e464b14c621.png', e000000000a: 'https://cdn.nookara.cc/uploads/emojis/e000000000a.gif', e0000000001: 'https://old.example/uploads/emojis/e0000000001.png' };
+  const urlOf = e => urls[e], answers = h => h === 'chat.example.dev';
+  const t = 'hi <:alpha_particle:e464b14c621> <a:cat:e000000000a> <:old:e0000000001> <:unknown:e1111111111>';
+  assert.equal(portableEmojis(t, 'nookara.cc', urlOf, answers), 'hi <emoji:chat.example.dev/alpha_particle-e464b14c621> <a:cat:e000000000a> <:old:e0000000001> <:unknown:e1111111111>');
+  assert.equal(portableEmojis(t, 'chat.example.dev', urlOf, answers), t); // (on its own server it stays as it is)
+});

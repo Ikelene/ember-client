@@ -26,10 +26,10 @@ html.vc-rounded {
   --m-line: rgba(255, 255, 255, .06);
   --m-line-2: rgba(255, 255, 255, .1);
   --m-gap: 8px;
-  --rk: 1;               /* corner roundness: 0 none, .5 small, 1 medium, 1.6 large */
+  --rk: .5;              /* corner roundness: 0 none, .5 small (default), 1 medium, 1.6 large */
   --m-card: calc(12px * var(--rk));
   --m-text: 15.5px;
-  --m-emoji: 22px;
+  --m-emoji: 30px;
   --m-mention: var(--m-ping);
   --m-ping: #b3202a;     /* mention / unread badges: deeper red, white text reads on it (was the pale --red) */
 }
@@ -72,7 +72,8 @@ html.vc-rounded .vc-side-head { height: 54px; border-bottom: 1px solid var(--m-l
 html.vc-rounded .vc-side-head.banner { height: 132px; }
 html.vc-rounded .vc-side-title { height: 54px; padding: 0 16px; font-size: 16.5px; font-weight: 600; }
 html.vc-rounded .vc-side-list { padding: 8px 10px 16px; }
-html.vc-rounded .vc-side-list, html.vc-rounded .vc-me { --av-k: 1.06; }
+html.vc-rounded .vc-side-list { --av-k: 1.06; }
+html.vc-rounded .vc-me { --av-k: .86; }
 html.vc-rounded .vc-members { --av-k: .88; }
 html.vc-rounded .vc-cat-name { padding: 20px 8px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
 html.vc-rounded .vc-cat-add { border-radius: calc(6px * var(--rk, 1)); padding: 3px; }
@@ -100,14 +101,14 @@ html.vc-rounded .vc-quick:hover { box-shadow: 0 0 0 1px var(--m-line-2); }
 html.vc-rounded .vc-quick kbd { border-radius: calc(6px * var(--rk, 1)); padding: 4px 6px; font-size: 11px; }
 
 /* ── you (bottom left) ── */
-html.vc-rounded .vc-me { padding: 0 8px; gap: 2px; margin: 8px; height: 58px; border-top: 0; border-radius: calc(10px * var(--rk, 1)); background: var(--m-raised); }
+html.vc-rounded .vc-me { padding: 0 6px; gap: 0; margin: 6px; height: 48px; border-top: 0; border-radius: calc(10px * var(--rk, 1)); background: var(--m-raised); }
 html.vc-rounded .vc-me .vc-st { border-color: var(--m-raised); --st-cut: var(--m-raised); }
-html.vc-rounded .vc-me-who { padding: 6px; gap: 11px; border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .vc-me-who { padding: 4px 5px; gap: 9px; border-radius: calc(8px * var(--rk, 1)); }
 html.vc-rounded .vc-me-who:hover { background: var(--m-on); }
-html.vc-rounded .vc-me-txt b { font-size: 15px; font-weight: 600; }
-html.vc-rounded .vc-me-txt small { font-size: 12.5px; }
-html.vc-rounded .vc-me .vc-ico-btn { width: 36px; height: 36px; border-radius: calc(8px * var(--rk, 1)); }
-html.vc-rounded .vc-me .vc-ico-btn svg { width: 19px; height: 19px; }
+html.vc-rounded .vc-me-txt b { font-size: 13.5px; font-weight: 600; }
+html.vc-rounded .vc-me-txt small { font-size: 11.5px; }
+html.vc-rounded .vc-me .vc-ico-btn { width: 30px; height: 30px; border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .vc-me .vc-ico-btn svg { width: 17px; height: 17px; }
 
 /* ── avatars + status cut-outs follow the surface they sit on ── */
 html.vc-rounded .vc-side-col .vc-st { border-color: var(--m-side); --st-cut: var(--m-side); }

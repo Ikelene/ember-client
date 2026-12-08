@@ -36,3 +36,17 @@ export function emberEmoji(host, id, urlOf) {
   if (!m) return null;
   return { name: m[1] || null, eid: home(hostOf(urlOf(m[2]))) === host ? m[2] : null };
 }
+
+// Sending an emoji to a place that isn't its server (a DM, another server): <:name:eid> alone leaves everyone who isn't on that
+// server with a broken picture ("This emoji was deleted", Ikelene 2026-12-08), so it goes as <emoji:host/name-eid> instead, which
+// every Ember (and originChats) loads from that server's /emojis/. Only for emojis whose picture is on an Ember server that answers
+// /emojis/ (answers(host)); Nookara's own (servers + personal) stay as they are, every Ember finds those already.
+// dest: the host the message goes to ('nookara.cc' for Nookara's DMs / servers); urlOf(eid): the picture Ember knows for it
+export function portableEmojis(text, dest, urlOf, answers) {
+  const to = home(String(dest || '').toLowerCase());
+  return String(text ?? '').replace(/<(a?):([A-Za-z0-9_]{1,32}):(e[0-9a-f]{10})>/g, (all, a, name, eid) => {
+    const host = home(hostOf(urlOf(eid) || ''));
+    if (!host || host === 'nookara.cc' || host === to || !answers(host)) return all;
+    return `<emoji:${host}/${name}-${eid}>`;
+  });
+}

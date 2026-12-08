@@ -85,8 +85,8 @@ export function ThemePage() {
       <SCard title="Corner roundness" target="radius">
         <OptionCards cols={4} value={L.radius} onPick={v => setLook({ radius: v })} options={[
           { v: 'none', label: 'None', sub: 'Sharp corners', art: <span className="lp-corner" style={{ '--r': '0px' }} /> },
-          { v: 'small', label: 'Small', sub: 'Subtle', art: <span className="lp-corner" style={{ '--r': '5px' }} /> },
-          { v: 'medium', label: 'Medium', sub: 'Default', art: <span className="lp-corner" style={{ '--r': '10px' }} /> },
+          { v: 'small', label: 'Small', sub: 'Default', art: <span className="lp-corner" style={{ '--r': '5px' }} /> },
+          { v: 'medium', label: 'Medium', sub: 'Rounder', art: <span className="lp-corner" style={{ '--r': '10px' }} /> },
           { v: 'large', label: 'Large', sub: 'Very round', art: <span className="lp-corner" style={{ '--r': '18px' }} /> },
         ]} />
       </SCard>
@@ -137,15 +137,15 @@ export function TextLayoutPage() {
       <SCard title="Density" target="density">
         <OptionCards value={L.density} onPick={v => setLook({ density: v })} options={[
           { v: 'spacious', label: 'Spacious', sub: 'More room between messages', art: <span className="lp-lines g3" /> },
-          { v: 'comfortable', label: 'Comfortable', sub: 'Standard spacing', art: <span className="lp-lines g2" /> },
-          { v: 'compact', label: 'Compact', sub: 'Tighter rows', art: <span className="lp-lines g1" /> },
+          { v: 'comfortable', label: 'Comfortable', sub: 'A bit more room', art: <span className="lp-lines g2" /> },
+          { v: 'compact', label: 'Compact', sub: 'Tighter rows (default)', art: <span className="lp-lines g1" /> },
         ]} />
       </SCard>
       <SCard title="Emoji size" target="emoji">
         <OptionCards value={L.emoji} onPick={v => setLook({ emoji: v })} options={[
           { v: 'small', label: 'Small', sub: '16px, subtle', art: <span style={{ fontSize: 16 }}>&#x1F389;</span> },
-          { v: 'default', label: 'Default', sub: '22px', art: <span style={{ fontSize: 22 }}>&#x1F389;</span> },
-          { v: 'large', label: 'Large', sub: '30px, expressive', art: <span style={{ fontSize: 30 }}>&#x1F389;</span> },
+          { v: 'default', label: 'Medium', sub: '22px', art: <span style={{ fontSize: 22 }}>&#x1F389;</span> },
+          { v: 'large', label: 'Large', sub: '30px (default)', art: <span style={{ fontSize: 30 }}>&#x1F389;</span> },
         ]} />
       </SCard>
       <SCard>

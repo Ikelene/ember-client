@@ -53,7 +53,7 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
         {p?.banner && <img src={p.banner} alt="" />}
       </div>
       <div className="bf-pp-head">
-        <span className="bf-pp-av"><Avatar user={{ username: name, pfp: p?.pfp }} size={84} status={status} /></span>
+        <span className="bf-pp-av"><Avatar user={{ username: name, pfp: p?.pfp }} size={72} status={status} /></span>
         <span className="bf-pp-side">
         {bubble}
         {(badges.length > 0 || p?.pro) && (

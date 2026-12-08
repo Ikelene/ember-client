@@ -37,7 +37,7 @@ export const EMOJI = { small: 16, default: 22, large: 30 };
 
 export const DEFAULT_LOOK = {
   theme: 'dark', bg: '', panel: '', text: '', accent: '', mention: '',
-  radius: 'medium', textSize: 15.5, font: 'roboto', density: 'comfortable', emoji: 'default', hideScroll: false,
+  radius: 'small', textSize: 15.5, font: 'roboto', density: 'compact', emoji: 'large', hideScroll: false, // (small / compact / large since 2026-12-08)
   recentPosters: true, clientIcons: true, blocked: 'button',
 };
 
@@ -46,6 +46,15 @@ let cache = null;
 export function getLook() {
   if (cache) return cache;
   try { cache = { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { cache = { ...DEFAULT_LOOK }; }
+  // 2026-12-08 (Ikelene): the defaults became Small corners, Compact and Large emojis. A saved look keeps every setting, picked or not,
+  // so the old defaults (Medium / Comfortable / Default) move over once; anything else someone picked stays
+  if (!(cache.v >= 2)) {
+    if (cache.radius === 'medium') cache.radius = 'small';
+    if (cache.density === 'comfortable') cache.density = 'compact';
+    if (cache.emoji === 'default') cache.emoji = 'large';
+    cache.v = 2;
+    try { if (localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* private mode */ }
+  }
   return cache;
 }
 export function setLook(patch) {
@@ -106,13 +115,13 @@ function writeLook() {
   set('--m-hover', hexOk(L.panel) ? mix(panel, '#ffffff', 3) : t.hover);
   set('--m-on', hexOk(L.panel) ? mix(panel, '#ffffff', 9) : t.on);
   set('--m-text-color', hexOk(L.text) ? L.text : t.text);
-  set('--rk', String(RADIUS[L.radius] ?? 1));
+  set('--rk', String(RADIUS[L.radius] ?? 0.5));
   set('--m-text', `${Math.min(22, Math.max(12, Number(L.textSize) || 15.5))}px`);
   // emojis grow and shrink with the message text size too (Ikelene 2026-11-14), on top of their own small / default / large
   const textK = Math.min(22, Math.max(12, Number(L.textSize) || 15.5)) / 15.5;
-  set('--m-emoji', `${Math.round((EMOJI[L.emoji] || 22) * textK)}px`);
+  set('--m-emoji', `${Math.round((EMOJI[L.emoji] || 30) * textK)}px`);
   set('--m-jumbo', `${Math.round(48 * textK)}px`);
-  set('--m-gap-msg', `${DENSITY[L.density] ?? 14}px`);
+  set('--m-gap-msg', `${DENSITY[L.density] ?? 6}px`);
   if (L.font === 'custom') loadCustomFont();
   set('--m-font', (FONTS[L.font] || FONTS.roboto).stack);
   set('--m-mention', hexOk(L.mention) ? L.mention : 'var(--m-ping)');
