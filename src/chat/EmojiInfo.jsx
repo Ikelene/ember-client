@@ -64,7 +64,7 @@ export function EmojiInfoHost() {
   return createPortal(
     <div className="vc-eminfo vl-rise" ref={box} style={style}>
       <div className="vc-eminfo-top">
-        {info.eid ? <img className="vc-eminfo-big" src={getState().emojiUrls[info.eid] || (info.inst && !isNookara(info.inst) ? `${info.inst}/uploads/emojis/${info.eid}.${info.animated ? 'gif' : 'png'}` : customEmoji(info.eid, info.animated))} alt="" /> : <Twemoji char={info.char} className="vc-eminfo-big" />}
+        {info.eid ? <img className="vc-eminfo-big" src={info.src || getState().emojiUrls[info.eid] || (info.inst && !isNookara(info.inst) ? `${info.inst}/uploads/emojis/${info.eid}.${info.animated ? 'gif' : 'png'}` : customEmoji(info.eid, info.animated))} alt="" /> : <Twemoji char={info.char} className="vc-eminfo-big" />}
         <div className="vc-eminfo-txt">
           <b>{name ? `:${name}:` : info.char}</b>
           <small>{!info.eid ? 'A standard emoji' : owner || isPersonalEmoji(info.eid) ? 'Personal emoji' : 'Custom server emoji'}</small>

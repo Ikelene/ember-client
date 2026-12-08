@@ -1656,6 +1656,8 @@ function plainOk(who, add = false) {
 }
 // an emoji from an Ember server, sent anywhere that isn't that server, carries where its picture is (oc/emojiLinks.js portableEmojis):
 // people who aren't on that server see it too. originChats servers write their own links (oc/client.js)
+// the Ember homeservers this device is connected to (not originChats ones): where an emoji id no list knows may still live
+export const emberHomes = () => [...connections.values()].map(c => c.origin).filter(o => o && !isOc(o));
 function portableText(v, text) {
   if (typeof text !== 'string' || !text.includes('<')) return text;
   const there = v?.kind === 'channel' && isInst(v.cid) ? instOf(v.cid) : null;

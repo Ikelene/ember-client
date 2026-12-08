@@ -1,7 +1,7 @@
 // Message text: a little markdown (**bold**, *italic*, __underline__, ~~strike~~, `code`,
 // ```blocks```, ||spoilers||), links, @mentions, #channels, and picture links shown as pictures.
 import { tilde } from './social.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Hash, MessageSquare, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { NOOKARA, instOf } from './ids.js';
@@ -14,7 +14,7 @@ import { ocGif, LEGACY_MENTION } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
 import { joinAndOpen, openOcPlace } from './instances.js';
 import { parseOcInvite } from './oc/text.js';
-import { ask, customEmoji, loadEmojis, useChat, hashFor, fullHandle } from './store.js';
+import { ask, customEmoji, loadEmojis, useChat, hashFor, fullHandle, emberHomes } from './store.js';
 import { NameText } from './displayNames.js';
 import { Twemoji } from './emoji.jsx';
 import { UNI_EMOJI, nameOfChar } from './emojiNames.js';
@@ -107,24 +107,30 @@ function emojiInfo(e, what) {
 }
 // a custom emoji in a message; follows the emoji list so it fixes itself once the instance's pictures have loaded
 let emojiRetryAt = 0;
+// an id no emoji list has (a server's old ids from before it moved, someone else's server's emoji in a DM): the message's own
+// Ember server first, then Nookara, then every other Ember homeserver this device is connected to
+const pictureAt = (origin, eid, animated) => `${origin}/uploads/emojis/${eid}.${animated ? 'gif' : 'png'}`;
 function CustomEmojiImg({ eid, animated, name, inst }) {
   const known = useChat(s => s.emojiUrls[eid]);
   const [tries, setTries] = useState(0);
-  // not on Nookara (someone's personal emoji is, so is every Nookara server's): an emoji only the message's Ember server has
-  const [onServer, setOnServer] = useState(false);
-  const there = !known && inst && inst !== NOOKARA;
-  // an id the lists don't have: that Ember server's own /uploads/ first (old ids from before a server moved live there), then Nookara's
-  const src = there && !onServer ? `${inst}/uploads/emojis/${eid}.${animated ? 'gif' : 'png'}` : customEmoji(eid, animated);
-  // a picture that fails (address not known yet, or a hiccup) asks for the list again and tries a few more times
+  const [at, setAt] = useState(0); // which place on the list is being tried
+  const places = useMemo(() => {
+    if (known) return [known];
+    const own = inst && inst !== NOOKARA ? [inst] : [];
+    const rest = emberHomes().filter(o => o !== inst);
+    return [...own.map(o => pictureAt(o, eid, animated)), customEmoji(eid, animated), ...rest.map(o => pictureAt(o, eid, animated))];
+  }, [known, inst, eid, animated]);
+  const src = places[Math.min(at, places.length - 1)];
+  // a picture that fails: the next place, then asks for the list again and tries a few more times
   const retry = () => {
-    if (there && !onServer) { setOnServer(true); return; }
+    if (at < places.length - 1) { setAt(at + 1); return; }
     if (tries >= 3) { setTries(4); return; }
     if (!known && Date.now() - emojiRetryAt > 3000) { emojiRetryAt = Date.now(); loadEmojis(); }
     setTimeout(() => setTries(t => t + 1), 1500 * (tries + 1));
   };
   if (tries > 3) return <span className="vc-cemoji-gone" title="This emoji was deleted">:{name}:</span>;
   return <img className="vc-cemoji" src={tries ? `${src}${src.includes('?') ? '&' : '?'}r=${tries}` : src} onError={retry} alt={`:${name}:`} title={`:${name}:`} draggable={false}
-    data-eid={eid} data-name={name} data-animated={animated ? '1' : '0'} onClick={e => emojiInfo(e, { eid, name, animated: !!animated, inst })} />;
+    data-eid={eid} data-name={name} data-animated={animated ? '1' : '0'} onClick={e => emojiInfo(e, { eid, name, animated: !!animated, inst, src: e.currentTarget.currentSrc || src })} />;
 }
 function OcEmoji({ host, id, inst }) {
   const [gone, setGone] = useState(false), ours = emberEmoji(host, id, customEmoji), name = ocEmojiName(host, id);
