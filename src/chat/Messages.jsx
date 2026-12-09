@@ -83,6 +83,7 @@ import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
 import { useDmRequest, DmRequestBar, DmRequestNote } from './DmRequest.jsx';
+import { useGifVideo, rememberGifVideo, KLIPY_GIF } from './gifVideo.js';
 import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
@@ -131,6 +132,16 @@ const markdownMarker = e => {
 };
 
 const KLIPY = /^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i;
+// a Klipy GIF as the .mp4 Klipy made of it (gifVideo.js); the .gif itself when there's none, or the video doesn't play
+function GifMedia({ url, video, alt, onError, size }) {
+  const asked = useGifVideo(video ? null : url);
+  const mp4 = video || asked;
+  const [bad, setBad] = useState(false);
+  const style = size?.width && size?.height ? { aspectRatio: `${size.width} / ${size.height}` } : undefined;
+  if (mp4 && !bad) return <video src={viaProxy(mp4)} autoPlay loop muted playsInline preload="auto" aria-label={alt || 'GIF'} onError={() => setBad(true)} style={style} />;
+  if (mp4 === undefined && !video) return <span className="vc-gif-wait" style={style} />; // (asking which mp4: not loading the big .gif meanwhile)
+  return <img src={viaProxy(url)} alt={alt || ''} loading="lazy" onError={onError} style={style} />;
+}
 const klipyPages = new Map(); // page url -> { url, width, height, title } | { url: null }
 function KlipyPageGif({ url }) {
   const [g, setG] = useState(() => klipyPages.get(url));
@@ -141,11 +152,12 @@ function KlipyPageGif({ url }) {
   }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g) return <span className="vc-att gif vc-att-loading" />;
   if (!g.url) return <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="vc-file">{url}</a>;
-  const item = { url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height };
+  const item = { url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height, video: g.video || null };
+  if (g.video) rememberGifVideo(g.url, g.video);
   return (
     <a href={g.url} target="_blank" rel="noopener noreferrer" data-media-url={g.url} data-media-name={g.title || ''} className="vc-att gif"
       onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button || e.target.closest('.vc-star')) return; e.preventDefault(); viewMedia({ items: [item], index: 0 }); }}>
-      <img src={viaProxy(g.url)} alt={g.title || ''} loading="lazy" style={g.width ? { aspectRatio: `${g.width} / ${g.height}` } : undefined} />
+      <GifMedia url={g.url} video={g.video} alt={g.title} size={g} />
       <GifBadge />
       <StarButton gif={{ url: g.url, preview: g.url, title: g.title, width: g.width, height: g.height }} />
     </a>
@@ -167,7 +179,7 @@ function GifPageGif({ url }) {
   const open = e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     e.preventDefault();
-    if (g.gif) viewMedia({ items: [{ url: g.gif, type: 'gif', name: g.title, width: g.width, height: g.height }], index: 0 });
+    if (g.gif) viewMedia({ items: [{ url: g.gif, type: 'gif', name: g.title, width: g.width, height: g.height, video: g.video }], index: 0 });
     else window.open(url, '_blank', 'noopener,noreferrer');
   };
   return (
@@ -240,7 +252,8 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
                   <img className="vc-up-color" src={a.url} alt={shownName(a.name)} />
                   <span className="vc-up-chip">{up >= 100 ? 'Finishing...' : `${up}%`}</span>
                 </span>
-              ) : <img src={viaProxy(a.url)} alt={hidden(a) ? 'Spoiler' : shownName(a.name)} loading="lazy" onError={() => picFailed(a)} />}
+              ) : a.type === 'gif' && KLIPY_GIF.test(a.url) && !hidden(a) ? <GifMedia url={a.url} alt={shownName(a.name)} onError={() => picFailed(a)} size={a} />
+                : <img src={viaProxy(a.url)} alt={hidden(a) ? 'Spoiler' : shownName(a.name)} loading="lazy" onError={() => picFailed(a)} />}
               {cover(a)}
               {a.type === 'gif' && !hidden(a) && <GifBadge />}
               {hidden(a) ? null : KLIPY.test(a.url) ? <StarButton gif={{ url: a.url, preview: a.url, title: a.name, width: a.width, height: a.height }} />

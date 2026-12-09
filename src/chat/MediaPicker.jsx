@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
 import { gifPage } from './linkPatterns.js';
+import { rememberGifVideo } from './gifVideo.js';
 import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, loadMedia, saveGif, unsaveGif, deleteMedia, saveFilesToMedia, getUploadLimits } from './store.js';
@@ -145,7 +146,7 @@ function Gifs({ onPick, docked = false, onFavorites }) {
         <div className="vc-gif-grid">
           {(list || []).map((g, i) => (
             <button type="button" key={g.id} className="vc-gif-tile vl-rise" style={{ '--i': Math.min(i % 30, 12), aspectRatio: g.width && g.height ? `${g.width} / ${g.height}` : undefined }}
-              onClick={() => onPick({ url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height })} title={g.title}>
+              onClick={() => { rememberGifVideo(g.url, g.mp4); onPick({ url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height }); }} title={g.title}>
               <img src={viaProxy(g.preview)} alt={g.title} loading="lazy" />
               <GifBadge />
               <StarButton gif={g} />

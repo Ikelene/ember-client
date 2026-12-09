@@ -7,6 +7,7 @@ import { viaProxy } from './mediaProxy.js';
 import { stampOf } from './text.jsx';
 import { toast } from './store.js';
 import { saveMedia } from './mediaDownload.js';
+import { useGifVideo, asMp4Name } from './gifVideo.js';
 import { SaveButton } from './SaveMedia.jsx';
 
 const MIN = 1, MAX = 8; // zoom is relative to the fitted size (1 = fit)
@@ -115,10 +116,21 @@ else if (e.key === 'r') rotate();
 else zoomAt(() => Math.max(2.5, 1 / fitRef.current), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
   };
 
-  async function download() {
+  // a GIF that also comes as an .mp4 (Klipy, Tenor): Download asks which one
+  const askedVid = useGifVideo(it.type === 'gif' && !it.video ? it.url : null);
+  const mp4 = it.video || askedVid || null;
+  const [dlMenu, setDlMenu] = useState(false);
+  useEffect(() => setDlMenu(false), [it.url]);
+  async function download(kind) {
+    setDlMenu(false);
+    const url = kind === 'mp4' ? mp4 : it.url;
+    const name = kind === 'mp4' ? asMp4Name(nameOf(it)) : kind === 'gif' && !/\.(gif|webp)$/i.test(nameOf(it)) ? `${nameOf(it)}.gif` : nameOf(it);
     try {
-      await saveMedia(it.url, nameOf(it));
-    } catch { toast("That site won't let Ember save the picture - opening it instead."); window.open(it.url, '_blank', 'noopener,noreferrer'); }
+      await saveMedia(url, name);
+    } catch {
+      try { if (viaProxy(url) === url) throw new Error('no proxy'); await saveMedia(viaProxy(url), name); } // (a site that doesn't allow it: through Nookara's proxy)
+      catch { toast("That site won't let Ember save it - opening it instead."); window.open(url, '_blank', 'noopener,noreferrer'); }
+    }
   }
   const copyLink = () => navigator.clipboard.writeText(it.url).then(() => toast('Link copied', true)).catch(() => toast("Couldn't copy that."));
 
@@ -140,7 +152,15 @@ else zoomAt(() => Math.max(2.5, 1 / fitRef.current), e.clientX - r.left - r.widt
 <button type="button" title="Rotate" onClick={rotate}><RotateCw size={18} /></button>
           <span className="vc-mv-sep" />
           <SaveButton key={it.url} url={it.url} name={it.name} className="vc-mv-save" />
-          <button type="button" title="Download" onClick={download}><Download size={18} /></button>
+          <span className="vc-mv-dl">
+            <button type="button" title="Download" aria-haspopup={mp4 ? 'menu' : undefined} aria-expanded={mp4 ? dlMenu : undefined} onClick={() => (mp4 ? setDlMenu(o => !o) : download())}><Download size={18} /></button>
+            {dlMenu && mp4 && (
+              <span className="vc-mv-dl-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => download('mp4')}><b>.mp4</b><small>Video, much smaller</small></button>
+                <button type="button" role="menuitem" onClick={() => download('gif')}><b>.gif</b><small>Plays anywhere</small></button>
+              </span>
+            )}
+          </span>
           <button type="button" title="Copy link" onClick={copyLink}><Link2 size={18} /></button>
           <button type="button" title="Open original" onClick={() => window.open(it.url, '_blank', 'noopener,noreferrer')}><ExternalLink size={18} /></button>
           <span className="vc-mv-sep" />
