@@ -118,7 +118,9 @@ function CustomEmojiImg({ eid, animated, name, inst }) {
     if (known) return [known];
     const own = inst && inst !== NOOKARA ? [inst] : [];
     const rest = emberHomes().filter(o => o !== inst);
-    return [...own.map(o => pictureAt(o, eid, animated)), customEmoji(eid, animated), ...rest.map(o => pictureAt(o, eid, animated))];
+    // (a homeserver's /emojis/<eid> answers with the picture whatever its file type: an emoji uploaded as a .jpg isn't at <eid>.png)
+    const at = o => [pictureAt(o, eid, animated), `${o}/emojis/${eid}`];
+    return [...own.flatMap(at), customEmoji(eid, animated), ...rest.flatMap(at)];
   }, [known, inst, eid, animated]);
   const src = places[Math.min(at, places.length - 1)];
   // a picture that fails: the next place, then asks for the list again and tries a few more times

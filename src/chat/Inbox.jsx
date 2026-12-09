@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Bookmark, Check, CheckCheck, Inbox as InboxIco, MessageCircle, Settings, ShieldCheck, UserPlus, UsersRound, X } from 'lucide-react';
 import { apiFetch } from '../api.js';
+import { answerDmRequest } from './store.js';
 import { useChat, getState, mentionsMe, go, jumpToMessage, toast, errorText, effectiveNotify, isBlockedPerson, isMineMsg, isMuted, readNotifs, loadNotifs, closeNotifs, followNotifLink, markServerRead, loadFriends, setHomeRequests, socialFriendAction } from './store.js';
 import { notifyingServers, serverMessages } from './inboxServers.js';
 import { serverUnreadCount } from './unread.js';
@@ -67,6 +68,7 @@ const msOf = t => { const n = typeof t === 'number' ? t : Date.parse(t || ''); r
 function useRequests() {
   const far = useChat(s => s.social.incoming);
   const waiting = useChat(s => s.homeRequests);
+  const tick = useChat(s => s.reqTick); // (a new message in a message request, or one answered somewhere else)
   const notifs = useChat(s => s.notifs?.list);
   const [got, setGot] = useState(null); // { friends, dms, asked }
   const turn = useRef(0);
@@ -79,7 +81,7 @@ function useRequests() {
     setGot(g => ({ friends: f?.incoming || g?.friends || [], dms: d?.requests || g?.dms || [], asked: f && d ? asked : new Set() })); // (one didn't load: nothing counts as answered)
     setHomeRequests({ ...(f ? { friends: f.incoming?.length || 0 } : {}), ...(d ? { dms: d.requests?.length || 0 } : {}) });
   };
-  useEffect(() => { load(); return () => { turn.current++; }; }, [reqIds, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); return () => { turn.current++; }; }, [reqIds, waiting, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const cards = useMemo(() => requestCards({ ...(got || {}), far }), [got, far]);
   return { cards, loaded: !!got, asked: got?.asked, reload: load };
 }
@@ -94,7 +96,7 @@ function RequestCard({ r, onDone }) {
     setBusy(true);
     try {
       if (r.kind === 'far') { if (!(await socialFriendAction(yes ? 'accept' : 'remove', r.id))) return; }
-      else if (dm) await apiFetch(`/account/dm-requests/${r.id}/${yes ? 'accept' : 'decline'}`, { method: 'POST' });
+      else if (dm) await answerDmRequest(r.id, r.name, yes);
       else { await apiFetch(`/friends/request/${r.id}/${yes ? 'accept' : 'decline'}`, { method: 'PATCH' }); if (yes) loadFriends(); }
       if (yes) toast(dm ? `${name} can message you now.` : `You and ${name} are friends now!`, true);
       const ids = (getState().notifs?.list || []).filter(n => requestKey(n) === r.key).map(n => n.id);
@@ -113,6 +115,7 @@ function RequestCard({ r, onDone }) {
       </div>
       {r.note && <p>{r.note}</p>}
       <div className="vc-in-req-btns">
+        {dm && <button type="button" className="btn btn-surface btn-sm" onClick={() => go({ kind: 'dm', username: r.name })}>View</button>}
         <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => answer(true)}>Accept</button>
         <button type="button" className="btn btn-surface btn-sm" disabled={busy} onClick={() => answer(false)}>Decline</button>
       </div>

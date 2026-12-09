@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, UserPlus, Check, X, House, Users, Inbox, ShieldOff, UsersRound, Sparkles, Bookmark, Search, Compass, Plus, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../api.js';
+import { answerDmRequest } from './store.js';
+import { dmRequestLine } from './inboxRequests.js';
 import { useChat, go, fullHandle, loadFriends, toast, errorText, ask, toggleBlock, setHomeRequests, addSocialFriend, socialFriendAction, startSocialDm } from './store.js';
 import { tilde, accountName, shownHandle, dmTitle, dmUnread, cleanHandle, nookaraDmRows } from './social.js';
 import { PersonCard, DmFace } from './SocialHome.jsx';
@@ -53,7 +55,7 @@ export default function Home({ onUser }) {
   useEffect(() => { loadDmReqs(); }, [tab]);
   const dmIn = dmReqs?.requests || [];
   async function answerDm(id, yes) {
-    try { await apiFetch(`/account/dm-requests/${id}/${yes ? 'accept' : 'decline'}`, { method: 'POST' }); loadDmReqs(); }
+    try { await answerDmRequest(id, dmIn.find(r => r.id === id)?.username, yes); loadDmReqs(); }
     catch (e) { toast(errorText(e.message)); }
   }
   async function setDmOn(on) {
@@ -221,7 +223,8 @@ export default function Home({ onUser }) {
                 <div className="hm-sub">Wants to message you - {dmIn.length}</div>
                 {!dmIn.length && <div className="hm-none">No message requests.</div>}
                 <div className="hm-grid">{dmIn.map(r => (
-                  <div key={r.id} className="hm-friend"><span className="hm-friend-who"><Avatar user={{ username: r.username, pfp: r.pfp }} size={34} /><span><b><NameText u={{ username: r.username }} fallback={r.username} /></b><small>Message request</small></span></span>
+                  <div key={r.id} className="hm-friend"><span className="hm-friend-who"><Avatar user={{ username: r.username, pfp: r.pfp }} size={34} /><span><b><NameText u={{ username: r.username }} fallback={r.username} /></b><small>{dmRequestLine(r) || 'Message request'}</small></span></span>
+                    {r.messages > 0 && <button type="button" className="vc-round" title="Read their messages" onClick={() => go({ kind: 'dm', username: r.username })}><MessageCircle size={16} /></button>}
                     <button type="button" className="vc-round ok" title="Accept" onClick={() => answerDm(r.id, true)}><Check size={16} /></button>
                     <button type="button" className="vc-round no" title="Decline" onClick={() => answerDm(r.id, false)}><X size={16} /></button></div>))}</div>
                 <div className="hm-sub">You sent - {reqs.outgoing.length + social.outgoing.length}</div>

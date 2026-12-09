@@ -82,6 +82,7 @@ import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
+import { useDmRequest, DmRequestBar, DmRequestNote } from './DmRequest.jsx';
 import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
@@ -1022,6 +1023,11 @@ addEventListener('beforeunload', () => { if (draftMem) try { localStorage.setIte
 
 // a DM needs this device unlocked. Every DM and group chat says what kind of privacy it has.
 export function Composer(props) {
+  const dmReq = useDmRequest(props.view);
+  if (dmReq?.incoming) return <DmRequestBar view={props.view} req={dmReq} />; // a message request: Accept / Decline instead of the box
+  return <ComposerInner {...props} dmReq={dmReq} />;
+}
+function ComposerInner({ dmReq, ...props }) {
   const status = useChat(s => s.e2eeStatus);
   const skipped = useChat(s => s.e2eeSkipped);
   const { view } = props;
@@ -1032,7 +1038,7 @@ export function Composer(props) {
   const canSkip = (dm && !view.dm) || hsPlain;
   const plain = (status === 'none' || status === 'locked') && skipped && canSkip;
   if ((view.dm || (dm && !bot)) && status !== 'ready' && !plain) return <E2eeLockedPanel canSkip={canSkip} />; // (view.dm: a homeserver DM, sealed like Nookara's)
-  return <><E2eeComposerNotes view={view} /><ComposerBox {...props} /></>;
+  return <><E2eeComposerNotes view={view} /><DmRequestNote req={dmReq} /><ComposerBox {...props} /></>;
 }
 // a sticker in a message (an Ember server's, or a personal one = a message that is just its link): bigger than an emoji,
 // never stretched; a deleted one says so. Click: its info (StickerInfo.jsx: name, server / owner, Clone + Add to personal);

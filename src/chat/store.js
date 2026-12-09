@@ -120,6 +120,8 @@ let state = {
   stickers: {},            // sid -> { list, max }: an Ember server's stickers (personal.js)           // eid -> picture of an instance's custom emoji
   notifUnread: 0,          // Nookara notifications not read yet (the bell's badge)
   homeRequests: 0,         // friend requests + message requests waiting for me (the Home button's count)
+  dmReq: {},               // lowercased username -> a message request between us: { incoming, id } (they asked me) | { outgoing, left } (dm-privacy.js)
+  reqTick: 0,              // goes up when a message request changes (a new message in one, one answered): the Inbox asks again
   notifs: null,            // the bell's popup while it's open: { list (unread only, newest first), cursor, loading, error }
 };
 const subs = new Set();
@@ -892,10 +894,27 @@ function onEvent(m, inst = NOOKARA) {
         const other = m.type === 'im_sent' || msg.author?.username === state.me?.username ? m.message.to : m.message.from;
         addMessage(`d:${String(other).toLowerCase()}`, msg);
         if (m.type === 'im_received') typingFrom(`d:${String(other).toLowerCase()}`, other, false);
+        if (m.type === 'im_sent' && m.message.request) setDmReq(other, { outgoing: true, status: 'pending', left: Number(m.message.request_left) || 0 });
         loadDMs();
       });
       break;
     }
+    case 'im_request': { // a message that came with a message request (up to 5 before I answer): it shows under Requests, not in my DMs
+      if (!m.message?.from) break;
+      E2EE.openMessage(m.message).then(opened => {
+        const from = String(m.message.from);
+        addMessage(`d:${from.toLowerCase()}`, imToMsg(opened));
+        typingFrom(`d:${from.toLowerCase()}`, from, false);
+        if (!state.dmReq[from.toLowerCase()]?.incoming) apiFetch(`/im/with/${encodeURIComponent(from)}?limit=1`).then(d => setDmReq(from, d.request || null)).catch(() => {});
+        bumpRequests();
+      });
+      break;
+    }
+    case 'dm_request_answered': // answered on another device, or the person I asked accepted
+      setDmReq(m.with, null);
+      loadDMs();
+      bumpRequests();
+      break;
     case 'im_ack': {
       sentOk(m.nonce);
       const key = pendingAcks.get(m.nonce);
@@ -911,7 +930,8 @@ function onEvent(m, inst = NOOKARA) {
       dmSends.delete(m.nonce);
       const key = pendingAcks.get(m.nonce);
       pendingAcks.delete(m.nonce);
-      if (key) set(s => ({ msgs: upd(s.msgs, key, b => b && { ...b, list: b.list.map(x => (x.nonce === m.nonce ? { ...x, failed: m.request_sent ? 'dm_request_sent' : m.error } : x)) }) }));
+      if (key) set(s => ({ msgs: upd(s.msgs, key, b => b && { ...b, list: b.list.map(x => (x.nonce === m.nonce ? { ...x, failed: m.request_limit ? 'dm_request_limit' : m.request_sent ? 'dm_request_sent' : m.error } : x)) }) }));
+      if (m.request_limit && key?.startsWith('d:')) setDmReq(key.slice(2), { outgoing: true, status: 'pending', left: 0 });
       break;
     }
     case 'note': { // a personal note, from this device or another one
@@ -1315,6 +1335,7 @@ export async function loadMessages(v, { older = false, present = false } = {}) {
       if (!older) checkBotPeer(v.username);
       const d = await apiFetch(`/im/with/${encodeURIComponent(v.username)}?limit=50${first ? `&before=${first.imId}` : ''}`);
       list = (await Promise.all(d.messages.map(E2EE.openMessage))).map(imToMsg); hasMore = d.has_more;
+      if (!older) setDmReq(v.username, d.request || null);
     } else if (v.kind === 'notes') {
       const d = await apiFetch(`/chat/notes?limit=50${first ? `&before=${first.noteId}` : ''}`);
       list = d.notes.map(noteToMsg); hasMore = d.has_more;
@@ -2678,6 +2699,20 @@ export function setHomeRequests(part) {
   const n = (homeReq.friends || 0) + (homeReq.dms || 0) + (homeReq.social || 0);
   if (state.homeRequests !== n) set({ homeRequests: n });
 }
+// message requests (dm-privacy.js): where one stands with this person, and answering one
+export function setDmReq(username, r) {
+  const k = String(username || '').toLowerCase();
+  if (!k) return;
+  set(s => { const next = { ...s.dmReq }; if (r) next[k] = r; else delete next[k]; return { dmReq: next }; });
+}
+export function bumpRequests() { set(s => ({ reqTick: (s.reqTick || 0) + 1 })); loadHomeRequests().catch(() => {}); }
+export async function answerDmRequest(id, username, yes) {
+  await apiFetch(`/account/dm-requests/${id}/${yes ? 'accept' : 'decline'}`, { method: 'POST' });
+  setDmReq(username, null);
+  if (!yes && username) set(s => { const msgs = { ...s.msgs }; delete msgs[`d:${String(username).toLowerCase()}`]; return { msgs }; });
+  loadDMs();
+  bumpRequests();
+}
 export async function loadHomeRequests() {
   const [f, d] = await Promise.all([apiFetch('/friends/requests').catch(() => null), apiFetch('/account/dm-requests').catch(() => null)]);
   setHomeRequests({ ...(f ? { friends: f.incoming?.length || 0 } : {}), ...(d ? { dms: d.requests?.length || 0 } : {}) });
@@ -3050,7 +3085,8 @@ export function clearStatusReply() { if (state.statusReplyDraft) set({ statusRep
 // a DM that didn't go through because of blocking or the other person's DM privacy: one text for both (the server never says which)
 export const DM_FAIL_TEXT = 'Failed to send this message due to the users privacy settings';
 export const DM_REQUEST_TEXT = 'Your message request was sent. You can message them once they accept.';
-export const dmErrorText = code => (code === 'dm_request_sent' ? DM_REQUEST_TEXT : code === 'user_blocked' || code === 'dm_privacy' ? DM_FAIL_TEXT : errorText(code));
+export const DM_REQUEST_LIMIT_TEXT = 'You can send up to 5 messages until they accept your message request.';
+export const dmErrorText = code => (code === 'dm_request_limit' ? DM_REQUEST_LIMIT_TEXT : code === 'dm_request_sent' ? DM_REQUEST_TEXT : code === 'user_blocked' || code === 'dm_privacy' ? DM_FAIL_TEXT : errorText(code));
 export function errorText(code) {
   if (/^oc[_:]/.test(String(code))) return ocText(code); // (an originChats server said so)
   if (code === 'plain_files') return plainMine() ? "Files here only go encrypted. Click the lock at the top to turn encryption on, or send it without the file." : "They haven't set up encrypted DMs, so this file can't go encrypted. Remove it and send it again.";

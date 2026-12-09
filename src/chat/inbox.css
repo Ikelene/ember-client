@@ -86,3 +86,13 @@ html.vc-rounded .vc-in-req .btn { border-radius: calc(7px * var(--rk, 1)); }
 html.vc-rounded .vc-in-srv .vc-in-ico { border-radius: calc(7px * var(--rk, 1)); }
 html.vc-rounded .vc-in-srv > i { border-radius: 99px; }
 html.vc-rounded .vc-in-srv-read { border-radius: calc(6px * var(--rk, 1)); }
+
+/* message requests in a DM (DmRequest.jsx): Accept / Decline in place of the message box, and the sender's "n more" line */
+.vc-dmreq-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 16px 16px; padding: 12px 14px; background: var(--bg-2, rgba(255,255,255,.04)); border: 1px solid var(--border, rgba(255,255,255,.08)); }
+.vc-dmreq-text { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; font-size: 14px; color: var(--text-2, #c8c8cc); }
+.vc-dmreq-text svg { flex: none; color: var(--text-3, #8a8a90); }
+.vc-dmreq-text b { color: var(--text, #fff); }
+.vc-dmreq-btns { display: flex; gap: 8px; }
+.vc-dmreq-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.vc-dmreq-note { display: flex; align-items: center; gap: 6px; margin: 0 16px 6px; font-size: 12.5px; color: var(--text-3, #8a8a90); }
+html.vc-rounded .vc-dmreq-bar { border-radius: 12px; }

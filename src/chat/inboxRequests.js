@@ -11,13 +11,20 @@ export function requestKey(n) {
   if (n?.kind === 'dm_request') { const m = /^@(\S+) wants to message you/.exec(String(n.body || '')); return m ? `d:${low(m[1])}` : null; }
   return null;
 }
+// what a message request card says under the name: the last message they sent with it (encrypted ones can't be read here)
+export function dmRequestLine(r) {
+  const n = Number(r?.messages) || 0;
+  if (!n) return '';
+  if (r.preview) return String(r.preview).replace(/\s+/g, ' ').trim().slice(0, 140) + (n > 1 ? ` (${n} messages)` : '');
+  return n === 1 ? 'Sent you a message' : `Sent you ${n} messages`;
+}
 // everyone waiting, newest first: friends = /friends/requests incoming, dms = /account/dm-requests requests, far = the home's own list
 export function requestCards({ friends = [], dms = [], far = [] }) {
   const at = v => { const t = typeof v === 'number' ? v : Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };
   return [
     ...friends.map(r => ({ key: `f:${low(r.from_username)}`, kind: 'friend', id: r.id, name: r.from_username, pfp: r.pfp_url || null, at: at(r.created_at) })),
     ...far.map(r => ({ key: `r:${r.id}`, kind: 'far', id: r.id, person: r, pfp: r.pfp || null, note: r.message || '', at: at(r.since) })),
-    ...dms.map(r => ({ key: `d:${low(r.username)}`, kind: 'dm', id: r.id, name: r.username, pfp: r.pfp || null, at: at(r.created_at) })),
+    ...dms.map(r => ({ key: `d:${low(r.username)}`, kind: 'dm', id: r.id, name: r.username, pfp: r.pfp || null, at: at(r.created_at), note: dmRequestLine(r) })),
   ].sort((a, b) => b.at - a.at);
 }
 // notifications -> { list: the ones to show as notifications, done: ids of request ones whose request was answered already }
