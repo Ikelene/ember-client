@@ -3230,11 +3230,16 @@ html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
 
 /* installed as an app (PWA) on a phone: Android draws it edge to edge, under the status bar and the navigation bar.
    Keep Ember between them (index.html asks for viewport-fit=cover, so the insets are known). Ikelene 2026-12-09 */
+/* --sa-*: the bars' sizes. Samsung Internet's installed web apps draw under both bars but report every inset as 0, so
+   index.html marks that case (html.vc-sa-fallback) and Android's usual sizes stand in (status bar ~27px, button navigation
+   bar 48px: measured on Nat's S21 over ADB, 2026-12-09) */
+:root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
+html.vc-sa-fallback { --sa-t: 28px; --sa-b: 48px; }
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  .vc { box-sizing: border-box; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: #0b0b0d; }
+  .vc { box-sizing: border-box; padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); background: #0b0b0d; }
   .vc .vc-picker-dock { padding-bottom: 0; } /* (.vc already keeps clear of the navigation bar) */
-  .vc-left { top: env(safe-area-inset-top, 0px) !important; bottom: env(safe-area-inset-bottom, 0px) !important; } /* (the phone drawer is fixed: same gap) */
-  .vc-mv { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .vc-left { top: var(--sa-t) !important; bottom: var(--sa-b) !important; } /* (the phone drawer is fixed: same gap) */
+  .vc-mv { padding-top: var(--sa-t); padding-bottom: var(--sa-b); }
 }
 /* the big profile's badges: just the badge, big; hovering says what it is (data-tip-badge). Ikelene 2026-12-09 */
 .vc-big .vc-big-badges { gap: 8px; margin-top: 12px; }

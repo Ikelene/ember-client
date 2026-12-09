@@ -8,6 +8,19 @@
     <link rel="icon" type="image/png" href="/assets/bonfire/favicon-circle-64.png?v=4" />
     <!-- installable as an app (PWA): public/manifest.webmanifest, icons in public/pwa (the protocol logo) -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Samsung Internet's installed web app: drawn under the status and navigation bars, yet every safe-area inset reads 0.
+      // Mark it so chat.css uses Android's usual bar sizes instead (html.vc-sa-fallback). Ikelene 2026-12-09
+      (function () { try {
+        if (!/SamsungBrowser/.test(navigator.userAgent) || !/Android/.test(navigator.userAgent)) return;
+        if (!matchMedia('(display-mode: standalone)').matches && !matchMedia('(display-mode: fullscreen)').matches) return;
+        var p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+        document.documentElement.appendChild(p);
+        var cs = getComputedStyle(p), none = !parseFloat(cs.paddingTop) && !parseFloat(cs.paddingBottom);
+        p.remove();
+        if (none) document.documentElement.classList.add('vc-sa-fallback');
+      } catch (e) { /* leave it */ } })();
+    </script>
     <meta name="theme-color" content="#151315" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
