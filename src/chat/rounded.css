@@ -37,6 +37,12 @@ html.vc-rounded .vc-member:hover { border-left-color: transparent; }
 html.vc-rounded .vc-ch.unread::before { border-radius: 0 calc(4px * var(--rk, 1)) calc(4px * var(--rk, 1)) 0; left: -8px; }
 html.vc-rounded .vc-ch-gear, html.vc-rounded .vc-cat-add { border-radius: var(--r-xs); }
 html.vc-rounded .vc-ch-gear:hover { background: rgba(255, 255, 255, .06); }
+/* the voice row's people count: one round pill (the n and /max halves round only on their outer ends) */
+html.vc-rounded .vc-vrow-count > :first-child { border-top-left-radius: 99px; border-bottom-left-radius: 99px; }
+html.vc-rounded .vc-vrow-count > :last-child { border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
+html.vc-rounded .vc-vrow-n { padding: 0 6px; }
+html.vc-rounded .vc-vrow-count.has-max .vc-vrow-n { padding: 0 4px 0 7px; }
+html.vc-rounded .vc-vrow-max { padding: 0 7px 0 3px; }
 html.vc-rounded .vc-count { border-radius: 99px; }
 html.vc-rounded .vc-quick { border-radius: var(--r-sm); }
 html.vc-rounded .vc-side-title { border-radius: 0; }

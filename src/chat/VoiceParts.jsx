@@ -99,12 +99,16 @@ export function VoiceRowStat({ c }) {
   useEffect(() => { if (!since) return undefined; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [since]);
   if (!n) return null;
   const max = voiceLimit(c);
+  // no user limit: just the timer, the count pill only shows n/max
+  if (!max && !since) return null;
   return (
     <span className="vc-vrow-stat">
       {since && <span className="vc-vrow-time" title="In use for">{fmtVoiceTime(serverNow() - since)}</span>}
-      <span className={`vc-vrow-count${max ? ' has-max' : ''}${max && n >= max ? ' full' : ''}`} title={max ? `${n} of ${max} people` : `${n} ${n === 1 ? 'person' : 'people'} in voice`}>
-        <span className="vc-vrow-n">{n}</span>{max ? <span className="vc-vrow-max">/{max}</span> : null}
-      </span>
+      {max ? (
+        <span className={`vc-vrow-count has-max${n >= max ? ' full' : ''}`} title={`${n} of ${max} people`}>
+          <span className="vc-vrow-n">{n}</span><span className="vc-vrow-max">/{max}</span>
+        </span>
+      ) : null}
     </span>
   );
 }

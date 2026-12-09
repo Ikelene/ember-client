@@ -103,8 +103,10 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-ch.unread .vc-ch-btn { color: #fff; font-weight: 600; }
 .vc-ch.unread:not(.on) { border-left-color: #fff; } /* unread: a thin white line on the left as well as the white text */
 .vc-ch.unread::before { content: ''; position: absolute; left: -10px; top: 50%; width: 4px; height: 8px; background: #fff; transform: translateY(-50%); }
-.vc-ch-gear { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 2px; background: none; border: 0; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
-.vc-ch:hover .vc-ch-gear, .vc-ch.on .vc-ch-gear { opacity: 1; }
+.vc-ch-gear { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-right: 2px; overflow: hidden; background: none; border: 0; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s, width .12s, margin .12s; }
+.vc-ch:hover .vc-ch-gear, .vc-ch.on .vc-ch-gear, .vc-ch-gear:focus-visible { opacity: 1; }
+/* the gear only takes room while it shows (hover, the open channel, keyboard focus), so the row's right side (voice timer + pill) stays put */
+.vc-ch:not(:hover):not(.on):not(:focus-within) .vc-ch-gear { width: 0; margin-right: 0; }
 .vc-ch-gear:hover { color: #fff; }
 .vc-home-link { width: 100%; gap: 10px; padding: 9px 8px; background: none; border: 0; border-left: 2px solid transparent; color: var(--dim); font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; }
 .vc-home-link.on { color: #fff; }
