@@ -837,6 +837,8 @@ label.btn.disabled { pointer-events: none; }
 .vc-gif-cat span { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 0 8px; font-weight: 800; font-size: 14px; text-transform: capitalize; text-shadow: 0 1px 3px #000; }
 .vc-gif-cat:hover { border-color: var(--accent); }
 .vc-gif-cat .oc-icon { flex: none; }
+.vc-gif-cat img.oc-icon, .vc-gif-cat:hover img.oc-icon, .vc-gif-tile img.oc-icon, .vc-gif-tile:hover img.oc-icon, .vc-gif-oc-head img.oc-icon { position: static; inset: auto; width: var(--oc-s, 14px); height: var(--oc-s, 14px); flex: none; object-fit: contain; filter: none; transform: none; transition: none; }
+.vc-gif-badge.oc img.oc-icon { --oc-s: 10px; }
 .vc-gif-badge.oc { display: inline-flex; align-items: center; gap: 3px; }
 .vc-gif-oc-head { display: flex; align-items: center; gap: 6px; padding: 2px 2px 8px; font-size: 12px; color: var(--muted); }
 .vc-gif-oc-head a { color: inherit; text-decoration: underline; }
