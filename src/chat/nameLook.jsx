@@ -3,7 +3,7 @@
 //   <LookName user={u} color="#hex">text</LookName>   a name with their look (color: the colour it would have had anyway)
 //   lookOf(u)                                           -> { font, gradient, effect } or null (only what's valid)
 //   useNameFonts()                                      loads the font of every name drawn (once per font)
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import './nameLook.css';
 
 // name -> [file id, size against the usual name size (rows stay the same height), weight]
@@ -58,6 +58,7 @@ export function lookProps(look, color) {
     cls.push('nk-grad');
     style['--nk-bg'] = gradientCss(look.gradient);
     style['--nk-glow'] = look.gradient.stops[0];
+    style['--nk-glow2'] = look.gradient.stops[look.gradient.stops.length - 1];
     const s = look.gradient.stops;
     style['--nk-slide'] = `linear-gradient(90deg, ${[...s, ...s, s[0]].join(', ')})`;
   }
@@ -65,34 +66,62 @@ export function lookProps(look, color) {
   return { className: cls.join(' '), style, 'data-font': look.font ? look.font.family : undefined };
 }
 
-// a name with someone's look. Plays the hover animation while it (or `hostRef`, the row it's in) is hovered.
+// a name with someone's look. Plays the hover animation while it is hovered, or the thing around it: `hostRef` (a ref)
+// or `hostSel` (a selector for closest(), like '.vc-msg' so hovering the whole message plays it). `always`: plays
+// over and over while it's on screen (an open profile), with a short pause between runs of the one-shot ones.
 // Children must be plain text for the wave (it splits the letters).
-export function LookName({ user, look: given, color, children, className = '', style, as: Tag = 'span', hostRef, ...rest }) {
+const LOOPS = new Set(['slide', 'glow']); // (these run until the hover ends; the rest play once)
+// wave + gradient: every letter carries its own slice of the gradient (a moved letter leaves its parent's clip), so each
+// needs its place in the name. Measured from the name itself (offsetLeft counts from whatever is positioned around it)
+// and in the name's own pixels (a zoomed or scaled card gives screen pixels)
+function sliceLetters(el) {
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const k = el.offsetWidth / r.width;
+  el.style.setProperty('--nk-w', `${el.offsetWidth}px`);
+  for (const s of el.querySelectorAll('.nk-ch')) s.style.setProperty('--nk-x', `${(s.getBoundingClientRect().left - r.left) * k}px`);
+}
+export function LookName({ user, look: given, color, children, className = '', style, as: Tag = 'span', hostRef, hostSel, always = false, ...rest }) {
   const look = useMemo(() => given ?? lookOf(user), [given, user?.name_font, user?.name_effect, user?.color_gradient]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef(null);
   const fx = look?.effect;
+  const text = typeof children === 'string' ? children : Array.isArray(children) && children.every(c => typeof c === 'string' || typeof c === 'number') ? children.join('') : null;
+  const sliced = fx === 'wave' && !!look?.gradient && !!text;
+  // (before the first paint, and again when the font arrives or the name changes size)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!sliced || !el) return undefined;
+    sliceLetters(el);
+    let live = true;
+    document.fonts?.ready?.then(() => { if (live) sliceLetters(el); });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sliceLetters(el)) : null;
+    ro?.observe(el);
+    return () => { live = false; ro?.disconnect(); };
+  }, [sliced, text, look?.font?.family]);
   // (the class is toggled on the element itself: a re-render doesn't restart or cut a running animation)
   useEffect(() => {
     const el = ref.current;
     if (!fx || !el) return undefined;
-    const host = hostRef?.current || el;
-    const enter = () => {
-      if (fx === 'wave' && look.gradient) { // (each letter its own slice of the gradient)
-        el.style.setProperty('--nk-w', `${el.offsetWidth}px`);
-        for (const s of el.querySelectorAll('.nk-ch')) s.style.setProperty('--nk-x', `${s.offsetLeft}px`);
-      }
-      el.classList.remove('nk-fx-on'); void el.offsetWidth; el.classList.add('nk-fx-on');
+    let timer = 0;
+    const play = () => { clearTimeout(timer); el.classList.remove('nk-fx-on'); void el.offsetWidth; el.classList.add('nk-fx-on'); };
+    const end = e => {
+      if (LOOPS.has(fx) || e.target !== (fx === 'wave' ? el.lastElementChild : el)) return;
+      el.classList.remove('nk-fx-on');
+      if (always) timer = setTimeout(play, 1400);
     };
-    const leave = () => { if (fx === 'slide' || fx === 'glow') el.classList.remove('nk-fx-on'); };
-    const end = e => { if (fx !== 'slide' && fx !== 'glow' && (e.target === el || fx === 'wave')) { if (fx !== 'wave' || e.target === el.lastElementChild) el.classList.remove('nk-fx-on'); } };
-    host.addEventListener('mouseenter', enter);
-    host.addEventListener('mouseleave', leave);
     el.addEventListener('animationend', end);
-    return () => { host.removeEventListener('mouseenter', enter); host.removeEventListener('mouseleave', leave); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
-  }, [fx, hostRef, look?.gradient]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (always) {
+      play();
+      return () => { clearTimeout(timer); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
+    }
+    const host = hostRef?.current || (hostSel && el.closest(hostSel)) || el;
+    const leave = () => { if (LOOPS.has(fx)) el.classList.remove('nk-fx-on'); };
+    host.addEventListener('mouseenter', play);
+    host.addEventListener('mouseleave', leave);
+    return () => { host.removeEventListener('mouseenter', play); host.removeEventListener('mouseleave', leave); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
+  }, [fx, hostRef, hostSel, always]);
   if (!look) return <Tag ref={ref} className={className || undefined} style={color ? { color, ...style } : style} {...rest}>{children}</Tag>;
   const p = lookProps(look, color);
-  const text = typeof children === 'string' ? children : Array.isArray(children) && children.every(c => typeof c === 'string' || typeof c === 'number') ? children.join('') : null;
   const body = fx === 'wave' && text ? Array.from(text).map((ch, i) => <span key={i} className="nk-ch" style={{ '--nk-i': i }}>{ch}</span>) : children;
   return (
     <Tag ref={ref} className={`${p.className}${className ? ` ${className}` : ''}`}

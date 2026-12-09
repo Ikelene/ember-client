@@ -381,7 +381,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           </div>
         </div>
         <div className="vc-pc-id">
-          <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}><LookName user={look} color={color || undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}</LookName>{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
+          <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}><LookName user={look} color={color || undefined} always>{bigName === handle ? <Handle handle={handle} /> : bigName}</LookName>{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
           {(bigName !== handle || /[~@]/.test(handle)) && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
           {meta.length > 0 && <div className="vc-pc-meta">{meta.map(m => <span key={m}>{m}</span>)}</div>}
           {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
@@ -611,7 +611,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           </div>
         </div>
         <div className="vc-big-id">
-          <h2 style={color ? { color } : undefined}><LookName user={bigLook} color={color || undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}</LookName>{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</h2>
+          <h2 style={color ? { color } : undefined}><LookName user={bigLook} color={color || undefined} always>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}</LookName>{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</h2>
           <HandleLine name={bigName} handle={fullHandle(p?.username || username, plainOn(who) ? who.inst : NOOKARA)} pronouns={!p?.private ? p?.pronouns : ''} />
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}

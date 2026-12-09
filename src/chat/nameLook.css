@@ -31,6 +31,12 @@
 /* glow pulse */
 .nk-name.nk-fx-on.nk-fx-glow { animation: nk-glow 1.4s ease-in-out infinite; }
 @keyframes nk-glow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 5px var(--nk-glow, var(--nk-ink))); } }
+/* (a gradient name glows in both its end colours, not just the first) */
+.nk-grad.nk-fx-on.nk-fx-glow { animation-name: nk-glow-grad; }
+@keyframes nk-glow-grad {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 3px var(--nk-glow)) drop-shadow(0 0 4px var(--nk-glow2, var(--nk-glow))); }
+}
 /* bounce: one small hop */
 .nk-name.nk-fx-on.nk-fx-bounce { animation: nk-bounce .6s cubic-bezier(.3,.7,.4,1.4); }
 @keyframes nk-bounce { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-.28em); } 65% { transform: translateY(.04em); } }

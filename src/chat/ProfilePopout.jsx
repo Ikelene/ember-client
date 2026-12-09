@@ -69,7 +69,7 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
       </div>
       <div className="bf-pp-body">
         <div className="bf-pp-name-row">
-          <b className="bf-pp-name" style={color ? { color } : undefined}><LookName user={p} color={color || undefined}>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</LookName></b>
+          <b className="bf-pp-name" style={color ? { color } : undefined}><LookName user={p} color={color || undefined} always>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</LookName></b>
           {name && <button type="button" className="bf-pp-copy" data-tip="Copy username" aria-label="Copy username" onClick={() => copy(name, 'Username copied')}><Copy size={13} /></button>}
         </div>
         <HandleLine name={shown} handle={name} pronouns={p?.pronouns || ''} cls="bf-pp-pronouns" />
