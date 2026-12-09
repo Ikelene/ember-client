@@ -296,7 +296,10 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-edit-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .vc-input b, .vc-input i, .vc-input u, .vc-input s, .vc-input code { pointer-events: none; }
 .vc-input .vc-md-link { color: #8ab4f8; text-decoration: underline; text-underline-offset: 2px; }
-.vc-input .vc-md-quote { display: block; padding-left: 8px; border-left: 3px solid var(--accent); color: var(--dim); }
+.vc-input .vc-md-quote { display: block; padding-left: 10px; border-left: 3px solid var(--border-2); color: var(--dim); }
+/* quote lines one under another join into one bar, like the sent message (text.jsx); the line break after a quote line is the block's own */
+.vc-input .vc-md-quote + br { display: none; }
+.vc-input .vc-md-qmark { opacity: .45; }
 .vc-queued { display: flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .vc-queued .vc-ring { width: 11px; height: 11px; border-width: 2px; border-color: currentColor; border-top-color: transparent; opacity: .8; }
 .vc-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; font-size: 12px; color: #e08a8a; }

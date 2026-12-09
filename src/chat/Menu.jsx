@@ -7,7 +7,7 @@
 // Developer mode (Chat settings) adds "Copy ... ID" items at the bottom (dev: true).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Check, Hash } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Hash } from 'lucide-react';
 import { useChat, setMenu } from './store.js';
 import { instOpt } from './ids.js';
 import { reactionId } from './msg-actions.js';
@@ -16,7 +16,10 @@ import { QuickReactions } from './Reactions.jsx';
 import { userScrolled } from './userscroll.js';
 import { mobileBridge } from '../compat.js';
 
-function Panel({ items, x, y, onDone, nested, reaction }) {
+// touch: a long-press menu (a finger, no hover: submenus open and close by tapping, and have a Back row).
+// held(): the finger that opened it is still down, or only just lifted - nothing in the menu reacts to it (Nat 2026-12-09: lifting
+// over Add Reaction / Notifications opened that submenu straight away)
+function Panel({ items, x, y, onDone, nested, reaction, touch = false, held = null, onBack = null }) {
   const ref = useRef(null);
   const [pos, setPos] = useState({ left: x, top: y, ready: false });
   const [open, setOpen] = useState(-1);
@@ -30,7 +33,11 @@ function Panel({ items, x, y, onDone, nested, reaction }) {
     setPos({ left: Math.max(6, left), top, ready: true });
   }, [x, y]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={ref} className={`vc-ctx${nested ? ' nested' : ''}`} style={{ left: pos.left, top: pos.top, visibility: pos.ready ? 'visible' : 'hidden' }} onContextMenu={e => e.preventDefault()}>
+    <div ref={ref} className={`vc-ctx${nested ? ' nested' : ''}`} style={{ left: pos.left, top: pos.top, visibility: pos.ready ? 'visible' : 'hidden' }} onContextMenu={e => e.preventDefault()}
+      onClickCapture={e => { if (held?.()) { e.preventDefault(); e.stopPropagation(); } }}>
+      {nested && touch && onBack && (
+        <div className="vc-ctx-row vc-ctx-back"><button type="button" onClick={onBack}><span className="vc-ctx-ico"><ChevronLeft size={16} /></span><span className="vc-ctx-label">Back</span></button></div>
+      )}
       {reaction && <QuickReactions id={reaction.id} inst={reaction.inst} selected={reaction.selected} onDone={onDone} />}
 
       {items.map((it, i) => {
@@ -39,15 +46,15 @@ function Panel({ items, x, y, onDone, nested, reaction }) {
         if (it.type === 'slider') return <SliderRow key={it.label + i} it={it} onHover={() => setOpen(-1)} />;
         const Icon = it.icon;
         return (
-          <div key={it.label + i} className="vc-ctx-row" onMouseEnter={() => setOpen(it.sub ? i : -1)}>
+          <div key={it.label + i} className="vc-ctx-row" onMouseEnter={() => { if (!touch) setOpen(it.sub ? i : -1); }}>
             <button type="button" disabled={it.disabled} className={`${it.danger ? 'danger' : ''}${it.dev ? ' dev' : ''}`}
-              onClick={() => { if (it.sub) { setOpen(i); return; } onDone(); it.onClick?.(); }}>
+              onClick={() => { if (held?.()) return; if (it.sub) { setOpen(o => (touch && o === i ? -1 : i)); return; } onDone(); it.onClick?.(); }}>
               {Icon && it.checked === undefined && <span className="vc-ctx-ico"><Icon size={16} /></span>}
               <span className="vc-ctx-label">{it.label}{it.hint && <small>{it.hint}</small>}</span>
               {it.checked !== undefined ? <span className={`vc-ctx-check${it.radio ? ' radio' : ''}${it.checked ? ' on' : ''}`}>{it.checked && (it.radio ? <i /> : <Check size={12} />)}</span>
                 : it.sub ? <ChevronRight size={14} className="vc-ctx-more" /> : null}
             </button>
-            {it.sub && open === i && <SubPanel items={it.sub} onDone={onDone} />}
+            {it.sub && open === i && <SubPanel items={it.sub} onDone={onDone} touch={touch} held={held} onBack={() => setOpen(-1)} />}
           </div>
         );
       })}
@@ -82,14 +89,14 @@ function SliderRow({ it, onHover }) {
     </div>
   );
 }
-function SubPanel({ items, onDone }) {
+function SubPanel({ items, onDone, touch, held, onBack }) {
   const anchor = useRef(null);
   const [at, setAt] = useState(null);
   useLayoutEffect(() => {
     const r = anchor.current?.parentElement?.getBoundingClientRect();
     if (r) setAt({ x: r.right + 2, y: r.top - 6, w: r.width + 4 });
   }, []);
-  return <span ref={anchor} className="vc-ctx-anchor">{at && createPortal(<Panel items={items} x={at.x} y={at.y} onDone={onDone} nested={{ w: at.w }} />, document.body)}</span>;
+  return <span ref={anchor} className="vc-ctx-anchor">{at && createPortal(<Panel items={items} x={at.x} y={at.y} onDone={onDone} nested={{ w: at.w }} touch={touch} held={held} onBack={onBack} />, document.body)}</span>;
 }
 
 export function MenuHost() {
@@ -118,7 +125,9 @@ export function MenuHost() {
     };
   }, [m]);
   if (!m) return null;
-  return createPortal(<Panel key={m.k} items={m.items} x={m.x} y={m.y} reaction={m.reaction} onDone={() => setMenu(null)} />, document.body);
+  const touch = !!m.touch || !!mobileBridge()?.holdingMenu || !!window.matchMedia?.('(hover: none)').matches;
+  const held = () => !!mobileBridge()?.holdingMenu?.() || (!!m.touch && (!!m.press?.down || Date.now() - Math.max(m.k, m.press?.ended || 0) < 400));
+  return createPortal(<Panel key={m.k} items={m.items} x={m.x} y={m.y} reaction={m.reaction} touch={touch} held={held} onDone={() => setMenu(null)} />, document.body);
 }
 
 export { Hash };

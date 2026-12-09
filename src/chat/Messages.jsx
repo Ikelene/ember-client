@@ -1622,7 +1622,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
             }
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (e.shiftKey) { document.execCommand('insertLineBreak'); sync(); } else submit();
+              // a phone's keyboard: Enter is a new line, like editing (the send button sends). Ikelene 2026-12-09
+              if (e.shiftKey || touchEdit()) { document.execCommand('insertLineBreak'); sync(); } else submit();
             }
             if (e.key === 'ArrowUp' && !text) { e.preventDefault(); dispatchEvent(new Event('vc-edit-last')); }
             if (e.key === 'Escape' && replyTo) setReplyTo(null);

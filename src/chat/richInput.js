@@ -266,7 +266,10 @@ export function styleMarkdown(root, view) {
     if (text.startsWith('> ')) {
       const quote = document.createElement('span');
       quote.className = 'vc-md-quote';
-      quote.append(document.createTextNode('> '), inline(text.slice(2)));
+      const mark = document.createElement('span'); // (the "> " stays typed, faint, so the line reads like the quote it sends)
+      mark.className = 'vc-md-qmark';
+      mark.textContent = '> ';
+      quote.append(mark, inline(text.slice(2)));
       fragment.append(quote);
     } else fragment.append(inline(text));
     textNode.replaceWith(fragment);

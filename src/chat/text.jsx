@@ -352,7 +352,12 @@ export function renderBody(body, ctx) {
       if (h) { const H = `h${h[1].length}`; nodes.push(<H key={`h${key}`} className={`vc-h vc-h${h[1].length}`}>{inline(h[2], ctx, `h${key}`)}</H>); lastInline = false; continue; }
       const sub = /^-#\s+(.+)$/.exec(line);
       if (sub) { nodes.push(<small key={`s${key}`} className="vc-subtext">{inline(sub[1], ctx, `s${key}`)}</small>); lastInline = false; continue; }
-      if (/^> /.test(line)) { nodes.push(<blockquote key={`q${key}`} className="vc-quote">{inline(line.replace(/^> /, ''), ctx, `q${key}`)}</blockquote>); lastInline = false; continue; }
+      if (/^> /.test(line)) { // quote lines one under another are one quote (one bar), not a bar each. Ikelene 2026-12-09
+        const run = [line];
+        while (li + 1 < lines.length && /^>( |$)/.test(lines[li + 1]) && !/^>>> /.test(lines[li + 1])) run.push(lines[++li]);
+        nodes.push(<blockquote key={`q${key}`} className="vc-quote">{run.flatMap((x, i) => [i ? <br key={`qb${key}_${i}`} /> : null, ...inline(x.replace(/^> ?/, ''), ctx, `q${key}_${i}`)]).filter(Boolean)}</blockquote>);
+        lastInline = false; continue;
+      }
       if (lastInline) nodes.push(<br key={`br${key}`} />);
       else if (!t && li > 0 && li < lines.length - 1) { nodes.push(<br key={`br${key}`} />); continue; } // a blank line after a block = a gap
       nodes.push(...inline(line, ctx, `l${key}`));
