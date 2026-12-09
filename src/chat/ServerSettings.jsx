@@ -9,7 +9,7 @@ import { cropToFile, keepsAnimation, inMemory } from './cropImage.js';
 import {
   Search, LayoutGrid, Shield, Smile, Volume2, Upload, Users, DoorOpen, Bot, ArrowLeftRight, Gamepad2, Puzzle,
   Globe, TriangleAlert, Trash2, RefreshCw, Check, Ban, UserMinus, Compass, Download, Copy,
-  MessageSquare, Flag, ShieldAlert, ScrollText, ChartLine, Sticker, Gem, Server,
+  MessageSquare, Flag, ShieldAlert, ScrollText, ChartLine, Sticker, Gem, Server, Tag,
 } from 'lucide-react';
 import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, go, ask, toast, errorText, refreshServer, loadServersOf, loadMembers, useFace, nookaraDomain } from './store.js';
@@ -24,6 +24,7 @@ import { P, has, rolesOf, modRights, moderate } from './perms.js';
 import { EmojiManager } from './EmojiPicker.jsx';
 import { StickerManager } from './PersonalPages.jsx';
 import { SoundManager } from './Soundboard.jsx';
+import { ServerTagSettings } from './ServerTag.jsx';
 import { BridgeSettings } from './Bridge.jsx';
 import { GameServersSettings } from './GameServer.jsx';
 import { PluginsPage } from './dynamic/Plugins.jsx';
@@ -242,6 +243,7 @@ function Overview({ sid, origin, instAdmin, onDirty, goTo }) {
         <label className="vc-field"><span>Name</span><input className="form-input" maxLength={60} value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="vc-field"><span>Description</span><textarea className="form-textarea" rows={3} maxLength={300} value={desc} onChange={e => setDesc(e.target.value)} /></label>
       </Card>
+      {isInst(sid) && <Card title="Server tag" icon={Tag}><ServerTagSettings sid={sid} /></Card>}
       {instAdmin && (
         <Card title="Discover" icon={Compass} className="bf-ss-discover">
           {!cfg ? <div className="vc-loading"><i /><i /><i /></div> : (

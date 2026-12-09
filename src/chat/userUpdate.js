@@ -48,6 +48,7 @@ export function applyUserUpdate(state, ev) {
     if (u.color !== undefined) out.color = u.color || null;
     if (u.rank !== undefined) out.rank = u.rank;
     for (const k of ['name_font', 'name_effect', 'color_gradient']) if (u[k] !== undefined) out[k] = u[k] || null; // (name look: nameLook.jsx)
+    if (u.server_tag !== undefined) out.server_tag = u.server_tag || null; // (the server tag they show: ServerTag.jsx)
     return out;
   };
   const sameAcc = x => !!x && ((x.id != null && (String(x.id) === id || x.id === vid)) || (nookaraId(x) != null && String(nookaraId(x)) === id));

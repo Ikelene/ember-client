@@ -24,6 +24,7 @@ import { SITE_TOKEN, SITE_SAVED } from '../compat.js';
 import { web, savedAccounts, localTimeFrom, switchTo, signOut } from './profileActions.js';
 import { badgeTipData } from './badgeTip.js';
 import { LookName, VideoBg } from './nameLook.jsx';
+import { ServerTagChip } from './ServerTag.jsx';
 
 const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const hostOf = u => { try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, ''); } catch { return u; } };
@@ -69,7 +70,7 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
       </div>
       <div className="bf-pp-body">
         <div className="bf-pp-name-row">
-          <b className="bf-pp-name" style={color ? { color } : undefined}><LookName user={p} color={color || undefined} always>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</LookName></b>
+          <b className="bf-pp-name" style={color ? { color } : undefined}><LookName user={p} color={color || undefined} always>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</LookName></b>{p && !p.private && <ServerTagChip user={p} />}
           {name && <button type="button" className="bf-pp-copy" data-tip="Copy username" aria-label="Copy username" onClick={() => copy(name, 'Username copied')}><Copy size={13} /></button>}
         </div>
         <HandleLine name={shown} handle={name} pronouns={p?.pronouns || ''} cls="bf-pp-pronouns" />

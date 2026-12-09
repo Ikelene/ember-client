@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { ShieldAlert, LogIn, Smile } from 'lucide-react';
 import { api, uploadMedia } from '../api.js';
 import { NameStyleEditor, VideoBgEditor, VIDEO_ERRORS } from './NameStyleEditor.jsx';
+import { MyServerTag } from './ServerTag.jsx';
 import { applyAccentColor } from '../theme.js';
 import ImageCropper from '../components/ImageCropper.jsx';
 import { inMemory } from './cropImage.js';
@@ -365,6 +366,11 @@ function Editor({ user, reload, presence, onDirty }) {
 
           <div className="bf-pe-sec">
             <NameStyleEditor value={look} onChange={setLook} color={isHex(f.color) ? f.color : undefined} name={f.displayName.trim() || username} pro={pro} />
+          </div>
+
+          <div className="bf-pe-sec">
+            <div className="bf-pe-label">Server tag</div>
+            <MyServerTag />
           </div>
 
           <div className="bf-pe-sec">

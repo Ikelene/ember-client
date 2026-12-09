@@ -103,6 +103,7 @@ import { useScope, mentionsMe as isMention, useFace, wantNookaraFaces, useBlocke
 import { NameDecor } from './roles.jsx';
 import { useNameStyle, colorFrom, P, has } from './perms.js';
 import { LookName } from './nameLook.jsx';
+import { ServerTagChip } from './ServerTag.jsx';
 import { useNameLook } from './useLook.js';
 import { MentionPicker } from './Mentions.jsx';
 import { suggestQuery, useSuggestItems, encodeRoleMentions } from './mentions.js';
@@ -657,7 +658,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
             {blockedAuthor
               ? <><button type="button" className="vc-msg-name vc-blocked-name" onClick={e => onUser(name, e.currentTarget)}>{BLOCKED_NAME}</button><BlockedMark /></>
               : <><button type="button" className={`vc-msg-name${sysAuthor ? ' sys' : ''}`} style={colorFrom(nameKey) && distrust !== 'bad' ? { color: colorFrom(nameKey) } : undefined} onClick={e => onUser(name, e.currentTarget)} title={!alias && shown !== (ctx?.handleOf?.(name) || name) ? `@${tilde(ctx?.handleOf?.(name) || name)}` : undefined}>{nameLook && !sysAuthor && distrust !== 'bad' && (!alias || unmarked) ? <LookName user={nameLook} color={colorFrom(nameKey)} hostSel=".vc-msg">{alias ? alias.name : shown || name}</LookName> : alias ? alias.name : shown || name}</button>
-                {alias && !unmarked ? <AliasMark alias={alias} by={author} /> : <NameDecor sid={view.sid} user={aliasMember || author} />}</>}{m.author?.bot && !unmarked && <BotTag verified={!!m.author.verified} system={sysAuthor} />}<SigBadge m={m} />{m.via && <ViaBadge via={m.via} inst={m.inst} />}</>}
+                {alias && !unmarked ? <AliasMark alias={alias} by={author} /> : <NameDecor sid={view.sid} user={aliasMember || author} />}{!alias && !sysAuthor && distrust !== 'bad' && <ServerTagChip user={author} small />}</>}{m.author?.bot && !unmarked && <BotTag verified={!!m.author.verified} system={sysAuthor} />}<SigBadge m={m} />{m.via && <ViaBadge via={m.via} inst={m.inst} />}</>}
             {pronouns && <span className="vc-pronouns" title="Pronouns">{pronouns}</span>}
             <span className="vc-time" title={new Date(m.created_at).toLocaleString()}>{stampOf(m.created_at)}</span>
             {m.pinned && <span className="vc-pinned-mark" title="Pinned"><Pin size={12} /></span>}

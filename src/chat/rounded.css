@@ -344,3 +344,9 @@ html.vc-rounded .pe-banner { border-radius: var(--r-lg) var(--r-lg) 0 0; }
 html.vc-rounded .vc-app-promo-logo { border-radius: var(--r-xl); }
 html.vc-rounded .vc-search-opts { border-radius: var(--r-md); box-shadow: var(--sh-3); }
 html.vc-rounded .vc-search-opts button, html.vc-rounded .vc-search-opts-date { border-radius: var(--r-sm, 6px); }
+/* server tags (ServerTag.jsx) */
+html.vc-rounded .vc-stag { border-radius: var(--r-sm, 4px); }
+html.vc-rounded .vc-stag img { border-radius: 3px; }
+html.vc-rounded .vc-stag-card { border-radius: var(--r-lg); overflow: hidden; }
+html.vc-rounded .vc-stag-ico { border-radius: var(--r-md); }
+html.vc-rounded .vc-stag-opt, html.vc-rounded .vc-stag-cats span { border-radius: var(--r-sm, 4px); }
