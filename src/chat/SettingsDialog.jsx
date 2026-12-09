@@ -26,6 +26,7 @@ import { canOpenLinks } from './settings/openLinks.js';
 import { useChat, ask, getState } from './store.js';
 import { NameText } from './displayNames.js';
 import { isWebEmber } from '../api.js';
+import { EmberLogo } from './EmberLogo.jsx';
 import { signOutNookara, startSignIn } from './session.js';
 import { Avatar } from './Profile.jsx';
 import { hasAccountProfile } from './accountProfileCore.js';
@@ -227,6 +228,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
             </div>
           )}
           {!shown.length && !help.length && <div className="bf-sd-none">No settings match "{q.trim()}".</div>}
+          <a className="bf-sd-byline" href="https://nookara.cc" target="_blank" rel="noopener noreferrer"><EmberLogo size={18} /><b>Ember</b><span>by Nookara</span></a>
         </nav>
         <div className="bf-sd-main">
           <header className="bf-sd-head">

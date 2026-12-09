@@ -307,3 +307,10 @@ button.bf-sr-tile:hover { border-color: var(--border-2); }
 .bf-tier-link > div:first-of-type { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 3px; }
 .bf-tier-link span { font-size: 13px; opacity: .85; }
 .bf-tier-link-btns { display: flex; gap: 8px; margin-left: auto; align-self: center; }
+
+/* the foot of the settings list: "Ember by Nookara" (Ember in Ember red, "by Nookara" a little smaller) */
+.bf-sd-byline { display: flex; align-items: baseline; gap: 6px; flex: none; margin-top: auto; padding: 16px 10px 4px; color: var(--muted); text-decoration: none; }
+.bf-sd-byline .bf-logo { align-self: center; flex: none; color: var(--text); }
+.bf-sd-byline b { font-size: 15px; font-weight: 800; color: #e0263c; letter-spacing: -.01em; }
+.bf-sd-byline span { font-size: 12px; font-weight: 600; }
+.bf-sd-byline:hover span { color: var(--text); }

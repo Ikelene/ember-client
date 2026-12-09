@@ -231,3 +231,10 @@ a.eh-hub:hover { border-color: var(--dim); }
 
 /* selected text: Ember red on the homepage (the app uses white) */
 ::selection { background: rgba(224, 38, 60, .55); color: #fff; }
+
+/* footer: "Ember by Nookara" */
+.eh-foot a.eh-byline { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.eh-byline .eh-mark { width: 22px; height: 22px; color: var(--bone, #e9e4df); }
+.eh-byline b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: var(--ember, #e0263c); }
+.eh-byline span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.eh-foot a.eh-byline:hover span { color: var(--text); }
