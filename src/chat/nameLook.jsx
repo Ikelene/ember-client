@@ -71,10 +71,12 @@ export function lookProps(look, color) {
 }
 
 // a name with someone's look. Plays the hover animation while it is hovered, or the thing around it: `hostRef` (a ref)
-// or `hostSel` (a selector for closest(), like '.vc-msg' so hovering the whole message plays it). `always`: plays
-// over and over while it's on screen (an open profile), with a short pause between runs of the one-shot ones.
+// or `hostSel` (a selector for closest(), like '.vc-msg' so hovering the whole message plays it). It loops for as long as the
+// hover lasts. `always`: loops the whole time it's on screen (an open profile). The one-shot ones (shimmer, wave, bounce)
+// rest a moment between runs; leaving lets the current run finish.
 // Children must be plain text for the wave (it splits the letters).
-const LOOPS = new Set(['slide', 'glow']); // (these run until the hover ends; the rest play once)
+const LOOPS = new Set(['slide', 'glow']); // (endless animations; the rest are one run each, started again after PAUSE)
+const PAUSE = 900;
 // wave + gradient: every letter carries its own slice of the gradient (a moved letter leaves its parent's clip), so each
 // needs its place in the name. Measured from the name itself (offsetLeft counts from whatever is positioned around it)
 // and in the name's own pixels (a zoomed or scaled card gives screen pixels)
@@ -106,12 +108,12 @@ export function LookName({ user, look: given, color, children, className = '', s
   useEffect(() => {
     const el = ref.current;
     if (!fx || !el) return undefined;
-    let timer = 0;
+    let timer = 0, hovered = false;
     const play = () => { clearTimeout(timer); el.classList.remove('nk-fx-on'); void el.offsetWidth; el.classList.add('nk-fx-on'); };
     const end = e => {
       if (LOOPS.has(fx) || e.target !== (fx === 'wave' ? el.lastElementChild : el)) return;
       el.classList.remove('nk-fx-on');
-      if (always) timer = setTimeout(play, 1400);
+      if (always || hovered) timer = setTimeout(play, PAUSE);
     };
     el.addEventListener('animationend', end);
     if (always) {
@@ -119,10 +121,11 @@ export function LookName({ user, look: given, color, children, className = '', s
       return () => { clearTimeout(timer); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
     }
     const host = hostRef?.current || (hostSel && el.closest(hostSel)) || el;
-    const leave = () => { if (LOOPS.has(fx)) el.classList.remove('nk-fx-on'); };
-    host.addEventListener('mouseenter', play);
+    const enter = () => { hovered = true; play(); };
+    const leave = () => { hovered = false; clearTimeout(timer); if (LOOPS.has(fx)) el.classList.remove('nk-fx-on'); };
+    host.addEventListener('mouseenter', enter);
     host.addEventListener('mouseleave', leave);
-    return () => { host.removeEventListener('mouseenter', play); host.removeEventListener('mouseleave', leave); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
+    return () => { clearTimeout(timer); host.removeEventListener('mouseenter', enter); host.removeEventListener('mouseleave', leave); el.removeEventListener('animationend', end); el.classList.remove('nk-fx-on'); };
   }, [fx, hostRef, hostSel, always]);
   if (!look) return <Tag ref={ref} className={className || undefined} style={color ? { color, ...style } : style} {...rest}>{children}</Tag>;
   const p = lookProps(look, color);
