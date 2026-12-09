@@ -376,7 +376,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
         </div>
         <div className="vc-pc-id">
           <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
-          {bigName !== handle && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
+          {(bigName !== handle || /[~@]/.test(handle)) && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
           {meta.length > 0 && <div className="vc-pc-meta">{meta.map(m => <span key={m}>{m}</span>)}</div>}
           {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
           {rotur && <div className="vc-bridged-from"><PlatformIcon p="rotur" size={14} /><span>Rotur account</span></div>}
@@ -425,7 +425,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
             {isMe
               ? <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); openProfileEditor(); }}><Pencil size={14} /> Edit profile</button>
               : extra?.bot ? <><AddBotButton username={vname} info={extra.bot} className="vc-pc-btn primary" /><MessageBotButton name={vname} who={who} info={extra.bot.bot} className="vc-pc-btn" size={14} onGo={onClose} /></>
-              : <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); go({ kind: 'dm', username: vname }); }}><MessageCircle size={14} /> Message</button>}
+              : <button type="button" className="vc-pc-btn msg" onClick={() => { onClose?.(); go({ kind: 'dm', username: vname }); }}><MessageCircle size={14} /> <span>Message @{bigName === handle ? String(handle).split(/[~@]/)[0] : bigName}</span></button>}
           </div>
         )}
       </div>
@@ -433,16 +433,16 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   );
 }
 
-// the card's last line: when they joined (month + year, the full date on hover), their account number, when they joined this server
+// the card's last line: when they joined (month + year; the full date, and when they joined this server, on hover) and their account number
 function CardFooter({ since, sinceLabel, account, joined }) {
   if (!since && !account && !joined) return null;
   const month = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
   const full = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   return (
     <div className="vc-pc-foot">
-      {since && <span data-tip={`${sinceLabel} ${full(since)}`}><CalendarDays size={14} /> {month(since)}</span>}
+      {since ? <span data-tip={`${sinceLabel} ${full(since)}${joined ? ` - joined this server ${full(joined)}` : ''}`}><CalendarDays size={14} /> {month(since)}</span>
+        : joined && <span data-tip={`Joined this server ${full(joined)}`}><LogIn size={14} /> {month(joined)}</span>}
       {account && <span className="vc-pc-acct">Account #{account}</span>}
-      {joined && <span data-tip={`Joined this server ${full(joined)}`}><LogIn size={14} /> {month(joined)}</span>}
     </div>
   );
 }

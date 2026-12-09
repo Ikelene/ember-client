@@ -3107,5 +3107,29 @@ html.vc-rounded.vc-light .vc-pc .vc-pc-thought { --pc-bubble: #f0f0f3; }
 .vc-pc .vc-pc-btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 85%, white); border-color: color-mix(in srgb, var(--accent) 85%, white); }
 .vc-pc .vc-pc-btn:disabled, .vc-pc .vc-pc-btn.primary:disabled { opacity: 1; background: transparent; border-color: var(--border-2); color: var(--muted); cursor: not-allowed; }
 .vc-pc .vc-pc-btn.primary:disabled { border-color: color-mix(in srgb, var(--accent) 40%, var(--border-2)); }
+/* closer to the reference cards (2026-12-09): darker card, the name alone (its ~domain sits in the chip under it), badges as round
+   chips, bigger section text, no Client / last-online rows (they stay in the full profile), a one-line footer, and a quiet
+   "Message @name" bar instead of a big filled button */
+.vc-pop > .vc-pc { background: #111113; }
+html.vc-light .vc-pop > .vc-pc { background: var(--surface); }
+.vc-pc .pe-name .vc-hdl-domain { display: none; }
+.vc-pc .pe-body { gap: 12px; padding: 0 16px 16px; }
+.vc-pc .vc-pc-id { gap: 5px; }
+.vc-pc .pe-name { font-size: 22px; }
+.vc-pc-sec { gap: 7px; margin-top: 0; }
+.vc-pc .vc-sec-t, .vc-pc .vc-roles .vc-sec-t { font-size: 13px; font-weight: 600; color: var(--muted); }
+.vc-pc-badges { gap: 7px; }
+.vc-pc-badge { width: 28px; height: 28px; border-radius: 50%; background: #1d1d22; border: 1px solid rgba(255, 255, 255, .08); }
+.vc-pc-badge img { width: 17px; height: 17px; }
+html.vc-light .vc-pc-badge { background: var(--surface-2); border-color: var(--border); }
+.vc-pc-bio .pe-bio { font-size: 14px; line-height: 1.5; color: var(--text); }
+.vc-pc .vc-clients, .vc-pc .vc-fact-classic, .vc-pc .vc-pf-dates { display: none !important; }
+.vc-pc .vc-roles { margin-top: 0; }
+.vc-pc-foot { flex-wrap: nowrap; gap: 14px; margin-top: 0; padding-top: 12px; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.vc-pc-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vc-pc .vc-card-btns { margin-top: 0; }
+.vc-pc .vc-pc-btn.msg { justify-content: flex-start; height: 38px; padding: 0 12px; background: #1a1a1e; border-color: var(--border); color: var(--muted); font-weight: 500; }
+.vc-pc .vc-pc-btn.msg:not(:disabled):hover { background: #202025; border-color: var(--border-2); color: var(--text); }
+html.vc-light .vc-pc .vc-pc-btn.msg { background: var(--surface-2); }
 .vc-pc .vc-pc-btn > svg { width: 14px; height: 14px; }
 .vc-pc .vc-pc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
