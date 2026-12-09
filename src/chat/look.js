@@ -41,7 +41,7 @@ export const EMOJI = { small: 16, default: 22, large: 30 };
 
 export const DEFAULT_LOOK = {
   theme: 'dark', bg: '', panel: '', text: '', accent: '', mention: '',
-  radius: 'small', textSize: 15.5, font: 'manrope', density: 'compact', emoji: 'large', hideScroll: false, // (small / compact / large since 2026-12-08)
+  radius: 'small', textSize: 15.5, font: 'manrope', density: 'compact', emoji: 'default', hideScroll: false, // (small / compact since 2026-12-08, emoji back to Medium 2026-12-09)
   recentPosters: true, clientIcons: true, blocked: 'button',
 };
 
@@ -62,6 +62,11 @@ export function getLook() {
   if (!(cache.v >= 3)) {
     if (cache.font === 'roboto') cache.font = 'manrope';
     cache.v = 3;
+  }
+  // 2026-12-09 (Ikelene): Large emojis were too big, Medium is the default again; the v2 step moved everyone to Large, so move them back
+  if (!(cache.v >= 4)) {
+    if (cache.emoji === 'large') cache.emoji = 'default';
+    cache.v = 4;
     try { if (localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* private mode */ }
   }
   return cache;
@@ -128,7 +133,7 @@ function writeLook() {
   set('--m-text', `${Math.min(22, Math.max(12, Number(L.textSize) || 15.5))}px`);
   // emojis grow and shrink with the message text size too (Ikelene 2026-11-14), on top of their own small / default / large
   const textK = Math.min(22, Math.max(12, Number(L.textSize) || 15.5)) / 15.5;
-  set('--m-emoji', `${Math.round((EMOJI[L.emoji] || 30) * textK)}px`);
+  set('--m-emoji', `${Math.round((EMOJI[L.emoji] || 22) * textK)}px`);
   set('--m-jumbo', `${Math.round(48 * textK)}px`);
   set('--m-gap-msg', `${DENSITY[L.density] ?? 6}px`);
   if (L.font === 'custom') loadCustomFont();
