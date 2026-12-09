@@ -3236,10 +3236,14 @@ html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
 :root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
 html.vc-sa-fallback { --sa-t: 28px; --sa-b: 48px; }
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  .vc { box-sizing: border-box; padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); background: #0b0b0d; }
+  /* (html:root:root: stronger than the Modern look's own .vc padding, which is 0 on phones; wider windows keep its gap on top) */
+  html:root:root .vc { box-sizing: border-box; padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); background: #0b0b0d; }
   .vc .vc-picker-dock { padding-bottom: 0; } /* (.vc already keeps clear of the navigation bar) */
   .vc-left { top: var(--sa-t) !important; bottom: var(--sa-b) !important; } /* (the phone drawer is fixed: same gap) */
   .vc-mv { padding-top: var(--sa-t); padding-bottom: var(--sa-b); }
+}
+@media (display-mode: standalone) and (min-width: 761px), (display-mode: fullscreen) and (min-width: 761px) {
+  html:root:root.vc-rounded .vc { padding: calc(var(--m-gap) + var(--sa-t)) calc(var(--m-gap) + var(--sa-r)) calc(var(--m-gap) + var(--sa-b)) var(--sa-l); }
 }
 /* the big profile's badges: just the badge, big; hovering says what it is (data-tip-badge). Ikelene 2026-12-09 */
 .vc-big .vc-big-badges { gap: 8px; margin-top: 12px; }
