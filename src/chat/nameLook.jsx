@@ -53,7 +53,7 @@ export function lookProps(look, color) {
   const style = {};
   const cls = ['nk-name'];
   if (HEX.test(color || '')) { style['--nk-ink'] = color; style['--nk-glow'] = color; }
-  if (look.font) { style.fontFamily = `"${look.font.family}", inherit`; style.fontWeight = look.font.weight; style['--nk-scale'] = look.font.scale; }
+  if (look.font) { style.fontFamily = `"${look.font.family}", sans-serif`; style.fontWeight = look.font.weight; style['--nk-scale'] = look.font.scale; }
   if (look.gradient) {
     cls.push('nk-grad');
     style['--nk-bg'] = gradientCss(look.gradient);

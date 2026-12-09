@@ -30,3 +30,12 @@ test('null clears an old look; a payload without the keys leaves it', () => {
   assert.equal(s.people.ann.name_effect, null);
   assert.equal(s.people.ann.color_gradient, null);
 });
+
+// 'inherit' is not allowed inside a font-family list: the browser drops the whole declaration and no name font shows
+test('name fonts use a valid font-family fallback', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/chat/nameLook.jsx', import.meta.url), 'utf8');
+  const lists = [...src.matchAll(/fontFamily = `([^`]*)`/g)].map(m => m[1]);
+  assert.ok(lists.length > 0);
+  for (const l of lists) assert.ok(!/inherit|initial|unset/.test(l), l);
+});
