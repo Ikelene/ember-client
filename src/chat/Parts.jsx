@@ -614,6 +614,7 @@ export function NookaraConnNote({ className = '' }) {
 }
 
 export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
+  const homeRequests = useChat(s => s.homeRequests || 0); // friend + message requests waiting, also counted on the Home rail icon
   const typing = useChat(s => s.typing);
   const view = useChat(s => s.view);
   const dms = useChat(s => s.dms);
@@ -733,7 +734,7 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
       <div className="vc-side-scroll">
       <UnreadPills listRef={listRef} />
       <div className="vc-side-list" ref={listRef}>
-        <button type="button" className={`vc-ch vc-home-link${view.kind === 'home' ? ' on' : ''}`} onClick={() => go({ kind: 'home' })}><House size={18} /> <span>Home</span></button>
+        <button type="button" className={`vc-ch vc-home-link${view.kind === 'home' ? ' on' : ''}`} onClick={() => go({ kind: 'home' })} title={homeRequests ? `${homeRequests} request${homeRequests === 1 ? '' : 's'} waiting` : undefined}><House size={18} /> <span>Home</span>{homeRequests > 0 && <span className="vc-ping vc-home-ping" key={homeRequests}>{homeRequests > 99 ? '99+' : homeRequests}</span>}</button>
         <button type="button" className={`vc-ch vc-home-link${view.kind === 'notes' ? ' on' : ''}`} onClick={() => go({ kind: 'notes' })}><NotebookPen size={18} /> <span>Personal Notes</span></button>
         <button type="button" className="vc-ch vc-home-link" onClick={onNewDM}><SquarePen size={18} /> <span>New message</span></button>
         <div className="vc-dm-tabs" role="tablist">
