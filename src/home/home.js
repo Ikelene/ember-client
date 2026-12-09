@@ -61,22 +61,26 @@ async function discovery() {
     groups = (Array.isArray(d) ? d : d?.groups || []).filter(g => g?.homeserver && Array.isArray(g.communities) && g.communities.length);
   } catch { return; }
   if (!groups.length) return;
-  // the hubs: every homeserver in Discovery, linked, then the empty one that could be yours
-  const hub = (g, i) => {
-    const hs = g.homeserver, icon = https(hs.icon_url);
-    return `<div class="eh-hub" style="--d:${i * 0.6}s">
-      <span class="eh-hub-ico">${icon ? `<img src="${esc(icon)}" alt="" loading="lazy">` : letters(hs.name || hs.domain)}</span>
-      <span class="eh-hub-txt"><b>${esc(hs.name || hs.domain)}${g.verified ? `<span class="eh-verified" title="Verified">${ICON.check}</span>` : ''}</b>
-      <em>${esc(hs.domain)}</em><small>${g.communities.length} server${g.communities.length === 1 ? '' : 's'} listed</small></span>
-    </div>`;
+  // the network: every listed server, from every homeserver, linked as one (neighbours from different homeservers when it can)
+  const flat = groups.flatMap(g => g.communities.map(c => ({ c, hs: g.homeserver })));
+  const byHs = groups.map(g => flat.filter(x => x.hs === g.homeserver).sort((a, b) => (Number(b.c.member_count) || 0) - (Number(a.c.member_count) || 0)));
+  const woven = [];
+  for (let i = 0; byHs.some(l => l[i]); i++) for (const l of byHs) if (l[i]) woven.push(l[i]);
+  const node = ({ c, hs }, i) => {
+    const icon = https(c.icon_url);
+    return `<a class="eh-hub" style="--d:${i * 0.6}s" href="${esc(joinHref(c))}">
+      <span class="eh-hub-ico">${icon ? `<img src="${esc(icon)}" alt="" loading="lazy">` : letters(c.name)}</span>
+      <span class="eh-hub-txt"><b>${esc(c.name)}</b><em>${esc(hs.domain)}</em><small>${num(c.member_count)} members</small></span>
+    </a>`;
   };
   const wire = i => `<div class="eh-wire" aria-hidden="true" style="--d:${i * 0.7}s"><i></i><i></i><i></i></div>`;
   const yours = `<a class="eh-hub eh-hub-yours" href="https://docs.nookara.cc/host/quickstart/"><span class="eh-hub-ico">${ICON.plus}</span>
-    <span class="eh-hub-txt"><b>Your homeserver</b><em>your-domain.org</em><small>Run one, join the network</small></span></a>`;
-  document.getElementById('net-hubs').innerHTML = groups.map((g, i) => (i ? wire(i) : '') + hub(g, i)).join('') + wire(groups.length) + yours;
+    <span class="eh-hub-txt"><b>Your server</b><em>any homeserver</em><small>Make one, join the network</small></span></a>`;
+  // it drifts sideways forever (two copies, the second one hidden from screen readers); a phone stacks the first copy
+  const run = woven.map((x, i) => node(x, i) + wire(i)).join('') + yours + wire(woven.length);
+  document.getElementById('net-hubs').innerHTML = `<div class="eh-net-track"><div class="eh-net-run">${run}</div><div class="eh-net-run" aria-hidden="true" inert>${run}</div></div>`;
   // the servers, biggest first, each saying which homeserver it lives on
-  const all = groups.flatMap(g => g.communities.map(c => ({ c, hs: g.homeserver })))
-    .sort((a, b) => (Number(b.c.member_count) || 0) - (Number(a.c.member_count) || 0)).slice(0, 9);
+  const all = [...flat].sort((a, b) => (Number(b.c.member_count) || 0) - (Number(a.c.member_count) || 0)).slice(0, 9);
   document.getElementById('net-servers').innerHTML = all.map(({ c, hs }) => {
     const banner = https(c.banner_url), icon = https(c.icon_url);
     const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 3);
