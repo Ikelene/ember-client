@@ -144,8 +144,8 @@ export function TextLayoutPage() {
       <SCard title="Emoji size" target="emoji">
         <OptionCards value={L.emoji} onPick={v => setLook({ emoji: v })} options={[
           { v: 'small', label: 'Small', sub: '16px, subtle', art: <span style={{ fontSize: 16 }}>&#x1F389;</span> },
-          { v: 'default', label: 'Medium', sub: '22px', art: <span style={{ fontSize: 22 }}>&#x1F389;</span> },
-          { v: 'large', label: 'Large', sub: '30px (default)', art: <span style={{ fontSize: 30 }}>&#x1F389;</span> },
+          { v: 'default', label: 'Medium', sub: '22px (default)', art: <span style={{ fontSize: 22 }}>&#x1F389;</span> },
+          { v: 'large', label: 'Large', sub: '30px', art: <span style={{ fontSize: 30 }}>&#x1F389;</span> },
         ]} />
       </SCard>
       <SCard>

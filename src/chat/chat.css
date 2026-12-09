@@ -1573,14 +1573,14 @@ a.vc-embed-title:hover { text-decoration: underline; }
 
 /* reactions */
 .vc-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.vc-react { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; background: #17171a; border: 1px solid var(--border); color: var(--dim); font-size: 13px; font-weight: 600; cursor: pointer; }
+.vc-react { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; background: #17171a; border: 1px solid var(--border); color: var(--dim); font-size: 13px; font-weight: 600; cursor: pointer; }
 .vc-react:hover:not(:disabled) { border-color: var(--border-2); background: #1d1d21; }
 .vc-react.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
 .vc-react:disabled { cursor: default; }
 .vc-react.add { color: var(--muted); opacity: 0; transition: opacity .12s; }
 .vc-msg:hover .vc-react.add { opacity: 1; }
-.vc-react-img { width: 18px; height: 18px; object-fit: contain; display: block; }
-.vc-react-img.txt { width: auto; height: auto; font-size: 15px; }
+.vc-react-img { width: 22px; height: 22px; object-fit: contain; display: block; }
+.vc-react-img.txt { width: auto; height: auto; font-size: 19px; line-height: 1; }
 .vc-react-pop { position: fixed; z-index: 410; }
 .vc-react-pop .vc-picker { position: static; }
 /* per-channel permissions */
