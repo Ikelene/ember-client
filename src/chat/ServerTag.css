@@ -8,6 +8,7 @@
 .vc-stag b { font-weight: 800; letter-spacing: .05em; }
 .vc-stag.sm { height: 16px; font-size: 10px; }
 .vc-stag.sm img { width: 12px; height: 12px; }
+.vc-stag.in-row { margin-left: 0; }
 .vc-stag.static { margin-left: 0; cursor: default; pointer-events: none; }
 
 .vc-stag-card { position: fixed; z-index: 2070; width: 300px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; scrollbar-width: none;

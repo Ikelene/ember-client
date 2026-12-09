@@ -1080,7 +1080,7 @@ function MemberName({ sid, m: raw, home = '' }) {
   const key = useNameStyle(sid, m);
   const shown = useName(m);
   const look = useNameLook(sid, m); // (font / gradient / hover animation: nameLook.jsx)
-  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}>{look ? <LookName user={look} color={colorFrom(key)}>{shown || m.username}</LookName> : shown || m.username} <NameDecor sid={sid} user={m} /><ServerTagChip user={m} small />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}{home && <span className="vc-member-home" title={home.startsWith('@') ? 'Someone else here has this name too' : `From ${home}`}>{home}</span>}</b>;
+  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}><span className="vc-member-nm">{look ? <LookName user={look} color={colorFrom(key)}>{shown || m.username}</LookName> : shown || m.username}</span><NameDecor sid={sid} user={m} /><ServerTagChip user={m} small className="in-row" />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}{home && <span className="vc-member-home" title={home.startsWith('@') ? 'Someone else here has this name too' : `From ${home}`}>{home}</span>}</b>;
 }
 
 // "who posted recently" (Modern, Settings > Text & layout): up to 3 faces of people who posted in the channel in the last
