@@ -3148,10 +3148,10 @@ html.vc-light .vc-pop > .vc-pc { background: var(--surface); }
 .vc-pc .pe-name { font-size: 22px; }
 .vc-pc-sec { gap: 7px; margin-top: 0; }
 .vc-pc .vc-sec-t, .vc-pc .vc-roles .vc-sec-t { font-size: 13px; font-weight: 600; color: var(--muted); }
-.vc-pc-badges { gap: 7px; }
-.vc-pc-badge { width: 28px; height: 28px; border-radius: 50%; background: #1d1d22; border: 1px solid rgba(255, 255, 255, .08); }
-.vc-pc-badge img { width: 17px; height: 17px; }
-html.vc-light .vc-pc-badge { background: var(--surface-2); border-color: var(--border); }
+.vc-pc-badges { gap: 6px; }
+/* the badges are round already: no chip around them, just the badge, bigger */
+.vc-pc-badge { width: 30px; height: 30px; }
+.vc-pc-badge img { width: 30px; height: 30px; }
 .vc-pc-bio .pe-bio { font-size: 14px; line-height: 1.5; color: var(--text); }
 .vc-pc .vc-clients, .vc-pc .vc-fact-classic, .vc-pc .vc-pf-dates { display: none !important; }
 .vc-pc .vc-roles { margin-top: 0; }
