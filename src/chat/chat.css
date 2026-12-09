@@ -3233,3 +3233,8 @@ html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
   .vc-left { top: env(safe-area-inset-top, 0px) !important; bottom: env(safe-area-inset-bottom, 0px) !important; } /* (the phone drawer is fixed: same gap) */
   .vc-mv { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
+/* the big profile's badges: just the badge, big; hovering says what it is (data-tip-badge). Ikelene 2026-12-09 */
+.vc-big .vc-big-badges { gap: 8px; margin-top: 12px; }
+.vc-big .vc-big-badge, html.vc-rounded .vc-big .vc-big-badge { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: default; }
+html.vc-light .vc-big .vc-big-badge, html.vc-rounded.vc-light .vc-big .vc-big-badge { background: none; }
+.vc-big .vc-big-badge img { width: 34px; height: 34px; }

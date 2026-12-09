@@ -5,14 +5,14 @@
 //   <ProfileFieldsPage>        Settings > Profile fields: my own fields (whatever app added them), and what they are for
 //   <SavedGamesCard>           Settings > Privacy: the games that were saved, to hide or delete
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Gamepad2, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Gamepad2, Music, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { isRotur } from './rotur.js';
 import { useChat, ask, toast, errorText, nookaraDomain, socialProfileById, forgetSocialProfile, socialAccount } from './store.js';
 import { socialFetch } from './socialApi.js';
 import { viaProxy } from './mediaProxy.js';
 import { SCard } from './settings/ui.jsx';
-import { FIELD_ERRORS, editText, fieldLabel, keyFrom, playedText, playHistory, shownFields, simple, valueFrom } from './profileFields.js';
+import { FIELD_ERRORS, agoText, editText, fieldLabel, keyFrom, playedText, playHistory, shownFields, simple, valueFrom } from './profileFields.js';
 import './profile-fields.css';
 
 export function FieldFacts({ fields }) {
@@ -30,26 +30,52 @@ export function NookaraFields({ id }) {
   return <FieldFacts fields={fields} />;
 }
 
-export function PlayedGames({ username }) {
+// listening = they're listening right now (that activity's card already shows the song, so the last one stays out of the way)
+export function PlayedGames({ username, listening = false }) {
   const [list, setList] = useState(null);
+  const [song, setSong] = useState(null);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
-    setList(null); setAll(false);
-    apiFetch(`/hyperfocus/profile/${encodeURIComponent(username)}`).then(d => live && setList(d?.private ? [] : playHistory(d))).catch(() => live && setList([]));
+    setList(null); setSong(null); setAll(false);
+    apiFetch(`/hyperfocus/profile/${encodeURIComponent(username)}`).then(d => {
+      if (!live) return;
+      setList(d?.private ? [] : playHistory(d));
+      setSong(!d?.private && d?.last_listen?.song ? d.last_listen : null);
+    }).catch(() => live && setList([]));
     return () => { live = false; };
   }, [username]);
-  if (!list?.length) return null;
   return (
-    <div className="pf-games">
-      <div className="vc-sec-t">Games played</div>
-      {(all ? list : list.slice(0, 6)).map(g => (
-        <div className="pf-game" key={`${g.source || 'hf'}${g.id}`}>
-          <GameIcon src={g.icon} />
-          <span><b>{g.name}</b><small>{playedText(g.seconds)}</small></span>
+    <>
+      {song && !listening && <LastSong s={song} />}
+      {list?.length > 0 && (
+        <div className="pf-games">
+          <div className="vc-sec-t">Games played</div>
+          {(all ? list : list.slice(0, 6)).map(g => (
+            <div className="pf-game" key={`${g.source || 'hf'}${g.id}`}>
+              <GameIcon src={g.icon} />
+              <span><b>{g.name}</b><small>{playedText(g.seconds)}{g.last_played ? ` · ${agoText(g.last_played)}` : ''}</small></span>
+            </div>
+          ))}
+          {list.length > 6 && !all && <button type="button" className="btn btn-surface btn-sm" onClick={() => setAll(true)}>Show all {list.length}</button>}
         </div>
-      ))}
-      {list.length > 6 && !all && <button type="button" className="btn btn-surface btn-sm" onClick={() => setAll(true)}>Show all {list.length}</button>}
+      )}
+    </>
+  );
+}
+// the last song they were heard listening to, and how long ago (Nookara keeps it: game-playtime.js last_listen)
+function LastSong({ s }) {
+  const [bad, setBad] = useState(false);
+  const body = (
+    <>
+      <span className="pf-song-art">{s.image && !bad ? <img src={viaProxy(s.image)} alt="" loading="lazy" onError={() => setBad(true)} /> : <Music size={20} />}</span>
+      <span className="pf-song-txt"><b>{s.song}</b>{s.artist && <span>{s.artist}</span>}<small>{s.source ? `${s.source} · ` : ''}{agoText(s.at)}</small></span>
+    </>
+  );
+  return (
+    <div className="pf-song-wrap">
+      <div className="vc-sec-t">Last listened to</div>
+      {s.url ? <a className="pf-song" href={s.url} target="_blank" rel="noopener noreferrer">{body}</a> : <div className="pf-song">{body}</div>}
     </div>
   );
 }

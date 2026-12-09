@@ -19,3 +19,13 @@
 .pf-data { color: var(--muted); font-size: 13px; padding: 4px 0; }
 .pf-add { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .pf-add .form-input { flex: 1 1 160px; min-width: 0; width: auto; }
+/* the last song they listened to, and how long ago (PlayedGames) */
+.pf-song-wrap { display: grid; gap: 8px; margin-top: 14px; }
+.pf-song { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--box); border: 1px solid var(--border); color: inherit; text-decoration: none; min-width: 0; }
+a.pf-song:hover { border-color: var(--border-2); }
+.pf-song-art { width: 52px; height: 52px; flex: none; display: grid; place-items: center; color: var(--muted); background: rgba(127, 127, 127, .12); overflow: hidden; }
+.pf-song-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-song-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pf-song-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.pf-song-txt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.pf-song-txt small { color: var(--dim, var(--muted)); font-size: 12px; }

@@ -43,7 +43,19 @@ export function playHistory(d) {
   const list = (d?.games || []).filter(g => g.seconds > 0).map(g => ({ ...g }));
   for (const o of d?.other_games || []) {
     const same = list.find(g => String(g.name).toLowerCase() === String(o.name).toLowerCase());
-    if (same) { same.seconds += o.seconds; same.icon = same.icon || o.icon; } else list.push({ ...o });
+    if (same) { same.seconds += o.seconds; same.icon = same.icon || o.icon; same.last_played = Math.max(same.last_played || 0, o.last_played || 0) || null; } else list.push({ ...o });
   }
-  return list.sort((a, b) => b.seconds - a.seconds);
+  // the newest first (Nat 2026-12-09: a long Hyperfocus history buried what she played through Ember); never seen by the server: last
+  return list.sort((a, b) => (b.last_played || 0) - (a.last_played || 0) || b.seconds - a.seconds);
+}
+// "5 min ago", "3 hr ago", "2 days ago", then the date
+export function agoText(t, now = Date.now()) {
+  const at = Number(t) || 0;
+  if (!at) return '';
+  const m = Math.floor(Math.max(0, now - at) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (h < 24) return `${h} hr ago`;
+  if (d < 7) return d === 1 ? 'yesterday' : `${d} days ago`;
+  return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(new Date(at).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }

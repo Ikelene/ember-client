@@ -25,3 +25,18 @@ test('one list of games: the launcher\'s and the rest, the same game once', () =
   assert.deepEqual(list.map(g => [g.name, g.seconds, g.icon]), [['Hades', 7200, undefined], ['Celeste', 180, 'https://x/i']]);
   assert.deepEqual([playHistory(null), playedText(7260), playedText(5)], [[], '2 hr 1 min', '1 min']);
 });
+
+test('games: the newest first, then by time; ago text', async () => {
+  const { playHistory, agoText } = await import('../src/chat/profileFields.js');
+  const d = { games: [{ id: 'a', name: 'Long Ago', seconds: 9000, last_played: 1000 }, { id: 'b', name: 'Never Seen', seconds: 50000, last_played: null }],
+    other_games: [{ id: 'c', name: 'Roblox', seconds: 60, last_played: 5000, source: 'ember' }, { id: 'd', name: 'long ago', seconds: 60, last_played: 3000, source: 'ember' }] };
+  assert.deepEqual(playHistory(d).map(g => g.name), ['Roblox', 'Long Ago', 'Never Seen']);
+  assert.equal(playHistory(d)[1].last_played, 3000); // (the same game in both: its newest time)
+  const now = Date.UTC(2026, 11, 9, 12);
+  assert.equal(agoText(now - 20e3, now), 'just now');
+  assert.equal(agoText(now - 5 * 60e3, now), '5 min ago');
+  assert.equal(agoText(now - 3 * 3600e3, now), '3 hr ago');
+  assert.equal(agoText(now - 30 * 3600e3, now), 'yesterday');
+  assert.equal(agoText(now - 3 * 86400e3, now), '3 days ago');
+  assert.equal(agoText(0, now), '');
+});

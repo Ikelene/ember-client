@@ -598,7 +598,6 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   const color = isHex(p?.color) ? p.color : '';
   const botSt = who?.inst && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null;
   const status = botSt || presence?.status || 'offline';
-  const sub = subtitle(presence);
   const close = () => { setClosing(true); setTimeout(onClose, 200); };
 
   useLayoutEffect(() => {
@@ -675,14 +674,11 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
           {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
-          {sub && <div className="vc-card-sub">{sub}</div>}
-          <div className="pe-sub">
-            <RoleChip role={member?.role} />
-            <span className="vc-big-status"><StatusSq status={status} username={username} /> {STATUS_LABEL[status]}</span>
-          </div>
+          {/* (no "Listening to ..." or status line here: the activity is on its tab, and the dot on the picture is the status) */}
+          {member?.role && <div className="pe-sub"><RoleChip role={member.role} /></div>}
           {p?.badges?.length > 0 && (
             <div className="vc-big-badges">
-              {p.badges.map(b => (b.icon_url ? <span key={b.slug || b.name} className="vc-big-badge" data-tip-badge={badgeTipData(b)}><img src={b.icon_url} alt="" /> {b.name}</span> : null))}
+              {p.badges.map(b => (b.icon_url ? <span key={b.slug || b.name} className="vc-big-badge" data-tip-badge={badgeTipData(b)} aria-label={b.name} role="img"><img src={b.icon_url} alt="" /></span> : null))}
             </div>
           )}
         </div>
@@ -725,7 +721,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
               {tab === 'activity' && (presence?.activities?.length
                 ? presence.activities.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} />)
                 : <div className="vc-empty-note">{status === 'offline' ? `${username} is offline.` : `${username} isn't doing anything right now.`}</div>)}
-              {tab === 'activity' && p && !p.plain && !p.missing && <PlayedGames username={username} />}
+              {tab === 'activity' && p && !p.plain && !p.missing && <PlayedGames username={username} listening={!!presence?.activities?.some(a => a.type === 'listening')} />}
               {tab === 'servers' && (mutual.length
                 ? <div className="vc-mutual">{mutual.map(s => (
                     <button type="button" key={s.sid} className="vc-mutual-row" onClick={() => { close(); go({ kind: 'server', sid: s.sid }); }}>
