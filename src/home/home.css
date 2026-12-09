@@ -228,3 +228,6 @@ a.eh-hub:hover { border-color: var(--dim); }
 }
 @media (max-width: 720px) { .eh-net-run { flex-direction: column; align-items: stretch; } .eh-net-run > .eh-wire:last-child { display: none; } }
 @media (prefers-reduced-motion: reduce) and (min-width: 721px) { .eh-net-run { flex-wrap: wrap; gap: 10px; } .eh-net-run .eh-wire { display: none; } }
+
+/* selected text: Ember red on the homepage (the app uses white) */
+::selection { background: rgba(224, 38, 60, .55); color: #fff; }

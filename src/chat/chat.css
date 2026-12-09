@@ -3218,3 +3218,7 @@ html.vc-light .vc-pc .vc-pc-btn.msg { background: var(--surface-2); }
 html.vc-light .vc-pc .vc-pc-quick:focus-within { background: var(--surface-3); }
 html.vc-rounded .vc-pc-more-badges { border-radius: 999px; }
 html.vc-rounded .vc-pc-acts.stacked .vc-pc-act-stack::before, html.vc-rounded .vc-pc-acts.stacked .vc-pc-act-stack::after { border-radius: 0 0 10px 10px; }
+
+/* selected text: white in the app (the homepage uses Ember red); light themes get a soft dark one so it still shows. Ikelene 2026-12-09 */
+::selection { background: rgba(255, 255, 255, .9); color: #111113; }
+html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
