@@ -13,7 +13,7 @@
 .vc-flag-banner-t .why { color: #ffd6d7; }
 .vc-flag-banner-t small { color: var(--muted); font-size: 11.5px; }
 .vc-flag-banner button { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.vc-flag-banner button.block { background: #e5484d; color: #fff; padding: 5px 10px; }
+.vc-flag-banner button.block { background: var(--red); color: #fff; padding: 5px 10px; }
 .vc-flag-banner button.dismiss { display: grid; place-items: center; padding: 4px; background: transparent; color: var(--muted); }
 html.vc-light .vc-flag-tag { color: #b4232a; background: rgba(229, 72, 77, .1); }
 html.vc-light .vc-flag-note, html.vc-light .vc-flag-banner { color: #6d1d21; }

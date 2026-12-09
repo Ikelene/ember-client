@@ -61,7 +61,7 @@
 .vc-cmd-bool button, .vc-cmd-file button { padding: 3px 10px; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
 .vc-cmd-bool button.on { color: var(--text); background: var(--flat-on, #2a2a30); }
 .vc-cmd-x { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; background: var(--flat-on, #222226); border: 1px solid var(--border-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s, color .12s; }
-.vc-cmd-x:hover { background: color-mix(in srgb, #f87171 18%, transparent); border-color: color-mix(in srgb, #f87171 60%, transparent); color: #fff; }
+.vc-cmd-x:hover { background: color-mix(in srgb, var(--red) 18%, transparent); border-color: color-mix(in srgb, var(--red) 60%, transparent); color: #fff; }
 .vc-cmd-x:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
 .vc-interaction { cursor: default; }
@@ -85,7 +85,7 @@
 .vc-cbtn.s1 { background: #5865f2; }
 .vc-cbtn.s2, .vc-cbtn.s5 { background: #2f3037; border-color: #3b3c44; }
 .vc-cbtn.s3 { background: #248046; }
-.vc-cbtn.s4 { background: #da373c; }
+.vc-cbtn.s4 { background: var(--red); }
 .vc-cbtn:not(:disabled):hover { filter: brightness(1.12); }
 .vc-csel { position: relative; min-width: 220px; max-width: 100%; }
 .vc-csel > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 10px; background: var(--flat-box, #151517); border: 1px solid var(--border-2); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }

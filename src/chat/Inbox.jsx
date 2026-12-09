@@ -36,7 +36,7 @@ export function Inbox() {
         </div>
         <span className="grow" />
         {!saved && <button type="button" className="vc-ico-btn" disabled={!anyUnread} title="Mark all read" aria-label="Mark all read" onClick={markAll}><CheckCheck size={17} /></button>}
-        {!saved && <a className="vc-ico-btn" href={siteHref('/me#settings/notifications')} target="_blank" rel="noopener noreferrer" title="Notification settings" aria-label="Notification settings"><Settings size={16} /></a>}
+        {!saved && <a className="vc-ico-btn" href={siteHref('/me#settings/notifications')} target="_blank" rel="noopener noreferrer" title="Notification settings" aria-label="Notification settings"><Settings size={17} /></a>}
       </div>
       <div className="vc-panel-scroll">{saved ? <SavedList /> : <InboxFeed unreadRows={unreadRows} servers={servers} />}</div>
     </div>

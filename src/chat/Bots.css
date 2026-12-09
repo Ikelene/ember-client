@@ -34,7 +34,6 @@ h2 .vc-bot-tag, .pe-name .vc-bot-tag { vertical-align: 0; }
 /* verified bots + gallery */
 .vc-bot-ver { display: inline-flex; color: #4ea1ff; }
 .vc-addbot.locked { flex-direction: column; align-items: flex-start; gap: 4px; }
-.vc-addbot.locked > button { opacity: .5; cursor: not-allowed; }
 .vc-card-btns .vc-addbot.locked > button { width: 100%; justify-content: center; }
 .vc-addbot-private { color: var(--muted); font-size: 12px; }
 .vc-addbot-ok { padding: 6px; color: #6fcf8f; font-size: 12.5px; }
@@ -94,12 +93,11 @@ h2 .vc-bot-tag, .pe-name .vc-bot-tag { vertical-align: 0; }
 
 /* Add to server polish (20261019) */
 .vc-addbot { flex-direction: column; align-items: stretch; gap: 6px; max-width: 100%; }
-.vc-addbot > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
+.vc-addbot > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .vc-addbot > button > span { white-space: nowrap; }
 .vc-addbot-private { display: flex; align-items: flex-start; gap: 5px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .vc-addbot-private svg { flex: none; margin-top: 2px; }
 .vc-addbot-ownnote { margin-top: 0; }
-.vc-addbot.locked > button { opacity: .45; }
 .vc-card-btns { align-items: flex-start; }
 .vc-card-btns .vc-addbot { flex: 1; min-width: 0; }
 .vc-card-btns .vc-addbot > button.vc-addbot-btn { width: 100%; padding-top: 9px; padding-bottom: 9px; font-size: 13px; font-weight: 600; }

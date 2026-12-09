@@ -18,7 +18,7 @@
 
 .dy-bar { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
 .dy-bar > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dy-bar .btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.dy-bar .btn { flex: none; }
 .dy-bar.mine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .dy-face { flex: none; display: inline-grid; place-items: center; object-fit: cover; image-rendering: pixelated; background: var(--surface-3); color: var(--dim); }
 .dy-on { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }

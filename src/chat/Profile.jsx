@@ -591,7 +591,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           <Avatar user={{ username, pfp: p?.pfp_url }} size={112} status={status} className="vc-big-av" />
           <div className="vc-big-btns">
             {extra?.bot && <AddBotButton username={username} info={extra.bot} />}
-            {!isMe && extra?.bot && <MessageBotButton name={username} who={who} info={extra.bot.bot} className="btn btn-primary" onGo={close} />}
+            {!isMe && extra?.bot && <MessageBotButton name={username} who={who} info={extra.bot.bot} className="btn btn-surface" onGo={close} />}
             {!isMe && !extra?.bot && <button type="button" className="btn btn-primary" onClick={() => { close(); go({ kind: 'dm', username }); }}><MessageCircle size={15} /> Message</button>}
             {!isMe && !extra?.bot && friend === 'none' && <button type="button" className="btn btn-surface" onClick={addFriend}><UserPlus size={15} /> Add friend</button>}
             {!isMe && friend === 'pending_outgoing' && <span className="vc-chip">Request sent</span>}

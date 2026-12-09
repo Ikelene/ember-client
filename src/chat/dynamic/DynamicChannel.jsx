@@ -49,7 +49,7 @@ export function DynamicPage({ channel, sid, d }) {
     <div className={`dy-page${full ? ' full' : ''}`}>
       {mine ? (
         <div className="dy-bar mine">
-          <button type="button" className="btn btn-surface" onClick={() => closePersonal(cid)}><ArrowLeft size={15} /> Back</button>
+          <button type="button" className="btn btn-surface btn-sm" onClick={() => closePersonal(cid)}><ArrowLeft size={13} /> Back</button>
           <b>{view.title ? <Rich v={view.title} /> : d.plugin?.name}</b><span className="grow" /><span className="dy-only"><Eye size={13} /> Only you see this</span>
         </div>
       ) : <Bar channel={channel} sid={sid} d={d} />}

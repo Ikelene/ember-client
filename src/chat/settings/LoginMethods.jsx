@@ -96,7 +96,7 @@ export function LoginMethods({ methods, onChange, origin, disabled }) {
               <div className="sx-row-ctl hsx-ctl">
                 <Switch on={m.enabled !== false} onChange={v => !disabled && setAt(i, { enabled: v })} label={`${m.name || m.id} sign-in`} />
                 <button type="button" className="vc-ico-btn" data-tip={isOpen ? 'Close' : 'Edit'} aria-label={`${isOpen ? 'Close' : 'Edit'} ${m.name || m.id}`} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : keyOf(m))}>{isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
-                <button type="button" className="vc-ico-btn danger" data-tip="Remove" aria-label={`Remove ${m.name || m.id}`} disabled={disabled} onClick={() => { onChange(methods.filter((_, j) => j !== i)); if (isOpen) setOpen(null); }}><Trash2 size={15} /></button>
+                <button type="button" className="vc-ico-btn danger" data-tip="Remove" aria-label={`Remove ${m.name || m.id}`} disabled={disabled} onClick={() => { onChange(methods.filter((_, j) => j !== i)); if (isOpen) setOpen(null); }}><Trash2 size={16} /></button>
               </div>
             </div>
             {isOpen && <MethodFields m={m} issues={issues} origin={origin} disabled={disabled} set={patch => setAt(i, patch)} />}

@@ -563,7 +563,7 @@ function ConsoleView({ channel, sid }) {
         <Dot on={on} /><Terminal size={16} /><b>{d?.instance?.name || channel.config?.instance_name || 'Server console'}</b>
         <span className="vc-game-muted">{on ? 'online' : `offline - last seen ${ago(d?.last_seen)}`}</span>
         <span className="grow" />
-        <button type="button" className="btn btn-surface" onClick={() => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'settings', sid, tab: 'game' } }))}><ScrollText size={14} /> Audit log</button>
+        <button type="button" className="btn btn-surface btn-sm" onClick={() => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'settings', sid, tab: 'game' } }))}><ScrollText size={13} /> Audit log</button>
       </div>
       {(!on || consoleOff) && <div className="vc-game-banner"><TriangleAlert size={15} /> {!on ? 'The server is offline. New log lines and commands will work again once it reconnects.' : "This server's Ember Link config has the console turned off."}</div>}
       <div className="vc-game-console" ref={box} onScroll={onScroll}>

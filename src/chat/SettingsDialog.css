@@ -179,8 +179,8 @@ fieldset.bf-pe-form { margin: 0; border: 0; padding: 0 0 24px; }
 .bf-ss-srv .vc-srv-ico { flex: none; width: 34px; height: 34px; font-size: 13px; }
 .bf-ss-srv > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .bf-ss-srv small { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bf-sd-group > button.danger { color: #e08a8a; }
-.bf-sd-group > button.danger svg { color: #d45c5c; }
+.bf-sd-group > button.danger { color: var(--red); }
+.bf-sd-group > button.danger svg { color: var(--red); }
 .bf-ss-content > .vc-settings, .bf-ss-content > .vc-game-sec-title, .bf-ss-content > .vc-dialog-sub, .bf-ss-content > .vc-br-note, .bf-ss-content > .vc-loading { margin-left: auto; margin-right: auto; }
 .bf-ss-content { padding-bottom: 22px; }
 .bf-ss-content:has(.bf-ss-page) { padding-bottom: 0; }
