@@ -3,7 +3,9 @@
 // Game Clips = your Glint clips (only when you have some) - picking one sends its link, which shows as the Glint clip card.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
-import { gifPage } from './linkPatterns.js';
+import { gifPage, ocGif } from './linkPatterns.js';
+import { ocGifs, ocGifsOrNone, mixGifs } from './ocGifs.js';
+import { OcIcon } from './oc/OcMark.jsx';
 import { rememberGifVideo } from './gifVideo.js';
 import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../api.js';
@@ -73,15 +75,20 @@ export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, do
         <button type="button" className={tab === 'gifs' ? 'on' : ''} onClick={() => setTab('gifs')}>GIFs</button>
         {(hasClips || tab === 'clips') && <button type="button" className={`vc-picker-clips-tab${tab === 'clips' ? ' on' : ''}`} onClick={() => setTab('clips')}>Game Clips <NewTag /></button>}
       </div>
-      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} onSendLink={onSendLink} add={add} uploading={uploading} clips={clips} />}</div>
+      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} onSendLink={onSendLink} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} onSendLink={onSendLink} add={add} uploading={uploading} clips={clips} />}</div>
     </div>
   );
 }
 
 // the category tiles shown before you search: Favorites (your Saved Media) first, then a search each, with its first GIF behind the
 // name. The server fetches those once a day for everyone (gif-library.js categories); kept here for the rest of the visit.
-let catsCache = null;
-function Categories({ onTerm, onFavorites }) {
+let catsCache = null, ocFirst; // (ocFirst: the newest originChats GIF, for its tile; null when there was none)
+function Categories({ onTerm, onFavorites, onOc }) {
+  const [ocPic, setOcPic] = useState(ocFirst);
+  useEffect(() => {
+    if (ocFirst !== undefined) return;
+    ocGifsOrNone({ limit: 1 }).then(d => { ocFirst = d.gifs[0] || null; setOcPic(ocFirst); });
+  }, []);
   const [cats, setCats] = useState(catsCache);
   const [err, setErr] = useState(null);
   const fav = useChat(s => s.savedMedia?.find(m => m.kind === 'gif' || (m.kind === 'image' && /\.gif(?:$|[?#])/i.test(m.url || ''))));
@@ -97,6 +104,10 @@ function Categories({ onTerm, onFavorites }) {
           {fav && <img src={viaProxy(fav.preview || fav.url)} alt="" loading="lazy" />}
           <span><Star size={14} fill="currentColor" />Favorites</span>
         </button>
+        <button type="button" className="vc-gif-cat oc vl-rise" onClick={onOc} title="The newest GIFs on originChats Gifs">
+          {ocPic && <img src={ocPic.preview} alt="" loading="lazy" />}
+          <span><OcIcon size={14} />originChats GIFs</span>
+        </button>
         {(cats || []).map((c, i) => (
           <button type="button" key={c.term} className="vc-gif-cat vl-rise" style={{ '--i': Math.min(i + 1, 12) }} onClick={() => onTerm(c.term)} title={`Search "${c.term}"`}>
             {c.preview && <img src={viaProxy(c.preview)} alt="" loading="lazy" />}
@@ -109,8 +120,10 @@ function Categories({ onTerm, onFavorites }) {
   );
 }
 
-function Gifs({ onPick, docked = false, onFavorites }) {
+const OC_PAGE = 30, OC_IN_SEARCH = 24;
+function Gifs({ onPick, onSendLink, docked = false, onFavorites }) {
   const [q, setQ] = useState('');
+  const [oc, setOc] = useState(false); // the newest originChats GIFs instead of the categories
   const input = useRef(null);
   const [list, setList] = useState(null);
   const [page, setPage] = useState(1);
@@ -118,38 +131,53 @@ function Gifs({ onPick, docked = false, onFavorites }) {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!q.trim()) { setList(null); setMore(false); setErr(null); return undefined; } // no words: the categories
+    if (!q.trim() && !oc) { setList(null); setMore(false); setErr(null); return undefined; } // no words: the categories
+    let live = true;
     const t = setTimeout(async () => {
       setBusy(true); setErr(null);
-      try { const d = await apiFetch(`/chat/gifs?q=${encodeURIComponent(q)}&page=1`); setList(d.gifs); setMore(d.has_more); setPage(1); }
-      catch (e) { setErr(e.message); setList([]); }
-      setBusy(false);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q]);
+      if (!q.trim()) { // the originChats category: theirs, newest first
+        try { const d = await ocGifs({ limit: OC_PAGE }); if (live) { setList(d.gifs); setMore(d.gifs.length < d.total); setPage(1); } }
+        catch { if (live) { setErr('oc_failed'); setList([]); } }
+      } else { // a search: their matches on top, then Klipy's
+        const [k, o] = await Promise.all([apiFetch(`/chat/gifs?q=${encodeURIComponent(q)}&page=1`).catch(e => ({ error: e.message })), ocGifsOrNone({ q, limit: OC_IN_SEARCH })]);
+        if (!live) return;
+        if (k.error && !o.gifs.length) setErr(k.error);
+        setList(mixGifs(o.gifs, k.gifs || [])); setMore(!k.error && !!k.has_more); setPage(1);
+      }
+      if (live) setBusy(false);
+    }, q.trim() ? 300 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, oc]);
   useEffect(() => { if (!getState().savedMedia) loadMedia(); }, []);
   async function loadMore() {
-    if (busy || !more || !q.trim()) return;
+    if (busy || !more || (!q.trim() && !oc)) return;
     setBusy(true);
+    if (!q.trim()) { // (more of theirs)
+      try { const d = await ocGifs({ limit: OC_PAGE, offset: list?.length || 0 }); setList(l => mixGifs(l, d.gifs)); setMore(d.gifs.length > 0 && (list?.length || 0) + d.gifs.length < d.total); }
+      catch { /* keep what we have */ }
+      setBusy(false);
+      return;
+    }
     try { const d = await apiFetch(`/chat/gifs?q=${encodeURIComponent(q)}&page=${page + 1}`); setList(l => [...l, ...d.gifs.filter(g => !l.some(x => x.id === g.id))]); setMore(d.has_more); setPage(p => p + 1); }
     catch { /* keep what we have */ }
     setBusy(false);
   }
   return (
     <>
-      <label className="vc-search vc-picker-search">{q ? <button type="button" className="vc-gif-back" title="Back to categories" onClick={e => { e.preventDefault(); setQ(''); input.current?.focus(); }}><ArrowLeft size={15} /></button> : <Search size={15} />}<input ref={input} autoFocus={!docked} placeholder="Search KLIPY" value={q} onChange={e => setQ(e.target.value)} /><img className="vc-klipy-logo" src="/assets/klipy/powered-white.png" alt="Powered by KLIPY" /></label>
+      <label className="vc-search vc-picker-search">{q || oc ? <button type="button" className="vc-gif-back" title="Back to categories" onClick={e => { e.preventDefault(); setQ(''); setOc(false); input.current?.focus(); }}><ArrowLeft size={15} /></button> : <Search size={15} />}<input ref={input} autoFocus={!docked} placeholder="Search KLIPY and originChats" value={q} onChange={e => setQ(e.target.value)} /><img className="vc-klipy-logo" src="/assets/klipy/powered-white.png" alt="Powered by KLIPY" /></label>
       <div className="vc-picker-scroll" onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) loadMore(); }}>
-        {!q.trim() && <Categories onTerm={t => { setQ(t); }} onFavorites={onFavorites} />}
+        {!q.trim() && !oc && <Categories onTerm={t => { setQ(t); }} onFavorites={onFavorites} onOc={() => setOc(true)} />}
+        {!q.trim() && oc && <div className="vc-gif-oc-head"><OcIcon size={14} />The newest on <a href="https://gifs.originchats.com" target="_blank" rel="noopener noreferrer">originChats Gifs</a></div>}
         {err === 'gifs_not_configured' && <div className="vc-empty-note">GIF search isn't set up yet (it needs a Klipy API key on the server).</div>}
-        {err && err !== 'gifs_not_configured' && <div className="vc-empty-note">Couldn't load GIFs right now.</div>}
+        {err && err !== 'gifs_not_configured' && <div className="vc-empty-note">{err === 'oc_failed' ? "Couldn't reach originChats Gifs right now." : "Couldn't load GIFs right now."}</div>}
         {list && !list.length && !err && <div className="vc-empty-note">No GIFs found.</div>}
         <div className="vc-gif-grid">
           {(list || []).map((g, i) => (
-            <button type="button" key={g.id} className="vc-gif-tile vl-rise" style={{ '--i': Math.min(i % 30, 12), aspectRatio: g.width && g.height ? `${g.width} / ${g.height}` : undefined }}
-              onClick={() => { rememberGifVideo(g.url, g.mp4); onPick({ url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height }); }} title={g.title}>
+            <button type="button" key={g.id} className={`vc-gif-tile vl-rise${g.oc ? ' oc' : ''}`} style={{ '--i': Math.min(i % 30, 12), aspectRatio: g.width && g.height ? `${g.width} / ${g.height}` : undefined }}
+              onClick={() => { if (g.link && onSendLink) { onSendLink(g.link); return; } rememberGifVideo(g.url, g.mp4); onPick({ url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height }); }} title={g.oc ? `${g.title} (originChats)` : g.title}>
               <img src={viaProxy(g.preview)} alt={g.title} loading="lazy" />
-              <GifBadge />
-              <StarButton gif={g} />
+              {g.oc ? <span className="vc-gif-badge oc"><OcIcon size={10} />GIF</span> : <GifBadge />}
+              {!g.oc && <StarButton gif={g} />}
             </button>
           ))}
         </div>
@@ -187,7 +215,7 @@ function Saved({ onPick, onSendLink, add, uploading, clips }) {
         <div className="vc-saved-grid">
           {shown.map((m, i) => (
             <div key={m.id} className={`vc-saved vl-rise k-${m.kind}`} style={{ '--i': Math.min(i, 12) }}>
-              <button type="button" className="vc-saved-main" title={m.name} onClick={() => (gifPage(m.url) && onSendLink ? onSendLink(m.url) : onPick({ url: m.url, type: m.kind, name: m.name, width: m.width, height: m.height, size: m.size }))}
+              <button type="button" className="vc-saved-main" title={m.name} onClick={() => ((gifPage(m.url) || ocGif(m.url)) && onSendLink ? onSendLink(m.url) : onPick({ url: m.url, type: m.kind, name: m.name, width: m.width, height: m.height, size: m.size }))}
                 onMouseEnter={e => e.currentTarget.querySelector('video')?.play().catch(() => {})} onMouseLeave={e => e.currentTarget.querySelector('video')?.pause()}>
                 {(m.kind === 'gif' || m.kind === 'image') && <img src={viaProxy(m.preview || m.url)} alt="" loading="lazy" />}
                 {m.kind === 'video' && <><video src={`${m.url}#t=0.1`} muted loop playsInline preload="metadata" /><span className="vc-saved-play"><Play size={14} /></span></>}
