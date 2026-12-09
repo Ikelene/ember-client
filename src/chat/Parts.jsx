@@ -5,7 +5,7 @@ import { StatusLink } from './StatusLink.jsx';
 import { isDesktopApp } from './emberLogo.js';
 import { EmberLogo } from './EmberLogo.jsx';
 import { StatusStack } from './StatusStack.jsx';
-import { VoiceChannelUsers, QuickVoiceBtns } from './VoiceParts.jsx';
+import { VoiceChannelUsers, VoiceRowStat, QuickVoiceBtns } from './VoiceParts.jsx';
 import { joinVoice } from './voice.js';
 import { openLinkChannel } from './channelTypes.js';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -377,6 +377,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const view = useChat(s => s.view);
   const unread = useChat(s => s.unread);
   const typing = useChat(s => s.typing);
+  const voiceStates = useChat(s => s.voiceStates); // (voice rows go green while someone is in them)
   const people = useChat(s => s.people);
   const liveMentions = useChat(s => s.mentions);
   const instances = useChat(s => s.instances);
@@ -545,7 +546,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                 const pings = on ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0) + (hidden[c.cid]?.pings || 0);
                 return (
                   <Fragment key={c.cid}>
-                  <div className={`vc-ch${c.forum ? ' post' : ''}${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}`} style={{ '--i': i }}
+                  <div className={`vc-ch${c.forum ? ' post' : ''}${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}${c.type === 'voice' && voiceStates[c.cid]?.length ? ' vc-busy' : ''}`} style={{ '--i': i }}
                     draggable={canChannels && !c.forum} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.cid); setTimeout(() => setDrag({ kind: 'channel', id: c.cid }), 0); }}
                     onDragOver={e => { if (drag?.kind !== 'channel' || drag.id === c.cid) return; e.preventDefault(); setDropAt(c.cid); }}
                     onDrop={e => { e.preventDefault(); if (drag?.kind === 'channel') dropChannel(c.category || '', c.cid); }}
@@ -563,6 +564,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                     </button>
                     {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} cid={c.cid} />}
                     {c.type !== 'voice' && <RecentPosters sid={sid} cid={c.cid} base={c.recent} />}
+                    {c.type === 'voice' && <VoiceRowStat c={c} />}
                     {pings > 0 && !muted && <span className="vc-ping" key={pings}>{pings > 99 ? '99+' : pings}</span>}
                     {canChannels && !c.forum && <button type="button" className="vc-ch-gear" title="Edit channel" onClick={() => onChannel(c)}><Settings size={13} /></button>}
                   </div>

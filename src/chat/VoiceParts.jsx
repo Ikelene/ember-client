@@ -9,6 +9,8 @@ import { NameText, displayNameOf } from './displayNames.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream } from './voice.js';
 import { levelKey } from './levels.js';
+import { voiceSince, fmtVoiceTime, voiceLimit } from './voiceRow.js';
+import { serverNow } from './server-clock.js';
 import { Dialog } from './Dialogs.jsx';
 import { SoundboardButton } from './Soundboard.jsx';
 import { PlatformIcon } from './platforms.jsx';
@@ -84,6 +86,26 @@ function CameraBtn({ v, big }) {
 // sharing their screen / camera on, next to somebody in a call
 const LiveTag = () => <span className="vc-live-tag" title="Streaming">LIVE</span>;
 const CamIcon = ({ size = 13 }) => <span className="vc-cam-on" title="Camera on"><Video size={size} /></span>;
+
+// on a voice channel's row while people are in it: how long it's been going (since the first one joined) and how many are in it,
+// "3/10" when it has a user limit (the limit part darker)
+export function VoiceRowStat({ c }) {
+  const users = useChat(s => s.voiceStates[c.cid]);
+  const n = users?.length || 0;
+  const since = n ? voiceSince(users) : null;
+  const [, tick] = useState(0);
+  useEffect(() => { if (!since) return undefined; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [since]);
+  if (!n) return null;
+  const max = voiceLimit(c);
+  return (
+    <span className="vc-vrow-stat">
+      {since && <span className="vc-vrow-time" title="In use for">{fmtVoiceTime(serverNow() - since)}</span>}
+      <span className={`vc-vrow-count${max ? ' has-max' : ''}${max && n >= max ? ' full' : ''}`} title={max ? `${n} of ${max} people` : `${n} ${n === 1 ? 'person' : 'people'} in voice`}>
+        <span className="vc-vrow-n">{n}</span>{max ? <span className="vc-vrow-max">/{max}</span> : null}
+      </span>
+    </span>
+  );
+}
 
 // under a voice channel in the list: the people in it (speaking ring = how loud they are, while you're in a call)
 export function VoiceChannelUsers({ cid, sid, onUser }) {
