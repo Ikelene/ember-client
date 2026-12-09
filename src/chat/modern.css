@@ -153,7 +153,7 @@ html.vc-rounded .vc-tabs.inline button.add.on { background: transparent; color: 
 html.vc-rounded .vc-tabs button { font-size: 14.5px; font-weight: 500; padding: 12px 14px; }
 
 /* ── message list ── */
-html.vc-rounded .vc-msgs { padding: 18px 0 12px; }
+html.vc-rounded .vc-msgs { padding: 18px 0 34px; } /* the bottom leaves room for the typing line, which floats just above the composer, with a gap above it */
 html.vc-rounded .vc-msgs, html.vc-rounded .vc-pins, html.vc-rounded .vc-results { --av-k: 1; }
 html.vc-rounded .vc-msg { grid-template-columns: 58px minmax(0, 1fr); margin: 0 10px; padding: 3px 52px 3px 10px; border-radius: calc(9px * var(--rk, 1)); }
 html.vc-rounded .vc-msg.head { margin-top: var(--m-gap-msg, 14px); padding-top: 5px; }
