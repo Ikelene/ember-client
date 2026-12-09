@@ -18,6 +18,8 @@ export const TYPES = [
 // homeservers from before dynamic channels have Logs and Game server instead of Forum and Dynamic (GameServer.jsx is only for those)
 const NEW = ['forum', 'dynamic'], OLD = ['logs', 'game'];
 export const useDynamicUi = sid => useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.dynamic_ui);
+// the instance's discovery says it has system bots (ember-server PROTOCOL §14.4)
+export const useSystemBot = sid => useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.system_bot);
 export const typesFor = modern => TYPES.filter(t => !(modern ? OLD : NEW).includes(t.id));
 // the config a channel is saved with
 export const configFor = (type, config) => (type === 'text' || type === 'logs' ? (config.mode === 'cloudlink' ? { mode: 'cloudlink', url: config.url || '', room: config.room || '', username: config.username || '' } : {}) : type === 'dynamic' ? { plugin: config.plugin || null } : config);

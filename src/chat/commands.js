@@ -1,6 +1,7 @@
 import { Bot } from 'lucide-react';
 import { getState, sendInteraction, toast, errorText } from './store.js';
 import { isInst } from './ids.js';
+import { systemFirst } from './botOrder.js';
 
 export const T = { SUB: 1, GROUP: 2, STRING: 3, INTEGER: 4, BOOLEAN: 5, USER: 6, CHANNEL: 7, ROLE: 8, MENTIONABLE: 9, NUMBER: 10, ATTACHMENT: 11 };
 
@@ -34,13 +35,13 @@ export function matchEntries(entries, query) {
   const bestOfBot = new Map();
   for (const x of scored) bestOfBot.set(x.e.bot.id, Math.min(bestOfBot.get(x.e.bot.id) ?? 9, x.r));
   return scored
-    .sort((a, b) => bestOfBot.get(a.e.bot.id) - bestOfBot.get(b.e.bot.id) || a.e.bot.username.localeCompare(b.e.bot.username) || a.r - b.r || a.e.label.localeCompare(b.e.label))
+    .sort((a, b) => systemFirst(a.e.bot, b.e.bot) || bestOfBot.get(a.e.bot.id) - bestOfBot.get(b.e.bot.id) || a.e.bot.username.localeCompare(b.e.bot.username) || a.r - b.r || a.e.label.localeCompare(b.e.label))
     .slice(0, 30).map(x => x.e);
 }
 export const menuCommands = (data, type) => {
   const bots = new Map((data?.bots || []).map(b => [b.id, b]));
   return (data?.commands || []).filter(c => c.type === type && bots.has(c.bot)).map(c => ({ cmd: c, bot: bots.get(c.bot) }))
-    .sort((a, b) => a.bot.username.localeCompare(b.bot.username) || a.cmd.name.localeCompare(b.cmd.name));
+    .sort((a, b) => systemFirst(a.bot, b.bot) || a.bot.username.localeCompare(b.bot.username) || a.cmd.name.localeCompare(b.cmd.name));
 };
 export const interactionError = e => {
   if (e?.message === 'bad_option') return `${e.option}: ${e.reason}.`;

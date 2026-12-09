@@ -15,8 +15,10 @@ import './Bots.css';
 import { pictureAccept } from './accept.js';
 import { useAddTargets, addBotToServer, errText } from './bots.js';
 
-export function BotTag({ small, verified }) {
+export function BotTag({ small, verified, system }) {
   const z = small ? 13 : 15;
+  // a server's system bot posts as the server: a SERVER tag instead of the BOT one
+  if (system) return <span className={`vc-bot-tag vc-sys-tag${small ? ' sm' : ''}`} title="This server's own commands" aria-label="Server"><Server size={z - 2} />SERVER</span>;
   return (
     <span className={`vc-bot-tag${small ? ' sm' : ''}${verified ? ' ver' : ''}`}>
       <span className="vc-bot-ico" title="Bot - an automated account" aria-label="Bot"><Bot size={z} /></span>

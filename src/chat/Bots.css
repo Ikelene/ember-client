@@ -3,6 +3,14 @@
 .vc-bot-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; vertical-align: -2px; }
 .vc-bot-ico { display: inline-flex; color: var(--accent); }
 h2 .vc-bot-tag, .pe-name .vc-bot-tag { vertical-align: 0; }
+/* a server's system bot: the SERVER tag, and its name / picture are not clickable (no profile) */
+.vc-sys-tag { gap: 3px; padding: 0 4px; border: 1px solid var(--accent); color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .06em; line-height: 14px; text-transform: uppercase; }
+.vc-sys-tag.sm { font-size: 9.5px; line-height: 13px; }
+.vc-msg-name.sys, .vc-msg-av.sys { cursor: default; }
+.sbot-perms { margin-top: 14px; }
+.sbot-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sbot-dot { width: 9px; height: 9px; background: #5a5a62; display: inline-block; }
+.sbot-dot.on { background: #43b581; }
 .vc-addbot { position: relative; display: inline-flex; }
 .vc-addbot-menu { position: fixed; z-index: 3400; width: 260px; max-height: 300px; overflow-y: auto; padding: 6px; background: linear-gradient(180deg, #19191c, #141416); border: 1px solid var(--border-2); box-shadow: 0 14px 40px rgba(0, 0, 0, .6); }
 .vc-addbot-head { padding: 4px 6px 6px; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }

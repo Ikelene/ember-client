@@ -34,6 +34,7 @@ import { ChartBar } from 'lucide-react';
 import { Badge as PluginBadge } from './dynamic/Parts.jsx';
 import { PluginIcon } from './dynamic/icons.jsx';
 import { BotTag } from './Bots.jsx';
+import { systemFirst } from './botOrder.js';
 import { AliasMark } from './Alias.jsx';
 import { aliasOf, replyAliasOf, aliasKey, aliasFace, isUnmarked, aliasMemberOf } from './aliases.js';
 import { CommandPicker, CommandBar, MessageComponents, InteractionLine, Thinking, EphemeralNote } from './Commands.jsx';
@@ -471,7 +472,8 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   const alias = aliasOf(m);
   const unmarked = isUnmarked(alias);
   const aliasMember = useFace(useMemo(() => { const a = aliasMemberOf(alias); return a && m.inst ? { ...a, inst: m.inst } : a; }, [alias?.member, m.inst])); // eslint-disable-line react-hooks/exhaustive-deps
-  const onUser = (name, el) => (aliasMember
+  const sysAuthor = !!m.author?.system; // a server's system bot: it is the server talking, there is no profile to open
+  const onUser = (name, el) => (sysAuthor ? undefined : aliasMember
     ? openUser(aliasMember.username, el, 'right', m.inst ? { ...alias.member, inst: m.inst } : undefined)
     : openUser(name, el, 'right', m.inst ? (alias && !unmarked ? { ...m.author, alias_name: alias.name } : m.author) : undefined));
   const author = useFace(m.author); // a Nookara person on an instance: their live Nookara picture / colour / rank
@@ -568,7 +570,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   }
   const openMsgMenu = e => {
     if (e.target.closest('textarea, input, [contenteditable]') || m.pending) return;
-        if (!hook && e.target.closest('.vc-msg-av, .vc-msg-name')) { const el = e.target.closest('.vc-msg-av, .vc-msg-name'); userMenu(e, aliasMember?.username || name, { sid: view.sid, onProfile: () => onUser(name, el) }); return; }
+        if (!hook && !sysAuthor && e.target.closest('.vc-msg-av, .vc-msg-name')) { const el = e.target.closest('.vc-msg-av, .vc-msg-name'); userMenu(e, aliasMember?.username || name, { sid: view.sid, onProfile: () => onUser(name, el) }); return; }
         if (m.ephemeral) { openMenu(e, [{ label: 'Dismiss message', icon: X, onClick: () => dismissEphemeral(view, m) }]); return; }
         const reactionAnchor = rootRef.current.getBoundingClientRect();
         messageMenu(e, m, view, {
@@ -612,7 +614,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
       <InteractionLine m={m} sid={view.sid} onUser={onUser} />
       {head ? (
         hook ? <span className="vc-msg-av hook">{m.author.pfp ? <img src={m.author.pfp} alt="" /> : m.author.bridge ? <span className="vc-av-l">{(m.author.username || '?')[0].toUpperCase()}</span> : <Webhook size={20} />}</span>
-          : <button type="button" className="vc-msg-av" onClick={e => onUser(name, e.currentTarget)}><Avatar user={blockedAuthor ? blockedFace(author) : distrust === 'bad' ? { ...author, pfp: null } : aliasFace(alias, author, aliasMember)} size={40} /></button>
+          : <button type="button" className={`vc-msg-av${sysAuthor ? ' sys' : ''}`} onClick={e => onUser(name, e.currentTarget)}><Avatar user={blockedAuthor ? blockedFace(author) : distrust === 'bad' ? { ...author, pfp: null } : aliasFace(alias, author, aliasMember)} size={40} /></button>
       ) : (
         <span className="vc-msg-gut">{timeOf(m.created_at)}</span>
       )}
@@ -622,8 +624,8 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
             {hook ? <><span className="vc-msg-name hook" style={m.app?.color ? { color: m.app.color } : undefined}>{name}</span>{m.app ? <><span className="vc-app-tag" title={`Posted by the plugin ${m.app.plugin || m.app.name}`}>{m.app.name || 'PLUGIN'}</span>{m.app.badges?.length > 0 && <span className="dy-badges name">{m.app.badges.map((b, i) => <PluginBadge key={i} b={b} />)}</span>}</> : m.author.staff ? <><span className="vc-app-tag staff">STAFF</span>{m.staffBy && <small className="vc-staff-by">sent by {m.staffBy} (only staff see this)</small>}</> : m.author.bridge === 'cloudlink' ? <><span className="vc-app-tag cl" title="This message came in over the channel's CloudLink bridge.">CLOUDLINK</span>{m.author.bridge_from && <span className="vc-game-tag" title="The chat it came from before CloudLink">{m.author.bridge_from}</span>}</> : m.author.bridge ? <><span className="vc-plat-tag" title={m.author.bridge === 'minecraft' ? 'Sent from the linked Minecraft server.' : m.author.bridge === 'matrix' ? 'This message was sent from the linked Matrix room.' : `This message was sent from the linked ${PLATFORM_NAMES[m.author.bridge] || m.author.bridge} community.`}><PlatformIcon p={m.author.bridge} size={16} /></span>{m.author.bridge_from && <span className="vc-game-tag" title="The server it was sent from">{m.author.bridge_from}</span>}</> : <span className="vc-app-tag">APP</span>}</> : <>
             {blockedAuthor
               ? <><button type="button" className="vc-msg-name vc-blocked-name" onClick={e => onUser(name, e.currentTarget)}>{BLOCKED_NAME}</button><BlockedMark /></>
-              : <><button type="button" className="vc-msg-name" style={colorFrom(nameKey) && distrust !== 'bad' ? { color: colorFrom(nameKey) } : undefined} onClick={e => onUser(name, e.currentTarget)} title={!alias && shown !== (ctx?.handleOf?.(name) || name) ? `@${tilde(ctx?.handleOf?.(name) || name)}` : undefined}>{alias ? alias.name : shown || name}</button>
-                {alias && !unmarked ? <AliasMark alias={alias} by={author} /> : <NameDecor sid={view.sid} user={aliasMember || author} />}</>}{m.author?.bot && !unmarked && <BotTag verified={!!m.author.verified} />}<SigBadge m={m} />{m.via && <ViaBadge via={m.via} inst={m.inst} />}</>}
+              : <><button type="button" className={`vc-msg-name${sysAuthor ? ' sys' : ''}`} style={colorFrom(nameKey) && distrust !== 'bad' ? { color: colorFrom(nameKey) } : undefined} onClick={e => onUser(name, e.currentTarget)} title={!alias && shown !== (ctx?.handleOf?.(name) || name) ? `@${tilde(ctx?.handleOf?.(name) || name)}` : undefined}>{alias ? alias.name : shown || name}</button>
+                {alias && !unmarked ? <AliasMark alias={alias} by={author} /> : <NameDecor sid={view.sid} user={aliasMember || author} />}</>}{m.author?.bot && !unmarked && <BotTag verified={!!m.author.verified} system={sysAuthor} />}<SigBadge m={m} />{m.via && <ViaBadge via={m.via} inst={m.inst} />}</>}
             {pronouns && <span className="vc-pronouns" title="Pronouns">{pronouns}</span>}
             <span className="vc-time" title={new Date(m.created_at).toLocaleString()}>{stampOf(m.created_at)}</span>
             {m.pinned && <span className="vc-pinned-mark" title="Pinned"><Pin size={12} /></span>}
@@ -1050,7 +1052,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const slashQ = !cmd && text.startsWith('/') && !/\n|^\/\s/.test(text) ? text.slice(1) : null;
   // the bot rail on the left of the slash popup: null = every bot
   const [cbot, setCbot] = useState(null);
-  const cbots = useMemo(() => [...new Map(centries.map(en => [en.bot.id, en.bot])).values()].sort((a, b) => a.username.localeCompare(b.username)), [centries]);
+  const cbots = useMemo(() => [...new Map(centries.map(en => [en.bot.id, en.bot])).values()].sort((a, b) => systemFirst(a, b) || a.username.localeCompare(b.username)), [centries]);
   const cbotOn = cbot && cbots.some(b => b.id === cbot) ? cbot : null;
   useEffect(() => { if (slashQ == null && cbot) setCbot(null); }, [slashQ == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const citems = useMemo(() => (slashQ == null ? [] : matchEntries(cbotOn ? centries.filter(en => en.bot.id === cbotOn) : centries, slashQ)), [slashQ, centries, cbotOn]);

@@ -445,6 +445,7 @@ const ACTION_TEXT = {
   message_delete: 'deleted a message by', message_pin: 'pinned a message in', message_unpin: 'unpinned a message in', automod_block: 'blocked a message by',
   spam_pause: 'paused', report_resolve: 'resolved a report about', report_dismiss: 'dismissed a report about', report_reopen: 'reopened a report about',
   server_update: 'changed the server', settings_update: 'changed the settings', unmarked_aliases_update: 'changed unmarked aliases', invite_create: 'created an invite', invite_delete: 'deleted an invite',
+  system_bot_create: 'made the system bot of', system_bot_token: 'made a new token for the system bot of', system_bot_update: 'changed the permissions of the system bot of', system_bot_delete: 'deleted the system bot of',
   emoji_create: 'added the emoji', emoji_rename: 'renamed the emoji', emoji_delete: 'deleted the emoji',
 };
 const actionName = a => (ACTION_TEXT[a] || a.replace(/_/g, ' ')).replace(/^./, c => c.toUpperCase());
