@@ -827,7 +827,13 @@ label.btn.disabled { pointer-events: none; }
 .vc-picker-tabs button { flex: 1; padding: 9px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; }
 .vc-picker-tabs button.on { color: #fff; border-bottom-color: var(--accent); }
 .vc-picker-body { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: vc-fade .2s; }
-.vc-picker-search { margin: 8px; }
+.vc-picker-search { margin: 8px; gap: 8px; padding: 0 12px 0 10px; height: 38px; border: 1px solid var(--border-2); color: var(--muted); box-shadow: none; }
+.vc-picker-search:focus-within { border-color: var(--accent); box-shadow: none; }
+.vc-picker-search input { height: 100%; padding: 0; font-size: 13.5px; }
+.vc-picker-search .vc-klipy-logo { margin-left: 6px; }
+html.vc-rounded .vc-search.vc-picker-search { margin: 8px; height: 42px; padding: 0 14px 0 12px; border: 1px solid transparent; }
+html.vc-rounded .vc-search.vc-picker-search:focus-within { border-color: var(--accent); box-shadow: none; }
+html.vc-rounded .vc-search.vc-picker-search input { height: 100%; font-size: 15px; }
 .vc-picker-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: #2a2a30 transparent; }
 .vc-gif-grid { columns: 2 130px; column-gap: 6px; }
 .vc-gif-tile { position: relative; display: block; width: 100%; margin: 0 0 6px; padding: 0; break-inside: avoid; background: #0a0a0c; border: 1px solid var(--border); cursor: pointer; overflow: hidden; min-height: 60px; }
