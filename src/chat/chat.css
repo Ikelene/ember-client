@@ -3224,3 +3224,12 @@ html.vc-rounded .vc-pc-acts.stacked .vc-pc-act-stack::before, html.vc-rounded .v
 /* selected text: white in the app (the homepage uses Ember red); light themes get a soft dark one so it still shows. Ikelene 2026-12-09 */
 ::selection { background: rgba(255, 255, 255, .9); color: #111113; }
 html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
+
+/* installed as an app (PWA) on a phone: Android draws it edge to edge, under the status bar and the navigation bar.
+   Keep Ember between them (index.html asks for viewport-fit=cover, so the insets are known). Ikelene 2026-12-09 */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .vc { box-sizing: border-box; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: #0b0b0d; }
+  .vc .vc-picker-dock { padding-bottom: 0; } /* (.vc already keeps clear of the navigation bar) */
+  .vc-left { top: env(safe-area-inset-top, 0px) !important; bottom: env(safe-area-inset-bottom, 0px) !important; } /* (the phone drawer is fixed: same gap) */
+  .vc-mv { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
