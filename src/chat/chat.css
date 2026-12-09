@@ -3180,3 +3180,37 @@ html.vc-light .vc-pop > .vc-pc { background: var(--surface); }
 html.vc-light .vc-pc .vc-pc-btn.msg { background: var(--surface-2); }
 .vc-pc .vc-pc-btn > svg { width: 14px; height: 14px; }
 .vc-pc .vc-pc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── the small profile card, tighter (Ikelene 2026-12-09) ── */
+.vc-pc .pe-body { gap: 10px; }
+/* badges a little smaller; past five: "+2 other badges" */
+.vc-pc .vc-pc-badges { gap: 5px; align-items: center; }
+.vc-pc .vc-pc-badge, .vc-pc .vc-pc-badge img { width: 24px; height: 24px; }
+.vc-pc-more-badges { height: 24px; padding: 0 8px; background: none; border: 1px solid var(--border); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.vc-pc-more-badges:not(:disabled):hover { color: var(--text); border-color: var(--border-2); }
+.vc-pc-more-badges:disabled { cursor: default; }
+/* About Me: two lines that fade out, then "Read more" */
+.vc-pc .vc-pc-bio.short { max-height: calc(2 * 1.5em); overflow: hidden; }
+.vc-pc .vc-pc-bio.short .pe-bio { font-size: 14px; line-height: 1.5; }
+.vc-pc .vc-pc-bio.faded { -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); mask-image: linear-gradient(to bottom, #000 40%, transparent); }
+.vc-pc .vc-pc-bio.open { max-height: 220px; overflow-y: auto; }
+.vc-pc-readmore { align-self: flex-start; margin-top: -2px; padding: 0; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.vc-pc-readmore:hover { text-decoration: underline; }
+/* one activity shown; more sit behind it as cards, "+1 more activity" opens the full profile */
+.vc-pc-acts { display: flex; flex-direction: column; }
+.vc-pc-act-stack { position: relative; }
+.vc-pc-act-stack > .vc-act { position: relative; z-index: 2; margin-top: 2px; }
+.vc-pc-acts.stacked .vc-pc-act-stack { margin-bottom: 10px; }
+.vc-pc-acts.stacked .vc-pc-act-stack::before, .vc-pc-acts.stacked .vc-pc-act-stack::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -5px; height: 20px; background: var(--box); border: 1px solid var(--border); z-index: 1; }
+.vc-pc-acts.stacked .vc-pc-act-stack::after { left: 16px; right: 16px; bottom: -10px; opacity: .55; z-index: 0; }
+.vc-pc-more-acts { align-self: center; margin-top: 4px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vc-pc-more-acts:not(:disabled):hover { color: var(--text); }
+.vc-pc-more-acts:disabled { cursor: default; }
+/* "Message @name" is a box you type in: Enter sends it in a DM with them */
+.vc-pc .vc-pc-quick { cursor: text; }
+.vc-pc .vc-pc-quick input { flex: 1; min-width: 0; height: 100%; padding: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px; }
+.vc-pc .vc-pc-quick input::placeholder { color: var(--muted); }
+.vc-pc .vc-pc-quick:focus-within { border-color: var(--border-2); background: #202025; }
+html.vc-light .vc-pc .vc-pc-quick:focus-within { background: var(--surface-3); }
+html.vc-rounded .vc-pc-more-badges { border-radius: 999px; }
+html.vc-rounded .vc-pc-acts.stacked .vc-pc-act-stack::before, html.vc-rounded .vc-pc-acts.stacked .vc-pc-act-stack::after { border-radius: 0 0 10px 10px; }

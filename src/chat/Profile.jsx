@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2, Music, Tv, Trophy, Radio, MoreHorizontal, Pencil, CalendarDays, LogIn, ShieldCheck, Crown, UserMinus, Ban, Link as LinkIcon, Plus, Headphones, Lock } from 'lucide-react';
 import { apiFetch, getToken } from '../api.js';
 import { BotTag, AddBotButton, TrustedIn } from './Bots.jsx';
+import { sendMessage } from './store.js';
 import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, memberRef, faceOf, botPresenceOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
 import { isInst, NOOKARA } from './ids.js';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
@@ -390,13 +391,19 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && extra.bot.bot.trusted_in != null && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
-          {(plain ? sub : subShown) && <div className="vc-card-sub">{plain ? sub : subShown}</div>}
+          {(plain ? sub : !presence?.activities?.length && subShown) && <div className="vc-card-sub">{plain ? sub : subShown}</div>}{/* (an activity's card is right below: no "Listening to" line too) */}
         </div>
         {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
         {badges.length > 0 && (
           <section className="vc-pc-sec" data-vpb-protect="">
             <div className="vc-sec-t">Badges</div>
-            <div className="vc-pc-badges">{badges.map(b => <span key={b.slug || b.name} className="vc-pc-badge" data-tip-badge={badgeTipData(b)}><img src={b.icon_url} alt={b.name} /></span>)}</div>
+            <div className="vc-pc-badges">
+              {badges.slice(0, BADGES_SHOWN).map(b => <span key={b.slug || b.name} className="vc-pc-badge" data-tip-badge={badgeTipData(b)}><img src={b.icon_url} alt={b.name} /></span>)}
+              {badges.length > BADGES_SHOWN && (
+                <button type="button" className="vc-pc-more-badges" data-tip={badges.slice(BADGES_SHOWN).map(b => b.name).join(', ')} disabled={!onExpand}
+                  onClick={() => onExpand?.(ref.current?.getBoundingClientRect())}>+{badges.length - BADGES_SHOWN} other badge{badges.length - BADGES_SHOWN === 1 ? '' : 's'}</button>
+              )}
+            </div>
           </section>
         )}
         {p?.private ? (
@@ -406,10 +413,19 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
             {bios.length > 0 && (
               <section className="vc-pc-sec">
                 <div className="vc-sec-t">About Me</div>
-                <div className="vc-pc-bio">{bios.map((t, i) => <BioText key={i} text={t} />)}</div>
+                <ShortBio bios={bios} onMore={onExpand ? () => onExpand(ref.current?.getBoundingClientRect()) : null} />
               </section>
             )}
-            {presence?.activities?.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} compact />)}
+            {presence?.activities?.length > 0 && (
+              <div className={`vc-pc-acts${presence.activities.length > 1 ? ' stacked' : ''}`}>
+                <div className="vc-pc-act-stack"><ActivityCard a={presence.activities[0]} compact /></div>
+                {presence.activities.length > 1 && (
+                  <button type="button" className="vc-pc-more-acts" disabled={!onExpand} onClick={() => onExpand?.(ref.current?.getBoundingClientRect())}>
+                    +{presence.activities.length - 1} more {presence.activities.length - 1 === 1 ? 'activity' : 'activities'}
+                  </button>
+                )}
+              </div>
+            )}
             {sid && <RoleChips sid={sid} username={username} max={4} />}
             <ManageFacts presence={plain ? null : presence} inst={instClients} member={plain ? member : null} />
           </>
@@ -432,11 +448,53 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
             {isMe
               ? <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); openProfileEditor(); }}><Pencil size={14} /> Edit profile</button>
               : extra?.bot ? <><AddBotButton username={vname} info={extra.bot} className="vc-pc-btn primary" /><MessageBotButton name={vname} who={who} info={extra.bot.bot} className="vc-pc-btn" size={14} onGo={onClose} /></>
-              : <button type="button" className="vc-pc-btn msg" onClick={() => { onClose?.(); go({ kind: 'dm', username: vname }); }}><MessageCircle size={14} /> <span>Message @{bigName === handle ? String(handle).split(/[~@]/)[0] : bigName}</span></button>}
+              : <QuickMessage username={vname} label={bigName === handle ? String(handle).split(/[~@]/)[0] : bigName} onGo={onClose} />}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+const BADGES_SHOWN = 5; // the rest: "+2 other badges" (the full profile has them all)
+// About Me on the small card: two lines, fading out, and "Read more" opens the full profile (or the rest, here, when there's none)
+function ShortBio({ bios, onMore }) {
+  const box = useRef(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    el.querySelectorAll('img').forEach(i => i.addEventListener('load', check, { once: true }));
+    return () => ro?.disconnect();
+  }, [bios.join('|')]);
+  return (
+    <>
+      <div ref={box} className={`vc-pc-bio${open ? ' open' : ' short'}${long && !open ? ' faded' : ''}`}>{bios.map((t, i) => <BioText key={i} text={t} />)}</div>
+      {long && !open && <button type="button" className="vc-pc-readmore" onClick={() => (onMore ? onMore() : setOpen(true))}>Read more</button>}
+    </>
+  );
+}
+// "Message @name" you can type in: Enter opens the DM with them and sends it (an empty Enter just opens the DM)
+function QuickMessage({ username, label, onGo }) {
+  const [text, setText] = useState('');
+  const send = () => {
+    const t = text.trim();
+    onGo?.();
+    go({ kind: 'dm', username });
+    if (t) setTimeout(() => sendMessage({ kind: 'dm', username }, t), 0);
+    setText('');
+  };
+  return (
+    <label className="vc-pc-btn msg vc-pc-quick">
+      <MessageCircle size={14} />
+      <input value={text} onChange={e => setText(e.target.value)} placeholder={`Message @${label}`} aria-label={`Message @${label}`} maxLength={4000}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+    </label>
   );
 }
 
