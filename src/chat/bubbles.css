@@ -1,0 +1,82 @@
+/* Bubbles: Settings > Design > Messages (look.js msgStyle 'bubbles' puts .vc-bubbles on <html>). Ikelene 2026-12-09
+   Chat bubbles in Ember's own colours: everyone else on the left with their picture, yours on the right with an accent tint.
+   Works on Modern and Classic. Corners follow the radius setting (--rk; Classic has none, so it stays square).
+   The :root prefix with the class twice is only there to beat modern.css / light.css (html.vc-rounded.vc-light .vc-msg.hov). */
+
+:root.vc-bubbles.vc-bubbles {
+  --bb-r: calc(16px * var(--rk, 0));
+  --bb-r-tight: calc(5px * var(--rk, 0));
+  --bb-other: var(--m-raised, #1c1c20);
+  --bb-mine: color-mix(in srgb, var(--accent, #e0263c) 16%, var(--m-raised, #1c1c20));
+  --bb-line: color-mix(in srgb, var(--m-text-color, #fff) 7%, transparent);
+}
+
+/* rows: no row highlight, the bubble is the message */
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys) { padding-right: 16px; }
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys):hover,
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys).hov,
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys).editing,
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys).mention { background: transparent; box-shadow: none; }
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys):not(.head) { padding-top: 1px; padding-bottom: 1px; }
+
+/* the bubble */
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys) .vc-msg-main {
+  justify-self: start; width: fit-content; max-width: min(75%, 640px);
+  padding: 7px 12px 8px; background: var(--bb-other); border: 1px solid var(--bb-line); border-radius: var(--bb-r);
+  transition: background .12s, border-color .12s;
+}
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys):hover .vc-msg-main,
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys).hov .vc-msg-main { border-color: color-mix(in srgb, var(--m-text-color, #fff) 14%, transparent); }
+:root.vc-bubbles.vc-bubbles .vc-msg.editing .vc-msg-main { width: min(640px, 100%); max-width: 100%; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mention .vc-msg-main { background: color-mix(in srgb, var(--m-mention, #e0b25a) 14%, var(--bb-other)); border-color: color-mix(in srgb, var(--m-mention, #e0b25a) 55%, transparent); }
+:root.vc-bubbles.vc-bubbles .vc-msg-head { margin-bottom: 1px; }
+:root.vc-bubbles.vc-bubbles .vc-msg-main .vc-text { min-width: 0; }
+
+/* a run of messages from one person: the corners on the picture's side tighten so the bubbles read as one stack */
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys):not(.mine):not(.head) .vc-msg-main { border-top-left-radius: var(--bb-r-tight); }
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys):not(.mine):has(+ .vc-msg:not(.head):not(.vc-sys)) .vc-msg-main { border-bottom-left-radius: var(--bb-r-tight); }
+
+/* what's inside stays inside */
+:root.vc-bubbles.vc-bubbles .vc-msg-main img,
+:root.vc-bubbles.vc-bubbles .vc-msg-main video,
+:root.vc-bubbles.vc-bubbles .vc-msg-main .vc-embed { max-width: 100%; }
+:root.vc-bubbles.vc-bubbles .vc-msg-main .vc-embed { background: color-mix(in srgb, #000 18%, transparent); }
+
+/* ── mine: on the right, tinted, no picture or name ── */
+:root.vc-bubbles.vc-bubbles .vc-msg.mine { grid-template-columns: minmax(0, 1fr); padding-left: 56px; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine > .vc-msg-av,
+:root.vc-bubbles.vc-bubbles .vc-msg.mine > .vc-msg-gut { display: none; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-msg-main { grid-column: 1; justify-self: end; background: var(--bb-mine); border-color: color-mix(in srgb, var(--accent, #e0263c) 22%, transparent); }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine:not(.head) .vc-msg-main { border-top-right-radius: var(--bb-r-tight); }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine:has(+ .vc-msg.mine:not(.head)) .vc-msg-main { border-bottom-right-radius: var(--bb-r-tight); }
+/* mine has no name line: the time (and pin) sit just left of the bubble, shown on hover, so a short message stays one line tall */
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-msg-main { position: relative; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-msg-head { position: absolute; right: calc(100% + 8px); bottom: 6px; margin: 0; gap: 6px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine:hover .vc-msg-head,
+:root.vc-bubbles.vc-bubbles .vc-msg.mine.hov .vc-msg-head { opacity: 1; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-msg-head > :not(.vc-time):not(.vc-pinned-mark) { display: none; }
+/* (a run of mine shows its time on hover, inside the bubble's corner) */
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-reacts { justify-content: flex-end; }
+
+/* reply and command lines sit over the bubble they belong to */
+:root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys) > .vc-reply-to { padding-left: 64px; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine > .vc-reply-to { justify-content: flex-end; padding-left: 0; padding-right: 14px; }
+:root.vc-bubbles.vc-bubbles .vc-msg.mine > .vc-reply-to .vc-reply-line { left: auto; right: -2px; border-left: 0; border-right: 2px solid var(--border-2); }
+
+/* the hover toolbar: other people's on the right as always, mine on the left so it doesn't cover the bubble */
+:root.vc-bubbles.vc-bubbles .vc-msg.mine .vc-tools { right: auto; left: 18px; }
+
+/* Classic has no --m-* colours: plain dark greys */
+:root.vc-bubbles.vc-bubbles:not(.vc-rounded) .vc-msg:not(.vc-sys) .vc-msg-main { background: #1a1a1e; border-color: #26262c; }
+:root.vc-bubbles.vc-bubbles:not(.vc-rounded) .vc-msg.mine .vc-msg-main { background: color-mix(in srgb, var(--accent, #e0263c) 16%, #1a1a1e); }
+
+/* light themes: a touch of shade so white bubbles show on white */
+:root.vc-bubbles.vc-bubbles.vc-light { --bb-line: rgba(0, 0, 0, .09); --bb-mine: color-mix(in srgb, var(--accent, #c94f8a) 14%, var(--m-raised, #f3f3f6)); }
+:root.vc-bubbles.vc-bubbles.vc-light .vc-msg-main .vc-embed { background: rgba(0, 0, 0, .04); }
+
+/* phones: a bit wider, a bit less inset */
+@media (max-width: 720px) {
+  :root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys) .vc-msg-main { max-width: 85%; }
+  :root.vc-bubbles.vc-bubbles .vc-msg:not(.vc-sys) { padding-right: 8px; }
+  :root.vc-bubbles.vc-bubbles .vc-msg.mine { padding-left: 32px; }
+}

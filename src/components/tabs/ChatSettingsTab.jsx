@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Bell, Gamepad2, LogOut, ShieldCheck, MessagesSquare, Volume2, Pause, Play, Radio, Power, PanelBottomClose, Minimize2 } from 'lucide-react';
 import SoundsPage from '../../chat/settings/SoundsPage.jsx';
 import { getDesign, setDesign, subscribeDesign , effectiveDesign } from '../../chat/design.js';
+import { getLook, setLook, subscribeLook } from '../../chat/look.js';
 import { useRadio, setRadioVolume, toggleRadioPause } from '../../chat/radio.js';
 // settings preview of the new-message sound (same files as chat/store.js)
 function previewNotifySound(kind) {
@@ -137,6 +138,8 @@ const RADIO_DEFAULT = 'https://www.clubfmserver.be/pink.mp3';
 export function DesignSettings() {
   const [d, setD] = useState(() => effectiveDesign());
   useEffect(() => subscribeDesign(() => setD(effectiveDesign())), []);
+  const [style, setStyle] = useState(() => getLook().msgStyle || 'ember');
+  useEffect(() => subscribeLook(l => setStyle(l.msgStyle || 'ember')), []);
   return (
     <div className="card vl-rise" style={{ '--i': 0 }}>
       <div className="card-header"><span className="card-title">Design</span></div>
@@ -145,6 +148,12 @@ export function DesignSettings() {
           <div className="cs-text"><b>Look</b><span>Modern: bigger, softer and roomier, with themes, fonts and more under Look &amp; feel. Classic: the original sharp-cornered Ember. Saved on this device.</span></div>
           <div className="cs-seg">
             {[['rounded', 'Modern'], ['square', 'Classic']].map(([v, l]) => <button type="button" key={v} className={d === v ? 'on' : ''} aria-pressed={d === v} onClick={() => setDesign(v)}>{l}</button>)}
+          </div>
+        </div>
+        <div className="cs-row">
+          <div className="cs-text"><b>Messages</b><span>Ember: messages in rows with the name above, as always. Bubbles: chat bubbles, yours on the right and everyone else's on the left. Saved on this device.</span></div>
+          <div className="cs-seg">
+            {[['ember', 'Ember'], ['bubbles', 'Bubbles']].map(([v, l]) => <button type="button" key={v} className={style === v ? 'on' : ''} aria-pressed={style === v} onClick={() => setLook({ msgStyle: v })}>{l}</button>)}
           </div>
         </div>
       </div>

@@ -633,7 +633,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   if (blockedAuthor && blockMode === 'hide') return null;
   const name = m.author?.username || 'Unknown';
   return (
-    <div className={`vc-msg${head ? ' head' : ''}${m.pending ? ' pending' : ''}${m.failed ? ' failed' : ''}${mentionsMe ? ' mention' : ''}${editing ? ' editing' : ''} ${hovered ? ' hov' : ''} ${fresh === 'live' ? (isMineMsg(m) ? 'vc-in-mine' : 'vc-in-live') : fresh === 'done' ? '' : 'vl-in'}`} data-id={m.id}
+    <div className={`vc-msg${head ? ' head' : ''}${m.pending ? ' pending' : ''}${m.failed ? ' failed' : ''}${mentionsMe ? ' mention' : ''}${editing ? ' editing' : ''}${mine ? ' mine' : ''} ${hovered ? ' hov' : ''} ${fresh === 'live' ? (isMineMsg(m) ? 'vc-in-mine' : 'vc-in-live') : fresh === 'done' ? '' : 'vl-in'}`} data-id={m.id}
       ref={rootRef} onContextMenu={e => openMsgMenu(e)} {...swipe}>
       {m.statusReply && (
         <div className="vc-reply-to vc-status-reply">

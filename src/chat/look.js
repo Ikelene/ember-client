@@ -43,6 +43,7 @@ export const DEFAULT_LOOK = {
   theme: 'dark', bg: '', panel: '', text: '', accent: '', mention: '',
   radius: 'small', textSize: 15.5, font: 'manrope', density: 'compact', emoji: 'default', hideScroll: false, // (small / compact since 2026-12-08, emoji back to Medium 2026-12-09)
   recentPosters: true, clientIcons: true, blocked: 'button',
+  msgStyle: 'ember', // 'ember' (rows, as always) or 'bubbles' (chat bubbles, yours on the right): Settings > Design. Ikelene 2026-12-09
 };
 
 const subs = new Set();
@@ -112,6 +113,7 @@ function writeLook() {
   const L = getLook();
   // behaviour, both looks
   root.classList.toggle('vc-no-client-icons', !L.clientIcons);
+  root.classList.toggle('vc-bubbles', L.msgStyle === 'bubbles');
   if (!modern) {
     VARS.forEach(v => root.style.removeProperty(v));
     body?.style.removeProperty('--accent'); body?.style.removeProperty('--accent-dim');

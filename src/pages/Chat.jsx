@@ -101,6 +101,7 @@ import '../chat/modern.css';
 import '../chat/panel.css';
 import '../chat/inbox.css';
 import '../chat/light.css';
+import '../chat/bubbles.css';
 import '../chat/boot.css';
 import { MaskIcon } from '../chat/Alias.jsx';
 import { aliasOf, shownName } from '../chat/aliases.js';
