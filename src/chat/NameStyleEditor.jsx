@@ -6,7 +6,7 @@
 // tr(key, english, vars): the site passes its translations, Ember plain English.
 import { useRef, useState } from 'react';
 import { Lock, Minus, Plus, RotateCcw, Trash2, Upload, Video } from 'lucide-react';
-import { NAME_FONTS, NAME_EFFECTS, EFFECT_LABELS, LookName, VideoBg, lookOf, gradientCss } from './nameLook.jsx';
+import { NAME_FONTS, FREE_FONTS, NAME_EFFECTS, EFFECT_LABELS, LookName, VideoBg, lookOf, gradientCss } from './nameLook.jsx';
 
 const en = (k, s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '') : s);
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -44,8 +44,12 @@ export function NameStyleEditor({ value, onChange, color, name, pro, tr = en }) 
         </button>
         {Object.entries(NAME_FONTS).map(([n]) => {
           const look = lookOf({ name_font: { name: n } });
+          const shut = !pro && !FREE_FONTS.has(n); // (a Pro font, and no Pro: shown with a lock, hover says how to get it)
           return (
-            <button key={n} type="button" role="option" aria-selected={fontName === n} className={`nk-font-opt${fontName === n ? ' on' : ''}`} onClick={() => set({ name_font: n })} title={n}>
+            <button key={n} type="button" role="option" aria-selected={fontName === n} aria-disabled={shut || undefined}
+              className={`nk-font-opt${fontName === n ? ' on' : ''}${shut ? ' locked' : ''}`} onClick={() => { if (!shut) set({ name_font: n }); }}
+              title={shut ? tr('me.profile.name_style.font_locked', '{font} comes with Nookara Pro. Get Pro to unlock every font.', { font: n }) : n}>
+              {shut && <Lock size={12} className="nk-font-lock" aria-hidden="true" />}
               <LookName look={look} className="nk-font-sample">{(name || 'Aa').slice(0, 10)}</LookName><small>{n}</small>
             </button>
           );

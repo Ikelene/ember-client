@@ -57,6 +57,10 @@
 .nk-font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; padding-right: 2px; }
 .nk-font-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 8px 10px; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); color: var(--text, #e7e7ea); cursor: pointer; text-align: left; font: inherit; }
 .nk-font-opt:hover { border-color: var(--border-2, #45454f); }
+.nk-font-opt { position: relative; }
+.nk-font-opt.locked { cursor: not-allowed; }
+.nk-font-opt.locked .nk-font-sample, .nk-font-opt.locked small { opacity: .5; }
+.nk-font-lock { position: absolute; top: 7px; right: 7px; color: var(--text-dim, #a1a1aa); }
 .nk-font-opt.on { border-color: var(--accent, #9d8ad1); box-shadow: inset 0 0 0 1px var(--accent, #9d8ad1); }
 .nk-font-sample { font-size: 17px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nk-font-opt small { font-size: 10.5px; color: var(--text-dim, #71717a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

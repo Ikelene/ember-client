@@ -6,17 +6,20 @@
 import { useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import './nameLook.css';
 
-// name -> [file id, size against the usual name size (rows stay the same height), weight]
+// name -> [file id, size against the usual name size (rows stay the same height), weight]. In the server's order: the free
+// ones first (FREE_FONTS), Nookara Pro unlocks the rest
 export const NAME_FONTS = {
-  'Fredoka': ['fredoka', 1.0, 600], 'Pacifico': ['pacifico', 0.92, 400], 'Press Start 2P': ['press-start-2p', 0.62, 400],
+  'Fredoka': ['fredoka', 1.0, 600], 'Comfortaa': ['comfortaa', 0.98, 700], 'Space Mono': ['space-mono', 0.92, 700],
+  'Pacifico': ['pacifico', 0.92, 400], 'Press Start 2P': ['press-start-2p', 0.62, 400],
   'Orbitron': ['orbitron', 0.9, 700], 'Righteous': ['righteous', 1.0, 400], 'Bungee': ['bungee', 0.86, 400],
   'Caveat': ['caveat', 1.25, 700], 'Lobster': ['lobster', 1.02, 400], 'Silkscreen': ['silkscreen', 0.9, 400],
-  'Audiowide': ['audiowide', 0.9, 400], 'Comfortaa': ['comfortaa', 0.98, 700], 'Permanent Marker': ['permanent-marker', 0.98, 400],
+  'Audiowide': ['audiowide', 0.9, 400], 'Permanent Marker': ['permanent-marker', 0.98, 400],
   'Major Mono Display': ['major-mono-display', 0.88, 400], 'Rubik Glitch': ['rubik-glitch', 0.94, 400], 'Cinzel': ['cinzel', 0.98, 700],
   'Satisfy': ['satisfy', 1.12, 400], 'VT323': ['vt323', 1.3, 400], 'Bangers': ['bangers', 1.08, 400],
   'Creepster': ['creepster', 1.05, 400], 'Unbounded': ['unbounded', 0.85, 600], 'Grenze Gotisch': ['grenze-gotisch', 1.08, 600],
-  'Monoton': ['monoton', 0.82, 400], 'Syne': ['syne', 1.0, 700], 'Space Mono': ['space-mono', 0.92, 700],
+  'Monoton': ['monoton', 0.82, 400], 'Syne': ['syne', 1.0, 700],
 };
+export const FREE_FONTS = new Set(['Fredoka', 'Comfortaa', 'Space Mono']);
 export const NAME_EFFECTS = ['shimmer', 'wave', 'glow', 'bounce', 'slide'];
 export const EFFECT_LABELS = { shimmer: 'Shimmer', wave: 'Wave', glow: 'Glow pulse', bounce: 'Bounce', slide: 'Gradient slide' };
 const CDN = 'https://cdn.nookara.cc/uploads/fonts/names/';
@@ -26,6 +29,7 @@ export const nookaraUrl = u => { try { const x = new URL(u); return x.protocol =
 
 const loading = new Map(); // family -> Promise
 export function nameFont(v) {
+  if (v && typeof v === 'object' && v.locked) return null; // (your own Pro font after Pro ended: shown as plain)
   const name = v && typeof v === 'object' ? v.name : v;
   const f = typeof name === 'string' ? NAME_FONTS[name] : null;
   if (!f) return null;

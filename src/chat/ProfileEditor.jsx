@@ -216,7 +216,7 @@ function Editor({ user, reload, presence, onDirty }) {
         setShake(n => n + 1); setSaving(false); reload().catch(() => {});
         return;
       }
-      const m = { bio_too_long: `Bio too long (max ${bioLimit} characters).`, bio_too_many_emojis: `Bios can have at most ${BIO_EMOJI_MAX} custom emojis.`, invalid_website: "That website link doesn't look right - use something like https://your-site.com", website_blocked_domain: "That website is on Nookara's blocked list.", bio_blocked_domain: `Your bio links to ${e.domain || 'a site'}, which is on Nookara's blocked list.`, pro_only: 'Gradient names come with Nookara Pro.', invalid_gradient: 'Gradients need 2 to 5 colours.', unknown_font: "That font isn't one of Nookara's.", unknown_effect: "That animation isn't one of Nookara's." };
+      const m = { bio_too_long: `Bio too long (max ${bioLimit} characters).`, bio_too_many_emojis: `Bios can have at most ${BIO_EMOJI_MAX} custom emojis.`, invalid_website: "That website link doesn't look right - use something like https://your-site.com", website_blocked_domain: "That website is on Nookara's blocked list.", bio_blocked_domain: `Your bio links to ${e.domain || 'a site'}, which is on Nookara's blocked list.`, pro_only: e.feature === 'name_font' ? 'That font comes with Nookara Pro.' : 'Gradient names come with Nookara Pro.', invalid_gradient: 'Gradients need 2 to 5 colours.', unknown_font: "That font isn't one of Nookara's.", unknown_effect: "That animation isn't one of Nookara's." };
       setMsg({ type: 'error', text: m[e.message] || DISPLAY_NAME_ERRORS[e.message] || "Couldn't save - try again." });
       setShake(n => n + 1);
     }
