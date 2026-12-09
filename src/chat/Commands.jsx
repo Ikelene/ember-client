@@ -30,7 +30,7 @@ export function CommandPicker({ items, sel, setSel, onPick, bots = [], bot = nul
         last = it.bot.id;
         return (
           <div key={it.key}>
-            {head && <div className="vc-mentions-head vc-cmd-bot"><Avatar user={head} size={16} />{head.username}<BotTag small verified={!!head.verified} system={!!head.system} />{!head.online && <small>offline</small>}</div>}
+            {head && <div className="vc-mentions-head vc-cmd-bot"><Avatar user={head} size={16} />{head.username}{!head.builtin && <BotTag small verified={!!head.verified} system={!!head.system} />}{!head.online && <small>offline</small>}</div>}
             <button type="button" ref={i === sel ? on : null} className={`vc-mention-row vc-cmd-row${i === sel ? ' on' : ''}${it.bot.online ? '' : ' off'}`} onMouseEnter={() => setSel(i)} onClick={() => onPick(it)}>
               <b>/{it.label}</b>
               <span className="vc-cmd-sig">{it.options.map(o => <i key={o.name} className={o.required ? 'req' : ''}>{o.name}</i>)}</span>

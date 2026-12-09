@@ -84,6 +84,7 @@ import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
 import { useDmRequest, DmRequestBar, DmRequestNote } from './DmRequest.jsx';
 import { useGifVideo, rememberGifVideo, KLIPY_GIF } from './gifVideo.js';
+import { BUILTIN_ENTRIES, typingBuiltin } from './builtinCommands.js';
 import { takeJump, fileKind, uploadMedia, isMineMsg, loadUploadLimits, getUploadLimits, chooseUploadDest, rememberedUploadDest, tempFileInfo, tempFileInfoNow, TEMP_LINK } from './store.js';
 import { useStarboardFor, starredByMe, STAR } from './starboard.js';
 import { CALL_LINE, callLineText } from './callText.js';
@@ -1114,8 +1115,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const [cmdMissing, setCmdMissing] = useState(null); // a required command field that is still empty
   const cdata = useChat(s => (sid && isInst(sid) ? s.commands[sid] : null));
   useEffect(() => { if (sid && isInst(sid)) loadCommands(sid, view.cid); }, [sid, view.cid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const centries = useMemo(() => slashEntries(cdata), [cdata]);
-  const slashQ = !cmd && text.startsWith('/') && !/\n|^\/\s/.test(text) ? text.slice(1) : null;
+  const centries = useMemo(() => [...BUILTIN_ENTRIES, ...slashEntries(cdata)], [cdata]); // (Ember's own, like /shrug, first: builtinCommands.js)
+  const slashQ = !cmd && text.startsWith('/') && !/\n|^\/\s/.test(text) && !typingBuiltin(text) ? text.slice(1) : null;
   // the bot rail on the left of the slash popup: null = every bot
   const [cbot, setCbot] = useState(null);
   const cbots = useMemo(() => [...new Map(centries.map(en => [en.bot.id, en.bot])).values()].sort((a, b) => systemFirst(a, b) || a.username.localeCompare(b.username)), [centries]);
@@ -1126,6 +1127,17 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const pickBot = id => { setCbot(id); setCsel(0); };
   const stepBot = d => { const ids = [null, ...cbots.map(b => b.id)]; pickBot(ids[(ids.indexOf(cbotOn) + d + ids.length) % ids.length]); };
   function startCommand(entry) {
+    if (entry?.builtin) { // /shrug: it's typed, then sent like any message (the text is changed as it goes, store.js sendMessage)
+      const t = `/${entry.label} `;
+      if (ta.current) {
+        ta.current.textContent = t;
+        ta.current.focus();
+        const r = document.createRange(); r.selectNodeContents(ta.current); r.collapse(false);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      }
+      setText(t); setDraft(key, t); setCsel(0); setMq(null);
+      return;
+    }
     if (ta.current) ta.current.textContent = '';
     setText(''); setDraft(key, ''); setCmd(entry); setCsel(0); setMq(null);
   }

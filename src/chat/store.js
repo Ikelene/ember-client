@@ -28,6 +28,7 @@ import { readChannel as readMsgCache, writeChannel as writeMsgCache, dropChannel
 import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress, isOc } from './instances.js';
 import { ocText } from './oc/text.js';
 import { portableEmojis } from './oc/emojiLinks.js';
+import { applyBuiltins } from './builtinCommands.js';
 import { movedHome, hostedSlug } from './moved.js';
 import { homeFetch, onSignedOut, currentSession, sessions as homeSessions, DEFAULT_HOMESERVER, resolve as resolveHomeserver, homeInfo, remoteToken, isOwnUrl, domainReportsUrl } from './homeserver.js';
 import { reportRoute, reportBody, canReportSealed } from './e2ee/report.js';
@@ -1567,6 +1568,7 @@ const isNetworkError = e => !e?.status && (e instanceof TypeError || ['offline',
 // -> the pending copy's nonce (a forward watches it for the server's refusal). noStatusReply: a forward isn't the status reply being drafted
 // retry (outbox only): { tries, at } of a queued message going again
 export function sendMessage(v, text, { replyTo, attachments, uploads, noStatusReply, retry } = {}) {
+  if (!retry) text = applyBuiltins(text); // Ember's own slash commands: /shrug (builtinCommands.js)
   text = portableText(v, text);
   if (uploads?.length) { sendAfterUpload(v, text, { replyTo, attachments, uploads }); return undefined; }
   if (!retry) setTimeout(() => dispatchEvent(new CustomEvent('vc-sent', { detail: keyOf(v) })), 0); // the open conversation jumps to the bottom
