@@ -37,5 +37,5 @@ export default defineConfig(({ command }) => ({
   },
   server: { proxy },
   // keys.html: the key window Scratch projects open (src/keyhelper), served by Nookara at /chat/keys
-  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { main: 'index.html', keys: 'keys.html' } } },
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { main: 'index.html', keys: 'keys.html', home: 'home.html' } } }, // home.html: ember.nookara.cc's homepage
 }))

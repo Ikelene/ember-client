@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // an old ember.nookara.cc/#/... link (or a sign-in coming back to /#/auth/callback): that's the app, which lives at /app now
+      if (/^#\/./.test(location.hash)) location.replace('/app' + location.search + location.hash);
+    </script>
+    <title>Ember: the open chat protocol</title>
+    <meta name="description" content="Ember is an open chat protocol. Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord. Open it in your browser or pick a client." />
+    <meta property="og:title" content="Ember: the open chat protocol" />
+    <meta property="og:description" content="Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord." />
+    <meta property="og:image" content="https://ember.nookara.cc/assets/bonfire/logo-photo-256.jpg?v=4" />
+    <meta name="theme-color" content="#111113" />
+    <link rel="icon" type="image/png" href="/assets/bonfire/favicon-circle-64.png?v=4" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="mark" viewBox="0 0 100 100">
+          <path fill="#e0263c" d="M62.45 64.75A17.6 17.6 0 1 1 37.55 64.75L49.29 53.02A1 1 0 0 1 50.71 53.02Z" />
+          <path fill="currentColor" d="M37.55 35.25A17.6 17.6 0 1 1 62.45 35.25L50.71 46.98A1 1 0 0 1 49.29 46.98ZM35.25 62.45A17.6 17.6 0 1 1 35.25 37.55L46.98 49.29A1 1 0 0 1 46.98 50.71ZM64.75 37.55A17.6 17.6 0 1 1 64.75 62.45L53.02 50.71A1 1 0 0 1 53.02 49.29Z" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="eh-nav">
+      <a class="eh-brand" href="/"><svg class="eh-mark" aria-hidden="true"><use href="#mark" /></svg><span>Ember</span></a>
+      <nav class="eh-links" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#build">Build on it</a>
+        <a href="#source">Source</a>
+      </nav>
+      <a class="eh-btn eh-btn-sm" href="/app">Open Ember</a>
+    </header>
+
+    <main>
+      <section class="eh-hero">
+        <div class="eh-hero-text">
+          <p class="eh-eyebrow"><span class="eh-dot"></span>An open chat protocol</p>
+          <h1>Chat that isn't owned by one company.</h1>
+          <p class="eh-lede">Ember is federated like Matrix and feels like Discord. Servers, channels, roles, voice and bots, on homeservers anyone can run, all talking to each other.</p>
+          <div class="eh-cta">
+            <a class="eh-btn" href="/app">
+              Open Ember
+              <svg class="eh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+            <a class="eh-btn eh-btn-ghost" href="https://nookara.cc/clients">
+              <svg class="eh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" /><path d="M8 20h8M12 16v4" /></svg>
+              Choose a client
+            </a>
+          </div>
+          <p class="eh-small">Free. Runs in your browser, or install it as an app. Desktop and Android clients too.</p>
+        </div>
+
+        <div class="eh-app" aria-hidden="true">
+          <div class="eh-app-rail">
+            <span class="eh-rail-home"><svg class="eh-mark" ><use href="#mark" /></svg></span>
+            <span class="eh-rail-sep"></span>
+            <span class="eh-rail-srv on" style="--c:#e0263c">N</span>
+            <span class="eh-rail-srv" style="--c:#5865f2">D</span>
+            <span class="eh-rail-srv" style="--c:#2f9e6b">M</span>
+            <span class="eh-rail-srv" style="--c:#d9852b">P</span>
+            <span class="eh-rail-add">+</span>
+          </div>
+          <div class="eh-app-side">
+            <div class="eh-side-head">Nookara</div>
+            <div class="eh-side-label">Text</div>
+            <div class="eh-ch on"># general</div>
+            <div class="eh-ch"># showcase</div>
+            <div class="eh-ch"># bots</div>
+            <div class="eh-side-label">Voice</div>
+            <div class="eh-ch eh-vc">
+              <svg class="eh-i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg> Living Room
+            </div>
+            <div class="eh-vc-who"><span style="--c:#c77dff"></span><span style="--c:#4cc9f0"></span><span style="--c:#f4a261"></span></div>
+          </div>
+          <div class="eh-app-chat">
+            <div class="eh-chat-head"># general <span>chat.nookara.cc</span></div>
+            <div class="eh-msgs">
+              <div class="eh-msg"><span class="eh-av" style="--c:#c77dff"></span><div><b>iris<i>~nookara.cc</i></b><p>anyone up for the movie night?</p></div></div>
+              <div class="eh-msg"><span class="eh-av" style="--c:#4cc9f0"></span><div><b>milo<i>~example.org</i></b><p>joining from my own homeserver, still works</p></div></div>
+              <div class="eh-msg"><span class="eh-av eh-av-bot"></span><div><b>Starboard <em>BOT</em></b>
+                <div class="eh-poll"><span>Friday or Saturday?</span><div class="eh-poll-bar" style="--w:68%"><em>Friday</em><em>68%</em></div><div class="eh-poll-bar" style="--w:32%"><em>Saturday</em><em>32%</em></div></div>
+              </div></div>
+            </div>
+            <div class="eh-composer">Message #general</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="eh-band" aria-label="Ember in short">
+        <div><b>Open</b><span>A written protocol anyone can build on</span></div>
+        <div><b>Federated</b><span>Homeservers talk to each other</span></div>
+        <div><b>Self-hostable</b><span>One Node process, one SQLite file</span></div>
+        <div><b>Familiar</b><span>Servers, channels, roles, voice</span></div>
+      </section>
+
+      <section class="eh-sec eh-mix" id="how">
+        <div class="eh-sec-head">
+          <p class="eh-eyebrow">The best of both</p>
+          <h2>Like Matrix and Discord had a kid.</h2>
+          <p>Matrix showed that chat can belong to everyone. Discord showed what people actually want to chat in. Ember does both.</p>
+        </div>
+        <div class="eh-mix-cols">
+          <div class="eh-mix-col">
+            <h3>From the open web</h3>
+            <ul>
+              <li>An open protocol with public docs, not a private API</li>
+              <li>Homeservers: sign up on one, join servers on any other</li>
+              <li>Run your own, with your own name, look and rules</li>
+              <li>End-to-end encrypted direct messages</li>
+              <li>Any client works: use ours, or write your own</li>
+            </ul>
+          </div>
+          <div class="eh-mix-plus" aria-hidden="true">+</div>
+          <div class="eh-mix-col">
+            <h3>From the chat apps you know</h3>
+            <ul>
+              <li>Servers with channels, categories, roles and permissions</li>
+              <li>Voice and video channels, screen sharing</li>
+              <li>Bots with slash commands, buttons and forms</li>
+              <li>Forums, polls, replies and reactions</li>
+              <li>Custom emoji, stickers and soundboards</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="eh-sec" id="features">
+        <div class="eh-sec-head">
+          <p class="eh-eyebrow">What's in it</p>
+          <h2>Everything a community needs.</h2>
+        </div>
+        <div class="eh-grid">
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18" /></svg>
+            <h3>Servers and channels</h3>
+            <p>Text, voice and forum channels, sorted into categories, with roles and fine-grained permissions.</p>
+          </article>
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="0" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" /></svg>
+            <h3>Voice and video</h3>
+            <p>Hop into a voice channel, turn on your camera or share your screen.</p>
+          </article>
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <h3>Private DMs</h3>
+            <p>Direct messages and group chats, end-to-end encrypted when you want them to be. Strangers ask before they land in your inbox.</p>
+          </article>
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" /><path d="M12 8V4M9 13v2M15 13v2M2 14h2M20 14h2" /></svg>
+            <h3>Bots and plugins</h3>
+            <p>Slash commands, buttons, polls and whole pages drawn inside a channel, with an API close to Discord's.</p>
+          </article>
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
+            <h3>Federation</h3>
+            <p>Your account lives on one homeserver. Your friends, DMs and servers can be anywhere else on the network.</p>
+          </article>
+          <article class="eh-card">
+            <svg class="eh-i eh-ci" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" /><path d="M3 12h4M17 12h4M12 3v4M12 17v4" /></svg>
+            <h3>Bridges</h3>
+            <p>Link channels to Discord, Fluxer, Matrix and originChats, so people there and here talk in one place.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="eh-sec eh-how">
+        <div class="eh-sec-head">
+          <p class="eh-eyebrow">How it fits together</p>
+          <h2>Homeservers, servers, channels.</h2>
+          <p>A <b>homeserver</b> holds accounts and any number of <b>servers</b>, the communities people join. Clients talk to it over HTTP and one WebSocket. Homeservers talk to each other, so an account on one can be anywhere.</p>
+        </div>
+        <div class="eh-diagram" aria-hidden="true">
+          <div class="eh-hs">
+            <div class="eh-hs-name">chat.nookara.cc</div>
+            <div class="eh-hs-srv"><span># general</span><span># art</span><span>Living Room</span></div>
+            <div class="eh-hs-srv"><span># announcements</span><span># help</span></div>
+          </div>
+          <div class="eh-link"><span>federation</span></div>
+          <div class="eh-hs">
+            <div class="eh-hs-name">your-homeserver.org</div>
+            <div class="eh-hs-srv"><span># lobby</span><span># clips</span><span>Game night</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="eh-sec" id="build">
+        <div class="eh-sec-head">
+          <p class="eh-eyebrow">Build on it</p>
+          <h2>Docs for every part.</h2>
+          <p>Ember is written down: the objects, the events, every endpoint and error code. Pick where you want to start.</p>
+        </div>
+        <div class="eh-grid eh-grid-links">
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/protocol/overview/">
+            <h3>How Ember works</h3><p>The ideas behind the protocol, before any code.</p><span class="eh-go">Read</span>
+          </a>
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/guides/quickstart/">
+            <h3>Build a client</h3><p>Sign in, open the gateway and send a message, in about 30 lines.</p><span class="eh-go">Start</span>
+          </a>
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/bots/quickstart/">
+            <h3>Build a bot</h3><p>Slash commands, buttons and webhooks.</p><span class="eh-go">Start</span>
+          </a>
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/host/quickstart/">
+            <h3>Run a homeserver</h3><p>Your own homeserver: one Node process and one SQLite file.</p><span class="eh-go">Set up</span>
+          </a>
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/api/">
+            <h3>Every endpoint</h3><p>All HTTP calls, each on its own page.</p><span class="eh-go">Browse</span>
+          </a>
+          <a class="eh-card eh-link-card" href="https://docs.nookara.cc/guides/sdks/">
+            <h3>SDKs</h3><p>Python and Node libraries for clients and bots.</p><span class="eh-go">Browse</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="eh-sec" id="source">
+        <div class="eh-sec-head">
+          <p class="eh-eyebrow">Source code</p>
+          <h2>Read it, run it, change it.</h2>
+          <p>The homeserver and this client are public on GitHub.</p>
+        </div>
+        <div class="eh-repos">
+          <a class="eh-repo" href="https://github.com/Nookara-Project/ember-server">
+            <svg class="eh-i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" /><rect x="3" y="13" width="18" height="7" /><path d="M7 7.5h.01M7 16.5h.01" /></svg>
+            <div><b>ember-server</b><span>The homeserver: accounts, servers, federation, voice.</span></div>
+            <em>Nookara-Project/ember-server</em>
+          </a>
+          <a class="eh-repo" href="https://github.com/Nookara-Project/ember-client">
+            <svg class="eh-i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" /><path d="M3 9h18M9 9v11" /></svg>
+            <div><b>ember-client</b><span>This web app, the one behind Open Ember.</span></div>
+            <em>Nookara-Project/ember-client</em>
+          </a>
+          <a class="eh-repo" href="https://github.com/Nookara-Project/sdk">
+            <svg class="eh-i" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5" /></svg>
+            <div><b>sdk</b><span>Python and Node SDKs.</span></div>
+            <em>Nookara-Project/sdk</em>
+          </a>
+          <a class="eh-repo" href="https://github.com/Nookara-Project/ember-link">
+            <svg class="eh-i" viewBox="0 0 24 24"><path d="M3 3h18v18H3z" /><path d="M8 8h3v3H8zM13 13h3v3h-3z" /></svg>
+            <div><b>ember-link</b><span>Connects a Minecraft server to an Ember channel.</span></div>
+            <em>Nookara-Project/ember-link</em>
+          </a>
+        </div>
+      </section>
+
+      <section class="eh-end">
+        <svg class="eh-mark eh-end-mark" aria-hidden="true"><use href="#mark" /></svg>
+        <h2>Come say hi.</h2>
+        <div class="eh-cta">
+          <a class="eh-btn" href="/app">Open Ember <svg class="eh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>
+          <a class="eh-btn eh-btn-ghost" href="https://nookara.cc/clients">Choose a client</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="eh-foot">
+      <span>Ember is made by <a href="https://nookara.cc">Nookara</a>.</span>
+      <nav aria-label="More">
+        <a href="https://docs.nookara.cc">Docs</a>
+        <a href="https://nookara.cc/tos">Terms</a>
+        <a href="https://nookara.cc/privacy">Privacy</a>
+        <a href="https://github.com/Nookara-Project">GitHub</a>
+      </nav>
+    </footer>
+    <script type="module" src="/src/home/home.js"></script>
+  </body>
+</html>
