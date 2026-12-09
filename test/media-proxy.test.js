@@ -18,3 +18,10 @@ test('videos / sounds linked from any other site stream through Nookara', () => 
   }
   for (const u of ['http://example.com/a.mp4', 'https://example.com:8443/a.mp4', 'https://me@example.com/a.mp4', 'https://cdn.nookara.cc/uploads/videos/a.mp4', 'https://example.com/a.mp4.html', 'https://example.com/a.png']) assert.equal(viaProxy(u), u);
 });
+test('Tenor and Gifbox GIF videos stream through Nookara, Tenor .gifs load through it', () => {
+  for (const u of ['https://media.tenor.com/ADqDtcfn7OsAAAPo/thats-a-bit-much.mp4', 'https://rpc.gifbox.me/media/post/smGy30kWfDtNbJyWRnq8a/mp4']) {
+    assert.equal(viaProxy(u), `https://nookara.cc/media-proxy/stream?u=${encodeURIComponent(u)}`);
+  }
+  const gif = 'https://media1.tenor.com/m/ADqDtcfn7OsAAAAC/thats-a-bit-much.gif';
+  assert.equal(viaProxy(gif), `https://nookara.cc/media-proxy?u=${encodeURIComponent(gif)}`);
+});

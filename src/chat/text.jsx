@@ -10,7 +10,7 @@ import { userById, channelById, parseEmberLink, ocEmojiName } from './tokens.js'
 import { OC_EMOJI, emberEmoji, ocEmojiPicture } from './oc/emojiLinks.js';
 import { viaProxy } from './mediaProxy.js';
 import { stickerOfBody } from './stickerLink.js';
-import { ocGif, LEGACY_MENTION } from './linkPatterns.js';
+import { ocGif, gifPage, LEGACY_MENTION } from './linkPatterns.js';
 import { onEmberHost } from './hosts.js';
 import { joinAndOpen, openOcPlace } from './instances.js';
 import { parseOcInvite } from './oc/text.js';
@@ -324,6 +324,7 @@ export function renderBody(body, ctx) {
       if (IMG.test(t) && ctx?.linkImages !== false) { images.push(noFrag(t)); continue; } // a picture on its own line shows as the picture
       if (/^https:\/\/(?:www\.)?klipy\.com\/(gifs|stickers|clips)\/[\w-]{1,160}\/?(?:\?\S*)?$/i.test(t) && ctx?.linkImages !== false) { images.push(t); continue; } // a Klipy GIF page link shows as the GIF
       if (ocGif(t) && ctx?.linkImages !== false) { images.push(ocGif(t)); continue; } // an originChats GIF the same
+      if (gifPage(t) && ctx?.linkImages !== false) { images.push(t); continue; } // a Tenor / Gifbox GIF page link the same
       if (!ctx?.bio && CB.test(t) && !IMG.test(t)) { media.push(cbItem(t)); continue; } // catbox videos / sounds / files (the link hides)
       if (!ctx?.bio && isVel(t) && !IMG.test(t)) { media.push(velItem(t)); continue; } // Nookara-stored videos / sounds / files, the same
       if (!ctx?.bio && VID.test(t)) { media.push({ url: t, type: 'video' }); continue; } // so do videos / audio files uploaded to Nookara
@@ -374,6 +375,7 @@ export function renderBody(body, ctx) {
       // so do Nookara-stored DM files (never unfurled: Nookara fetching its own temporary file would count as someone opening it)
       if (isVel(u)) { const it = velItem(u); if (!images.includes(u) && !images.includes(it.url) && !media.some(x => x.url === it.url)) { if (IMG.test(u)) images.push(u); else media.push(it); } continue; }
       if (ocGif(u) && ctx?.linkImages !== false) { if (!images.includes(ocGif(u))) images.push(ocGif(u)); continue; } // (one in a sentence shows underneath, like there)
+      if (gifPage(u) && ctx?.linkImages !== false) { if (!images.includes(u)) images.push(u); continue; }
       // (a video / sound from another site in the middle of a sentence keeps its text, and plays underneath)
       if (!ctx?.bio && (OUT_VID.test(u) || OUT_AUD.test(u))) { if (!media.some(x => x.url === u)) media.push(outItem(u)); continue; }
       if (IMG.test(u) || VID.test(u) || AUD.test(u) ||/^https:\/\/([a-z0-9-]+\.)*klipy\.com\//i.test(u) || NOOKARA_FILE.test(u)) continue;

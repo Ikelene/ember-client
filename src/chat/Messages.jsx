@@ -108,7 +108,7 @@ import { suggestQuery, useSuggestItems, encodeRoleMentions } from './mentions.js
 import { serialize, fill, caretToEnd, caretText, replaceBeforeCaret, insertAt, resolveWord, markdownShortcut, styleMarkdown } from './richInput.js';
 import { pictureAccept } from './accept.js';
 import { CLIPBOARD_PATH, isNookara, nookaraId, mobileBridge, MEDIA_PASTE_EVENTS } from '../compat.js';
-import { KLIPY_PAGE, ocGif } from './linkPatterns.js';
+import { KLIPY_PAGE, GIFBOX_PAGE, gifPage, ocGif } from './linkPatterns.js';
 import { useTempTick, useTempFile } from './tempFile.js';
 import { hoverSubs, hovId, setHovered } from './hovered.js';
 import { FileCard, ExpiredFile } from './FileCard.jsx';
@@ -149,6 +149,33 @@ function KlipyPageGif({ url }) {
     </a>
   );
 }
+// a Tenor / Gifbox page link -> the GIF as a looping video. Gifbox's video address comes from the link itself; Tenor's page is read
+// by Nookara (/chat/gif-page, cached a day). Both play through Nookara's stream proxy, so those sites never see anyone's IP address.
+const gifPages = new Map(); // page url -> { video, gif, width, height, title } | { video: null }
+function GifPageGif({ url }) {
+  const box = GIFBOX_PAGE.exec(url);
+  const [g, setG] = useState(() => (box ? { video: `https://rpc.gifbox.me/media/post/${box[1]}/mp4`, gif: null, title: '' } : gifPages.get(url)));
+  useEffect(() => {
+    if (g !== undefined) return;
+    apiFetch(`/chat/gif-page?u=${encodeURIComponent(url)}`).then(d => { gifPages.set(url, d); setG(d); }).catch(() => setG({ video: null }));
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [dead, setDead] = useState(false);
+  if (!g) return <span className="vc-att gif vc-att-loading" />;
+  if (!g.video || dead) return <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="vc-file">{url}</a>;
+  const open = e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (g.gif) viewMedia({ items: [{ url: g.gif, type: 'gif', name: g.title, width: g.width, height: g.height }], index: 0 });
+    else window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="vc-att gif" onClick={open}>
+      <video src={viaProxy(g.video)} autoPlay loop muted playsInline preload="auto" aria-label={g.title || 'GIF'} onError={() => setDead(true)}
+        style={g.width ? { aspectRatio: `${g.width} / ${g.height}` } : undefined} />
+      <GifBadge />
+    </a>
+  );
+}
 // "Expires Nov 29, 2026" for the temporary files of one message (null until all answers are in, and when none is left)
 function useExpiryLabel(urls, enabled) {
   useTempTick(urls, enabled);
@@ -174,7 +201,7 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
   const hidden = a => isSpoiler(a) && !revealed.has(a.url);
   const reveal = a => setRevealed(x => new Set(x).add(a.url));
   // picture links in the text count too (a Klipy link = a GIF; a DM's catbox link carries its name, so its spoiler mark too)
-  const pics = [...list.filter(a => a.type === 'image' || a.type === 'gif'), ...extra.map(u => ({ url: u, name: nameInLink(u) || undefined, type: KLIPY.test(u) || ocGif(u) || /\.gif(\?|$)/i.test(u) ? 'gif' : 'image' }))];
+  const pics = [...list.filter(a => a.type === 'image' || a.type === 'gif'), ...extra.map(u => ({ url: u, name: nameInLink(u) || undefined, type: KLIPY.test(u) || ocGif(u) || gifPage(u) || /\.gif(\?|$)/i.test(u) ? 'gif' : 'image' }))];
   const others = list.filter(a => a.type !== 'image' && a.type !== 'gif');
   // the message's temporary-storage files: asked about once it scrolls into view (their date is fixed, so once is enough)
   const tempUrls = [...new Set([...[...pics, ...others].map(a => a.url), ...temps].filter(u => TEMP_LINK.test(u)))];
@@ -201,7 +228,7 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
       {gone.map(a => <div key={a.url} className="vc-filecard vc-att-expired"><FileIcon size={18} /><span><b>{a.name || 'File'}</b><small>This file expired and was deleted.</small></span></div>)}
       {pics.length > 0 && (
         <div className={`vc-atts n${Math.min(pics.length, 4)}`}>
-          {pics.map((a, i) => (KLIPY_PAGE.test(a.url) ? <KlipyPageGif key={a.url} url={a.url} /> : deadPics.has(a.url) ? (TEMP_LINK.test(a.url) ? <ExpiredFile key={a.url} name={a.name || nameInLink(a.url)} /> : <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="vc-file">{a.url}</a>) :
+          {pics.map((a, i) => (KLIPY_PAGE.test(a.url) ? <KlipyPageGif key={a.url} url={a.url} /> : gifPage(a.url) ? <GifPageGif key={a.url} url={a.url} /> : deadPics.has(a.url) ? (TEMP_LINK.test(a.url) ? <ExpiredFile key={a.url} name={a.name || nameInLink(a.url)} /> : <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="vc-file">{a.url}</a>) :
             <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" data-media-url={a.url} data-media-name={shownName(a.name)} className={`vc-att${a.type === 'gif' ? ' gif' : ''}${hidden(a) ? ' spoiler' : ''}`}
               onClick={e => { if (hidden(a)) { e.preventDefault(); reveal(a); return; } if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; if (e.target.closest('.vc-star')) return; e.preventDefault(); viewMedia({ items: pics.filter(p => !hidden(p) || p === a), index: pics.filter(p => !hidden(p) || p === a).indexOf(a), author: m?.author, at: m?.created_at }); }}>
               {a.local && up != null ? (
