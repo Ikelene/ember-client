@@ -3018,3 +3018,87 @@ html.vc-rounded .vc-hub-row > img, html.vc-rounded .vc-hub-ini { border-radius: 
 .vc-dm-tabs > button { flex: 1; min-width: 0; height: 32px; padding: 0 6px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .vc-dm-tabs > button:hover { color: var(--text); background: var(--surface-2); }
 .vc-dm-tabs > button[aria-selected="true"] { color: #fff; background: var(--surface-3); }
+
+/* ── profile cards, restyled 2026-12-08 (Profile.jsx ProfileCard / BridgedCard: .vc-pc) ──
+   thin frame (tinted by their colour), a solid / picture banner with two small tools, the avatar over its edge with the custom
+   status as a thought bubble beside it, the name block, then quiet sections (Badges, About Me, activity, Roles) and a footer */
+.vc-pop > .vc-pc { border: 1px solid var(--border-2); }
+.vc-pop > .vc-pc.tinted { border-color: color-mix(in srgb, var(--pe-accent) 55%, var(--border-2)); }
+.vc-pc .pe-banner { height: 104px; }
+html.vc-rounded .vc-pc.tinted .pe-banner:not(.has-img) { background: var(--pe-accent) !important; }
+.vc-pc .vc-card-tools { top: 8px; right: 8px; gap: 4px; }
+.vc-pc .vc-card-tools > button { width: 28px; height: 28px; background: rgba(10, 10, 12, .72); border: 1px solid rgba(255, 255, 255, .12); color: #fff; }
+.vc-pc .vc-card-tools > button:hover { background: rgba(10, 10, 12, .92); border-color: rgba(255, 255, 255, .3); }
+.vc-pc .pe-body { gap: 8px; padding: 0 16px 14px; }
+.vc-pc .pe-avatar-row { margin-top: -46px; gap: 14px; align-items: stretch; }
+.vc-pc .vc-card-av .vc-av { border-width: 6px; }
+.vc-pc .vc-av-side { justify-content: flex-start; padding-top: 16px; gap: 4px; }
+/* the custom status: a thought bubble, two small "thought" squares leading back to the avatar */
+.vc-pc .vc-pc-thought { --pc-bubble: #1a1a1d; max-width: 100%; margin: 0; }
+.vc-pc .vc-pc-thought .vc-bubble { max-width: 100%; background: var(--pc-bubble); color: var(--dim); font-style: italic; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.vc-pc .vc-pc-thought .vc-bubble.empty { color: var(--muted); }
+.vc-pc .vc-pc-thought::before, .vc-pc .vc-pc-thought::after { content: ''; position: absolute; background: var(--pc-bubble); border: 1px solid var(--border-2); pointer-events: none; }
+.vc-pc .vc-pc-thought::before { left: -7px; bottom: -6px; width: 7px; height: 7px; }
+.vc-pc .vc-pc-thought::after { left: -13px; bottom: -11px; width: 4px; height: 4px; }
+html.vc-rounded.vc-light .vc-pc .vc-pc-thought { --pc-bubble: #f0f0f3; }
+/* name block: the big name, a chip with their username, then pronouns / local time joined by dots, then the muted lines */
+.vc-pc .vc-pc-id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; min-width: 0; }
+.vc-pc .vc-pc-id > * { max-width: 100%; }
+.vc-pc .pe-name { margin-top: 0; font-size: 21px; font-weight: 800; line-height: 1.2; }
+.vc-pc .vc-card-sub { margin-top: 0; font-size: 13px; color: var(--muted); }
+.vc-pc-alt { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--text); }
+.vc-pc-alt .vc-av { flex: none; }
+.vc-pc-alt-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-pc-meta { display: flex; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.vc-pc-meta > span + span::before { content: '\2022'; margin: 0 6px; color: var(--muted); }
+/* sections: a small muted label in normal case */
+.vc-pc-sec { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.vc-pc .vc-sec-t { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.vc-pc .vc-roles { margin-top: 4px; }
+.vc-pc .vc-roles .vc-sec-t { margin-bottom: 6px; }
+.vc-pc-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-pc-badge { width: 24px; height: 24px; display: grid; place-items: center; cursor: default; }
+.vc-pc-badge img { width: 24px; height: 24px; object-fit: contain; display: block; }
+.vc-pc-bio { max-height: 180px; overflow-y: auto; scrollbar-width: thin; }
+.vc-pc-bio .pe-bio { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.vc-pc-bio .pe-bio + .pe-bio { margin-top: 6px; }
+/* the activity box: header line with its icon, small art with the app's mark on its corner, the playhead between its times */
+.vc-act-hico { flex: none; vertical-align: -2px; margin-right: 6px; }
+.vc-act-art .vc-act-plat { display: grid; place-items: center; padding: 0; background: #0b0b0d; }
+.vc-pc .vc-act { margin-top: 2px; padding: 10px 12px 12px; }
+.vc-pc .vc-act-head { margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.vc-pc .vc-act-who { font-weight: 700; color: var(--text); }
+.vc-pc .vc-act-row { gap: 12px; }
+.vc-pc .vc-act .vc-act-art, .vc-pc .vc-act.listen .vc-act-art { width: 56px; height: 56px; }
+.vc-pc .vc-act .vc-act-art .vc-act-badge { right: -6px; bottom: -6px; width: 20px; height: 20px; }
+.vc-pc .vc-act-txt { gap: 1px; font-size: 13px; color: var(--muted); }
+.vc-pc .vc-act-txt b { font-size: 14px; -webkit-line-clamp: 1; }
+.vc-pc .vc-song-progress { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; margin-top: 5px; font-size: 11px; }
+.vc-pc .vc-song-times { display: contents; }
+.vc-pc .vc-song-times > :first-child { order: 0; }
+.vc-pc .vc-song-track { order: 1; }
+.vc-pc .vc-song-times > :last-child { order: 2; }
+/* private profile: a lock, then what it means */
+.vc-pc .vc-private { flex-direction: row; align-items: center; gap: 12px; margin-top: 2px; padding: 12px; }
+.vc-pc .vc-private > svg { flex: none; color: var(--muted); }
+.vc-pc .vc-private > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--text); }
+.vc-pc .vc-private > span > span { color: var(--muted); }
+/* roles: small dark chips; after a few they fold into "+N roles" */
+.vc-pc .vc-role-chip { padding: 3px 8px 3px 6px; }
+.vc-role-chip.more { padding: 3px 8px; color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.vc-role-chip.more:hover { border-color: var(--accent); color: var(--text); }
+/* footer: when they joined, their account number, when they joined this server */
+.vc-pc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 500; color: var(--text); }
+.vc-pc-foot > span { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+.vc-pc-foot svg { color: var(--muted); }
+.vc-pc-foot .vc-pc-acct { color: var(--muted); }
+/* the actions: one pair of equal buttons (the main one filled with the accent, the other outlined), disabled keeps the shape */
+.vc-pc .vc-card-btns { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.vc-pc .vc-card-btns > * { flex: 1 1 0; min-width: 0; }
+.vc-pc .vc-pc-btn { box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none !important; cursor: pointer; opacity: 1; transition: background .15s, border-color .15s, color .15s; }
+.vc-pc .vc-pc-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.vc-pc .vc-pc-btn svg { flex: none; }
+.vc-pc .vc-pc-btn:not(:disabled):hover { background: var(--surface-3); border-color: var(--accent); }
+.vc-pc .vc-pc-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #16141c); }
+.vc-pc .vc-pc-btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 85%, white); border-color: color-mix(in srgb, var(--accent) 85%, white); }
+.vc-pc .vc-pc-btn:disabled, .vc-pc .vc-pc-btn.primary:disabled { opacity: 1; background: transparent; border-color: var(--border-2); color: var(--muted); cursor: not-allowed; }

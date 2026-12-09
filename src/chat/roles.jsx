@@ -30,14 +30,17 @@ export function NameDecor({ sid, user }) {
 }
 
 // roles as little chips (profile cards), with add / remove for people who can manage roles
-export function RoleChips({ sid, username }) {
+// max: after that many, the rest fold into a "+N roles" chip that opens them (the mini profile)
+export function RoleChips({ sid, username, max = 0 }) {
   const all = useChat(s => s.detail[sid]?.roles);
   const member = useChat(s => s.members[sid]?.find(x => x.username === username));
   const canManage = useCan(sid, P.MANAGE_ROLES);
   const [adding, setAdding] = useState(false);
+  const [allShown, setAllShown] = useState(false);
   if (!sid || !all) return null;
   const mine = all.filter(r => !r.is_default && member?.roles?.includes(r.rid)).sort((a, b) => b.position - a.position);
   const others = all.filter(r => !r.is_default && !member?.roles?.includes(r.rid)).sort((a, b) => b.position - a.position);
+  const cut = max > 0 && !allShown && mine.length > max + 1 ? max : mine.length; // (never fold a single role away)
   if (!mine.length && !canManage) return null;
   const toggle = async (r, on) => {
     try { await apiFetch(`/chat/servers/${sid}/members/${memberRef(sid, username)}/roles/${r.rid}`, { method: on ? 'PUT' : 'DELETE' }); }
@@ -47,12 +50,13 @@ export function RoleChips({ sid, username }) {
     <div className="vc-roles">
       <div className="vc-sec-t">Roles</div>
       <div className="vc-role-chips">
-        {mine.map(r => (
+        {mine.slice(0, cut).map(r => (
           <span key={r.rid} className="vc-role-chip" style={{ '--rc': r.color || 'var(--dim)' }}>
             {canManage ? <button type="button" title={`Remove ${r.name}`} onClick={() => toggle(r, false)}><X size={10} /></button> : <i />}
             {r.icon && <img src={r.icon} alt="" />}{r.name}
           </span>
         ))}
+        {cut < mine.length && <button type="button" className="vc-role-chip more" onClick={() => setAllShown(true)} title="Show all their roles">+{mine.length - cut} roles</button>}
         {canManage && others.length > 0 && (
           <span className="vc-role-add-wrap">
             <button type="button" className="vc-role-chip add" onClick={() => setAdding(a => !a)} title="Give a role"><Plus size={12} /></button>

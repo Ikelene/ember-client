@@ -5,7 +5,7 @@ import { viaProxy } from './mediaProxy.js';
 // profile editor's preview) and the large profile it expands into.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Maximize2, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2, Music, Tv, Trophy, Radio, MoreHorizontal, Pencil, CalendarDays, LogIn, ShieldCheck, Crown, UserMinus, Ban, Link as LinkIcon, Plus } from 'lucide-react';
+import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2, Music, Tv, Trophy, Radio, MoreHorizontal, Pencil, CalendarDays, LogIn, ShieldCheck, Crown, UserMinus, Ban, Link as LinkIcon, Plus, Headphones, Lock } from 'lucide-react';
 import { apiFetch, getToken } from '../api.js';
 import { BotTag, AddBotButton, TrustedIn } from './Bots.jsx';
 import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, memberRef, faceOf, botPresenceOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
@@ -16,7 +16,6 @@ import { elapsed } from './text.jsx';
 import { BioText } from './BioText.jsx';
 import { userMenu } from './menus.js';
 import { RoleChips } from './roles.jsx';
-import { modRights, moderate } from './perms.js';
 import { PlatformIcon } from './platforms.jsx';
 import { bridgedSubtitle, dotOf, handleOf, bridgedFace, PLATFORM_LABEL } from './bridgedMembers.js';
 import { PLATFORM_NAMES } from './platformNames.js';
@@ -26,7 +25,7 @@ import { useInstClients } from './clientVia.js';
 import { MaskIcon } from './Alias.jsx';
 import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
 import { playhead, viaApp } from './activityUi.js';
-import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor } from './profiles.jsx';
+import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor, listenArtist } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
 import { useNookaraFlag } from './nkFlags.js';
 import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
@@ -46,6 +45,9 @@ function Connection({ c }) {
 }
 
 const ACT_ICON = { playing: Gamepad2, listening: Music, watching: Tv, competing: Trophy, streaming: Radio, custom: Gamepad2 };
+// the small icon in front of an activity card's header line
+const HEAD_ICON = { playing: Gamepad2, listening: Headphones, watching: Tv, competing: Trophy, streaming: Radio };
+const PLAT_BADGE = { spotify: 'spotify', discord: 'discord', minecraft: 'minecraft' };
 
 // the shared status mark: a square dot, or (online / idle / dnd / blue on a phone) a small phone in the same colour
 const PHONE_OK = new Set(['online', 'idle', 'dnd', 'blue']);
@@ -126,11 +128,15 @@ export function ActivityCard({ a, compact = false }) {
   const duration = Number(a.duration) || 0;
   const progress = playhead(a, now);
   const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  const artist = listenArtist(a); // "Listening to <artist>" in the header, like the subtitle line
+  const HeadIcon = HEAD_ICON[a.type] || (a.type === 'custom' ? null : Gamepad2);
+  const badge = !!(a.image && a.icon && a.icon !== a.image);
+  const platBadge = PLAT_BADGE[String(a.app || '').toLowerCase()] || null; // the app's own mark on the art when it sent no icon (Spotify)
   return (
     <div className={`vc-act${compact ? ' compact' : ''}${a.type === 'listening' ? ' listen' : ''}`}>
-      <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : a.type === 'custom' ? 'Activity' : (VERB[a.type] || 'Playing')}{viaApp(a) ? <span> via {viaApp(a)}</span> : null}</div>
+      <div className="vc-act-head">{plat ? <><Icon3DS /> Playing on {plat}</> : <>{HeadIcon && <HeadIcon size={13} className="vc-act-hico" />}{a.type === 'custom' ? 'Activity' : artist ? <>Listening to <b className="vc-act-who">{artist}</b></> : (VERB[a.type] || 'Playing')}</>}{viaApp(a) && !artist ? <span> via {viaApp(a)}</span> : null}</div>
       <div className="vc-act-row">
-        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 28 : 34} />}{a.image && a.icon && a.icon !== a.image && <img className="vc-act-badge" src={viaProxy(a.icon)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
+        <span className="vc-act-art">{a.image || a.icon ? <img src={viaProxy(a.image || a.icon)} alt="" /> : <ActivityIcon a={a} size={compact ? 28 : 34} />}{badge ? <img className="vc-act-badge" src={viaProxy(a.icon)} alt="" onError={e => { e.currentTarget.hidden = true; }} /> : a.image && platBadge && <span className="vc-act-badge vc-act-plat" title={PLATFORM_NAMES[platBadge]}><PlatformIcon p={platBadge} size={13} /></span>}</span>
         <span className="vc-act-txt">
           <b>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> : a.name}</b>
           {a.details && <span>{a.details}</span>}
@@ -303,7 +309,6 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const instClients = useInstClients(who, sid); // an Ember server's view of their clients (me / Manage users there only)
   const ref = useRef(null);
   const setRef = el => { ref.current = el; if (outerRef) outerRef.current = el; };
-  const [menu, setMenu] = useState(false);
   useArcadeBoard(ref, plain ? null : vname, 'mini');
   const isMe = who?.inst ? !!instMe && instMe === who?.id : me?.username === username;
   const nkFlag = useNookaraFlag(!plain && !isMe ? vname : null);
@@ -316,10 +321,6 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const subShown = typeof sub === 'string' && !!presence?.custom && sub === presence.custom ? '' : sub; // (the bubble by the avatar already says it)
   const role = member?.role;
   useChat(s => (sid ? s.detail[sid] : null)); useChat(s => (sid ? s.members[sid] : null)); // (redraw when roles / members change)
-  const rights = sid ? modRights(sid, username) : null;
-  const canKick = !!rights?.kick && rights.below, canBan = !!rights?.ban && rights.below;
-  const act = async what => { setMenu(false); if (await moderate(sid, username, what, member)) onClose?.(); };
-  const canMod = canKick || canBan;
   // display name big, @username small beside the pronouns (displayNames.js). An Ember server's own name for them wins there.
   // (in a DM: always username@domain, my own homeserver's people too)
   // always username@domain (Matrix-style): which homeserver someone is on is part of who they are, DM or server
@@ -330,97 +331,118 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const homeName = plain && p?.account_name && !who?.nick && String(who?.username || '').split('@')[0] === who?.display_name ? p.display_name : '';
   const bigName = homeName || (plain ? who?.display_name : serverName || p?.display_name) || handle;
 
+  const showProfile = !plain || !!p?.server_profile; // (an instance's own account shows only what its server or home says)
+  const pfp = plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url;
+  // under the name: pronouns and their local time, joined by dots
+  const meta = [showProfile && !p?.private ? p?.pronouns : '', !p?.private && localTime ? `${localTime} local time` : ''].filter(Boolean);
+  const badges = !plain ? (p?.badges || []).filter(b => b.icon_url) : [];
+  const bios = p?.private ? [] : [showProfile ? p?.bio : '', plain && who?.bot ? extra?.bot?.bot?.description : ''].filter(Boolean);
+  // a Nookara account's number (its id there); instance accounts have none worth showing
+  const accountNo = !plain && p && !p.missing && /^\d{1,9}$/.test(String(p.id ?? '')) ? String(p.id) : '';
+  const since = p?.private ? null : !plain || rotur ? p?.created_at || null : null;
+  // "..." opens the same menu as right-clicking the card (message, friend, nickname, roles, moderation, copy...), under the button
+  const moreMenu = e => { const r = e.currentTarget.getBoundingClientRect(); userMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 }, username, { sid }); };
+
   return (
-    <div className={`pe-card vc-card${plain ? ' plain' : ''}`} ref={setRef} style={color ? { '--pe-accent': color } : undefined} onContextMenu={e => { if (!e.target.closest('input, textarea')) userMenu(e, username, { sid }); }}>
-      <div className={`pe-banner${(!plain || p?.server_profile) && p?.banner_url ? ' has-img' : ''}`} style={color ? { background: `linear-gradient(135deg, ${color}55, ${color}11)` } : undefined}>
-        {(!plain || p?.server_profile) && p?.banner_url && <img src={p.banner_url} alt="" />}
+    <div className={`pe-card vc-card vc-pc${plain ? ' plain' : ''}${color ? ' tinted' : ''}`} ref={setRef} style={color ? { '--pe-accent': color } : undefined} onContextMenu={e => { if (!e.target.closest('input, textarea')) userMenu(e, username, { sid }); }}>
+      <div className={`pe-banner${showProfile && p?.banner_url ? ' has-img' : ''}`} style={color ? { background: color } : undefined}>
+        {showProfile && p?.banner_url && <img src={p.banner_url} alt="" />}
         <div className="vc-card-tools">
-          {onExpand && !plain && <button type="button" title="Open the full profile" onClick={() => onExpand(ref.current?.getBoundingClientRect())}><Maximize2 size={14} /></button>}
-          {canMod && <button type="button" title="More" onClick={() => setMenu(m => !m)}><MoreHorizontal size={15} /></button>}
-          {menu && (
-            <div className="vc-menu vc-card-menu">
-              {canKick && <button type="button" className="danger" onClick={() => act('kick')}>Remove from server</button>}
-              {canBan && <button type="button" className="danger" onClick={() => act('ban')}>Ban from server</button>}
-            </div>
-          )}
+          {onExpand && !plain && <button type="button" title="Open the full profile" aria-label="Open the full profile" onClick={() => onExpand(ref.current?.getBoundingClientRect())}><ExternalLink size={14} /></button>}
+          <button type="button" title="More" aria-label="More" onClick={moreMenu}><MoreHorizontal size={15} /></button>
         </div>
       </div>
       <div className="pe-body">
         <div className="pe-avatar-row">
           <div className="pe-avatar vc-card-av" data-vpb-protect="">
-            <Avatar user={{ username, pfp: plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url }} size={80} status={plain ? botSt || (member && 'there' in member ? there?.status || 'offline' : undefined) : status} marks={there || undefined} />
+            <Avatar user={{ username, pfp }} size={80} status={plain ? botSt || (member && 'there' in member ? there?.status || 'offline' : undefined) : status} marks={there || undefined} />
           </div>
           <div className="vc-av-side">
-          {there?.custom && <span className="vc-bubble-wrap"><div className="vc-bubble" title={there.custom}>{there.custom}</div></span>}
+          {there?.custom && <span className="vc-bubble-wrap vc-pc-thought"><div className="vc-bubble" title={there.custom}>{there.custom}</div></span>}
           {!plain && presence?.custom && !isMe && (
-            <span className="vc-bubble-wrap">
+            <span className="vc-bubble-wrap vc-pc-thought">
               <div className="vc-bubble" title={presence.custom}>{presence.custom}</div>
               {!extra?.bot && <StatusReply username={vname} custom={presence.custom} onOpenDm={onClose} />}
             </span>
           )}
           {!plain && presence?.custom && isMe && (
-            <span className="vc-bubble-wrap">
+            <span className="vc-bubble-wrap vc-pc-thought">
               <button type="button" className="vc-bubble mine" title="Edit your custom status" onClick={() => window.dispatchEvent(new CustomEvent('vc-custom-status'))}><span className="bf-pp-bubble-t">{presence.custom}</span><Pencil size={11} /></button>
               <button type="button" className="vc-bubble-x" title="Clear your custom status" onClick={() => setCustom('').catch(() => toast(errorText('')))}><X size={12} /></button>
             </span>
           )}
-          {!plain && !presence?.custom && isMe && !who?.inst && <button type="button" className="vc-bubble empty" onClick={() => window.dispatchEvent(new CustomEvent('vc-custom-status'))}><Plus size={12} /> What's on your mind?</button>}
-          {!plain && p?.badges?.length > 0 && (
-            <span className="pe-badges vc-card-badges vc-badge-box" data-vpb-protect="">
-              {p.badges.filter(b => b.icon_url).slice(0, 6).map(b => <img key={b.name} src={b.icon_url} alt={b.name} data-tip-badge={JSON.stringify({ name: b.name, icon: b.icon_url, description: b.description || '' })} />)}
-            </span>
-          )}
+          {!plain && !presence?.custom && isMe && !who?.inst && <span className="vc-bubble-wrap vc-pc-thought"><button type="button" className="vc-bubble empty" onClick={() => window.dispatchEvent(new CustomEvent('vc-custom-status'))}><Plus size={12} /> What's on your mind?</button></span>}
           </div>
         </div>
-        <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</div>
-        <HandleLine name={bigName} handle={handle} pronouns={(!plain || p?.server_profile) && !p?.private ? p?.pronouns : ''} />
-        {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
-        {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
-        {rotur && <div className="vc-bridged-from"><PlatformIcon p="rotur" size={14} /><span>Rotur account</span></div>}
-        {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
-        {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
-        {extra?.bot?.bot && extra.bot.bot.trusted_in != null && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
-        {(plain ? sub : subShown) && <div className="vc-card-sub">{plain ? sub : subShown}</div>}
-        <div className="pe-sub">
-          <RoleChip role={role} />
+        <div className="vc-pc-id">
+          <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
+          {bigName !== handle && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
+          {meta.length > 0 && <div className="vc-pc-meta">{meta.map(m => <span key={m}>{m}</span>)}</div>}
+          {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
+          {rotur && <div className="vc-bridged-from"><PlatformIcon p="rotur" size={14} /><span>Rotur account</span></div>}
+          {who?.alias_name && <div className="vc-card-sub vc-card-alias"><MaskIcon size={13} /> Posting as alias: <b>{who.alias_name}</b></div>}
+          {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
+          {extra?.bot?.bot && extra.bot.bot.trusted_in != null && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}
+          {(plain ? sub : subShown) && <div className="vc-card-sub">{plain ? sub : subShown}</div>}
         </div>
+        {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
+        {badges.length > 0 && (
+          <section className="vc-pc-sec" data-vpb-protect="">
+            <div className="vc-sec-t">Badges</div>
+            <div className="vc-pc-badges">{badges.map(b => <span key={b.name} className="vc-pc-badge" data-tip-badge={JSON.stringify({ name: b.name, icon: b.icon_url, description: b.description || '' })}><img src={b.icon_url} alt={b.name} /></span>)}</div>
+          </section>
+        )}
         {p?.private ? (
-          <div className="vc-private"><b>This profile is private</b><span>Only their friends can see it.</span></div>
+          <div className="vc-private"><Lock size={18} /><span><b>This profile is private</b><span>Only their friends can see it.</span></span></div>
         ) : (
           <>
+            {bios.length > 0 && (
+              <section className="vc-pc-sec">
+                <div className="vc-sec-t">About Me</div>
+                <div className="vc-pc-bio">{bios.map((t, i) => <BioText key={i} text={t} />)}</div>
+              </section>
+            )}
             {presence?.activities?.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} compact />)}
-            {(!plain || p?.server_profile) && p?.bio ? <BioText text={p.bio} /> : null}
-            {plain && who?.bot && extra?.bot?.bot?.description ? <BioText text={extra.bot.bot.description} /> : null}
-            {sid && <RoleChips sid={sid} username={username} />}
-            {localTime && <div className="pe-fact"><b>Local time</b><span>{localTime}</span></div>}
+            {sid && <RoleChips sid={sid} username={username} max={4} />}
             <ManageFacts presence={plain ? null : presence} inst={instClients} member={plain ? member : null} />
-            {member?.joined_at && <div className="pe-fact vc-fact-classic"><b>Joined this server</b><span>{new Date(member.joined_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
-            {!plain && p?.created_at && <div className="pe-fact vc-fact-classic"><b>Nookara member since</b><span>{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
-            <ProfileDates joined={member?.joined_at} since={!plain ? p?.created_at : null} />
           </>
         )}
-        {rotur && p?.created_at && <div className="pe-fact vc-fact-classic"><b>On Rotur since</b><span>{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
+        <CardFooter since={since} sinceLabel={rotur ? 'On Rotur since' : 'On Nookara since'} account={p?.private ? '' : accountNo} joined={p?.private ? null : member?.joined_at} />
         {rotur && <p className="vc-bridged-note">{isMe ? 'You are signed in with your Rotur account here. Change your profile on Rotur.' : "They use a Rotur account, the kind originChats uses, not an Ember one. You can talk in servers, but they can't be added as a friend or messaged directly."}</p>}
         {rotur && roturName && (
           <div className="vc-card-btns">
-            <a className="pe-msg vc-btn-msg" href={p?.page || roturPage(roturName)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on Rotur</a>
+            <a className="vc-pc-btn" href={p?.page || roturPage(roturName)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on Rotur</a>
           </div>
         )}
         {!p && <div className="vc-skel" />}
         {ownAccount && (
           <div className="vc-card-btns">
-            <button type="button" className="pe-msg vc-btn-msg" onClick={() => { onClose?.(); openProfileEditor(accountTarget(who.inst)); }}><Pencil size={14} /> Edit profile</button>
+            <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); openProfileEditor(accountTarget(who.inst)); }}><Pencil size={14} /> Edit profile</button>
           </div>
         )}
         {(!plain || (who?.bot && extra?.bot)) && getToken() && (
           <div className="vc-card-btns">
             {isMe
-              ? <button type="button" className="pe-msg vc-btn-msg" onClick={() => { onClose?.(); openProfileEditor(); }}><Pencil size={14} /> Edit profile</button>
-              : extra?.bot ? <><AddBotButton username={vname} info={extra.bot} className="btn btn-primary vc-addbot-btn" /><MessageBotButton name={vname} who={who} info={extra.bot.bot} className="pe-msg vc-btn-msg" size={14} onGo={onClose} /></>
-              : <button type="button" className="pe-msg vc-btn-msg" onClick={() => { onClose?.(); go({ kind: 'dm', username: vname }); }}><MessageCircle size={14} /> Message</button>}
+              ? <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); openProfileEditor(); }}><Pencil size={14} /> Edit profile</button>
+              : extra?.bot ? <><AddBotButton username={vname} info={extra.bot} className="vc-pc-btn primary" /><MessageBotButton name={vname} who={who} info={extra.bot.bot} className="vc-pc-btn" size={14} onGo={onClose} /></>
+              : <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); go({ kind: 'dm', username: vname }); }}><MessageCircle size={14} /> Message</button>}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// the card's last line: when they joined (month + year, the full date on hover), their account number, when they joined this server
+function CardFooter({ since, sinceLabel, account, joined }) {
+  if (!since && !account && !joined) return null;
+  const month = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+  const full = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  return (
+    <div className="vc-pc-foot">
+      {since && <span data-tip={`${sinceLabel} ${full(since)}`}><CalendarDays size={14} /> {month(since)}</span>}
+      {account && <span className="vc-pc-acct">Account #{account}</span>}
+      {joined && <span data-tip={`Joined this server ${full(joined)}`}><LogIn size={14} /> {month(joined)}</span>}
     </div>
   );
 }
@@ -433,7 +455,7 @@ export function BridgedCard({ who }) {
   const sub = bridgedSubtitle(p);
   const handle = handleOf(p);
   return (
-    <div className="pe-card vc-card plain vc-bridged-card">
+    <div className="pe-card vc-card vc-pc plain vc-bridged-card">
       <div className="pe-banner" />
       <div className="pe-body">
         <div className="pe-avatar-row">
@@ -448,7 +470,7 @@ export function BridgedCard({ who }) {
         <p className="vc-bridged-note">A bridged profile, not an Ember account: they see this server through the {label} bridge and can't be messaged here.</p>
         {p.url && /^https:\/\//.test(p.url) && (
           <div className="vc-card-btns">
-            <a className="pe-msg vc-btn-msg" href={p.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on {label}</a>
+            <a className="vc-pc-btn" href={p.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open on {label}</a>
           </div>
         )}
       </div>
