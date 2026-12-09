@@ -1027,6 +1027,21 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const [atts, setAtts] = useState([]);
   const [busy, setBusy] = useState(0);
   const ta = useRef(null); // the contenteditable box
+  // typing a letter while nothing else has focus puts it in the message box (not shortcuts, not while a box, menu or dialog has the keys)
+  useEffect(() => {
+    const onKey = e => {
+      const el = ta.current;
+      if (!el || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      const t = e.target;
+      if (t && t !== document.body && (t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="dialog"], [role="menu"]'))) return;
+      if (document.querySelector('.vc-modal-back, .vc-ctx, .vc-picker, .vc-react-pop, .vc-mv, .vc-pop, [role="dialog"], [aria-modal="true"]') || el.offsetParent === null || el.getAttribute('contenteditable') !== 'true') return;
+      el.focus();
+      const sel = getSelection(), r = document.createRange();
+      r.selectNodeContents(el); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); // caret at the end; the key itself then lands in the box
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   const composing = useRef(false);
   const mobileTextInput = () => !!mobileBridge() || window.matchMedia('(pointer: coarse)').matches;
   const saved = useRef(null); // the caret, kept while a picker has focus
