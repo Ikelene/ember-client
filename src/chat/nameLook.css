@@ -1,0 +1,105 @@
+/* Name looks (profile-cosmetics.js): a username font, a gradient (Pro) and a hover animation. name-look.js sets the classes:
+   .nk-name                 any name that has a look
+   .nk-grad                 gradient text: --nk-bg is the gradient
+   .nk-fx-<effect>          the animation, played while the name (or a .nk-name-host around it) is hovered
+   --nk-ink                 the name's plain colour (shimmer / glow / slide on a solid name need it)
+   --nk-scale               the font's size against the usual name size, so rows stay the same height
+   The same rules are in VELORA public/assets/css/name-look.css and dashboard-src (keep them together). */
+.nk-name { --nk-ink: var(--text, #e7e7ea); display: inline-block; vertical-align: baseline; }
+.nk-name[data-font] { font-size: calc(var(--nk-scale, 1) * 1em); line-height: 1; letter-spacing: normal; }
+.nk-grad, .nk-name.nk-fx-on.nk-fx-shimmer, .nk-name.nk-fx-on.nk-fx-slide {
+  color: transparent !important; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.nk-grad { background-image: var(--nk-bg); background-size: 100% 100%; }
+/* (wave: every letter carries its own slice of the gradient, because a moved letter leaves its parent's clip) */
+.nk-name .nk-ch { display: inline-block; white-space: pre; }
+.nk-grad .nk-ch { background-image: var(--nk-bg); background-size: var(--nk-w, 100%) 100%; background-position: calc(var(--nk-x, 0px) * -1) 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+
+/* shimmer: a soft light passes over the name */
+.nk-name.nk-fx-on.nk-fx-shimmer {
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%), var(--nk-bg, linear-gradient(var(--nk-ink), var(--nk-ink)));
+  background-size: 250% 100%, 100% 100%; background-repeat: no-repeat; animation: nk-shimmer 1.1s ease-in-out;
+}
+@keyframes nk-shimmer { from { background-position: 130% 0, 0 0; } to { background-position: -30% 0, 0 0; } }
+/* gradient slide: the colours run along the name */
+.nk-name.nk-fx-on.nk-fx-slide {
+  background-image: var(--nk-slide, linear-gradient(90deg, var(--nk-ink), #fff, var(--nk-ink))); background-size: 300% 100%;
+  animation: nk-slide 1.6s linear infinite;
+}
+@keyframes nk-slide { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+/* glow pulse */
+.nk-name.nk-fx-on.nk-fx-glow { animation: nk-glow 1.4s ease-in-out infinite; }
+@keyframes nk-glow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 5px var(--nk-glow, var(--nk-ink))); } }
+/* bounce: one small hop */
+.nk-name.nk-fx-on.nk-fx-bounce { animation: nk-bounce .6s cubic-bezier(.3,.7,.4,1.4); }
+@keyframes nk-bounce { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-.28em); } 65% { transform: translateY(.04em); } }
+/* wave: the letters rise one after another */
+.nk-name.nk-fx-on.nk-fx-wave .nk-ch { animation: nk-wave .7s ease-in-out; animation-delay: calc(var(--nk-i, 0) * 45ms); }
+@keyframes nk-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-.22em); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-name.nk-fx-on, .nk-name.nk-fx-on .nk-ch { animation: none !important; }
+}
+
+/* ── the editor (NameStyleEditor.jsx). Square corners: only html.vc-rounded rounds things ── */
+.nk-style-ed, .nk-video-ed { display: flex; flex-direction: column; gap: 8px; }
+.nk-style-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); font-size: 22px; font-weight: 700; cursor: default; }
+.nk-style-preview small { font-size: 11px; font-weight: 400; color: var(--text-dim, #71717a); }
+.nk-label-row { display: flex; align-items: center; gap: 8px; }
+.nk-pro-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; color: var(--accent, #9d8ad1); border: 1px solid currentColor; }
+.nk-font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; padding-right: 2px; }
+.nk-font-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 8px 10px; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); color: var(--text, #e7e7ea); cursor: pointer; text-align: left; font: inherit; }
+.nk-font-opt:hover { border-color: var(--border-2, #45454f); }
+.nk-font-opt.on { border-color: var(--accent, #9d8ad1); box-shadow: inset 0 0 0 1px var(--accent, #9d8ad1); }
+.nk-font-sample { font-size: 17px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nk-font-opt small { font-size: 10.5px; color: var(--text-dim, #71717a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nk-chip { padding: 6px 12px; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); color: var(--text, #e7e7ea); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.nk-chip:hover:not(:disabled) { border-color: var(--border-2, #45454f); }
+.nk-chip.on { border-color: var(--accent, #9d8ad1); color: var(--accent, #9d8ad1); }
+.nk-chip:disabled { opacity: .5; cursor: not-allowed; }
+.nk-locked, .nk-err { display: flex; align-items: center; gap: 5px; }
+.nk-err { color: var(--danger, #c26a6a); }
+.nk-grad-ed { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); }
+.nk-grad-bar { height: 18px; }
+.nk-grad-stops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nk-stop { position: relative; width: 30px; height: 30px; border: 2px solid var(--border-2, #45454f); cursor: pointer; }
+.nk-stop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.nk-angle { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-dim, #a1a1aa); }
+.nk-angle input { flex: 1; accent-color: var(--accent, #9d8ad1); }
+.nk-angle b { min-width: 36px; text-align: right; color: var(--text, #e7e7ea); font-weight: 600; }
+.nk-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 5px; }
+.nk-preset { height: 22px; border: 1px solid rgba(255,255,255,.08); cursor: pointer; padding: 0; }
+.nk-preset:hover { outline: 1px solid var(--text, #e7e7ea); }
+.nk-video-row { display: flex; gap: 12px; align-items: flex-start; }
+.nk-video-thumb { position: relative; flex: none; width: 160px; height: 90px; display: grid; place-items: center; overflow: hidden; background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #292930); color: var(--text-dim, #71717a); }
+.nk-video-prev { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nk-video-thumb.locked .nk-video-prev { filter: grayscale(.7) brightness(.45); }
+.nk-video-lock { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+.nk-video-actions { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nk-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+/* a profile card with a video behind it (the preview here, cards in Ember) */
+.pe-card.has-video { position: relative; isolation: isolate; }
+.pe-card.has-video > .nk-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; pointer-events: none; }
+.pe-card.has-video::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,11,13,0) 0, rgba(11,11,13,.3) 90px, rgba(11,11,13,.86) 170px, rgba(11,11,13,.93) 100%); }
+.pe-card.has-video .pe-banner { background: transparent !important; }
+.pe-card.has-video .pe-banner img, .pe-card.has-video .pe-banner .pe-fade { display: none; }
+html.vc-rounded .nk-font-opt, html.vc-rounded .nk-chip, html.vc-rounded .nk-grad-ed, html.vc-rounded .nk-style-preview, html.vc-rounded .nk-video-thumb { border-radius: 8px; }
+html.vc-rounded .nk-stop, html.vc-rounded .nk-preset, html.vc-rounded .nk-grad-bar { border-radius: 6px; }
+/* Ember's profile cards (.vc-pc, the full profile) with a video behind them */
+.vc-pc.has-video .vc-card-tools, .vc-big.has-video .vc-big-banner > * { position: relative; z-index: 1; }
+.vc-big.has-video { position: relative; isolation: isolate; }
+.vc-big.has-video > .nk-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; pointer-events: none; }
+.vc-big.has-video::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,11,13,0) 0, rgba(11,11,13,.35) 140px, rgba(11,11,13,.88) 260px, rgba(11,11,13,.94) 100%); }
+.vc-big.has-video .vc-big-banner { background: transparent !important; }
+.vc-big.has-video .vc-big-banner img { display: none; }
+/* the profile popout (bf-pp-card) with a video behind it */
+.bf-pp-card.has-video { position: relative; isolation: isolate; }
+.bf-pp-card.has-video > .nk-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; pointer-events: none; }
+.bf-pp-card.has-video::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,11,13,0) 0, rgba(11,11,13,.3) 90px, rgba(11,11,13,.86) 170px, rgba(11,11,13,.93) 100%); }
+.bf-pp-card.has-video .bf-pp-banner { background: transparent !important; }
+.bf-pp-card.has-video .bf-pp-banner img { display: none; }

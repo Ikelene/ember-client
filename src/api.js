@@ -303,6 +303,7 @@ export const api = {
   transfer: (to, amount, note, captcha_token) => apiFetch('/currency/transfer', { method: 'POST', body: JSON.stringify({ to, amount, note, captcha_token }) }),
   cancelSub: (username) => apiFetch(`/currency/subscribe/user/${username}`, { method: 'DELETE' }),
   clearBanner: () => apiFetch('/media/banner', { method: 'DELETE' }),
+  clearVideoBg: () => apiFetch('/media/video-bg', { method: 'DELETE' }),
   clearPfp: () => apiFetch('/media/pfp', { method: 'DELETE' }),
   revokeSession: (tokenId) => apiFetch(`/account/sessions/${tokenId}`, { method: 'DELETE' }),
 

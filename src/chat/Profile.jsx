@@ -32,6 +32,7 @@ import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
 
 import { homeProfileOf, isRoturPerson, roturPage } from './homeProfiles.js';
 import { badgeTipData } from './badgeTip.js';
+import { LookName, VideoBg } from './nameLook.jsx';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', rotur: '#cebfda', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -342,10 +343,14 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const accountNo = !plain && p && !p.missing && /^\d{1,9}$/.test(String(p.id ?? '')) ? String(p.id) : '';
   const since = p?.private ? null : !plain || rotur ? p?.created_at || null : null;
   // "..." opens the same menu as right-clicking the card (message, friend, nickname, roles, moderation, copy...), under the button
+  // their name font / hover animation / gradient + video background (Nookara profile-cosmetics.js; a Nookara account's own profile only)
+  const look = !plain && !p?.private ? p : null;
+  const video = look?.video_bg || null;
   const moreMenu = e => { const r = e.currentTarget.getBoundingClientRect(); userMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 }, username, { sid }); };
 
   return (
-    <div className={`pe-card vc-card vc-pc${plain ? ' plain' : ''}${color ? ' tinted' : ''}`} ref={setRef} style={color ? { '--pe-accent': color } : undefined} onContextMenu={e => { if (!e.target.closest('input, textarea')) userMenu(e, username, { sid }); }}>
+    <div className={`pe-card vc-card vc-pc${plain ? ' plain' : ''}${color ? ' tinted' : ''}${video ? ' has-video' : ''}`} ref={setRef} style={color ? { '--pe-accent': color } : undefined} onContextMenu={e => { if (!e.target.closest('input, textarea')) userMenu(e, username, { sid }); }}>
+      {video && <VideoBg video={video} />}
       <div className={`pe-banner${showProfile && p?.banner_url ? ' has-img' : ''}`} style={color ? { background: color } : undefined}>
         {showProfile && p?.banner_url && <img src={p.banner_url} alt="" />}
         <div className="vc-card-tools">
@@ -376,7 +381,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           </div>
         </div>
         <div className="vc-pc-id">
-          <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
+          <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}><LookName user={look} color={color || undefined}>{bigName === handle ? <Handle handle={handle} /> : bigName}</LookName>{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
           {(bigName !== handle || /[~@]/.test(handle)) && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
           {meta.length > 0 && <div className="vc-pc-meta">{meta.map(m => <span key={m}>{m}</span>)}</div>}
           {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
@@ -579,11 +584,13 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
     localTime = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
   const mutual = useMutualServers(extra, who, p?.id != null && !p.missing ? String(p.id) : '');
+  const bigLook = !p?.private && !p?.plain ? p : null; // (name font / gradient / animation / video background: nameLook.jsx)
   const tabs = [['about', 'About'], ['activity', `Activity${presence?.activities?.length ? ` (${presence.activities.length})` : ''}`], ['servers', `Mutual servers (${mutual.length})`]];
 
   return createPortal(
     <div className={`vc-modal-back${closing ? ' out' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-      <div className="vc-big" ref={card} style={color ? { '--pe-accent': color } : undefined}>
+      <div className={`vc-big${bigLook?.video_bg ? ' has-video' : ''}`} ref={card} style={color ? { '--pe-accent': color } : undefined}>
+        {bigLook?.video_bg && <VideoBg video={bigLook.video_bg} />}
         <button type="button" className="vc-big-x" onClick={close} title="Close"><X size={18} /></button>
         <div className={`vc-big-banner${p?.banner_url ? ' has-img' : ''}`} style={color ? { background: `linear-gradient(135deg, ${color}66, ${color}11)` } : undefined}>
           {p?.banner_url && <img src={p.banner_url} alt="" />}
@@ -604,7 +611,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           </div>
         </div>
         <div className="vc-big-id">
-          <h2 style={color ? { color } : undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</h2>
+          <h2 style={color ? { color } : undefined}><LookName user={bigLook} color={color || undefined}>{bigName === (p?.username || username) ? <Handle handle={bigName} /> : bigName}</LookName>{extra?.bot && <BotTag verified={!!extra.bot.bot?.verified} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}</h2>
           <HandleLine name={bigName} handle={fullHandle(p?.username || username, plainOn(who) ? who.inst : NOOKARA)} pronouns={!p?.private ? p?.pronouns : ''} />
           {extra?.bot?.bot?.owner && <div className="vc-card-sub">Bot made by @{extra.bot.bot.owner}</div>}
           {extra?.bot?.bot && <TrustedIn n={extra.bot.bot.trusted_in} verified={!!extra.bot.bot.verified} />}

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ShieldAlert, LogIn, Smile } from 'lucide-react';
 import { api, uploadMedia } from '../api.js';
+import { NameStyleEditor, VideoBgEditor, VIDEO_ERRORS } from './NameStyleEditor.jsx';
 import { applyAccentColor } from '../theme.js';
 import ImageCropper from '../components/ImageCropper.jsx';
 import { inMemory } from './cropImage.js';
@@ -109,7 +110,7 @@ function GlobalProfile({ onDirty }) {
     const me = getState().me;
     if (me) {
       patchState({ me: { ...me, username: d.account.username, display_name: d.account.display_name || null, pfp: d.profile.pfp || null, color: d.profile.color || null, rank: d.account.rank, pro: !!d.account.pro } });
-      remember([{ username: d.account.username, pfp: d.profile.pfp || null, color: d.profile.color || null }]);
+      remember([{ username: d.account.username, pfp: d.profile.pfp || null, color: d.profile.color || null, name_font: d.profile.name_font || null, name_effect: d.profile.name_effect || null, color_gradient: d.profile.color_gradient && !d.profile.color_gradient.locked ? d.profile.color_gradient : null }]);
       forgetProfile(d.account.username);
       dispatchEvent(new CustomEvent('vc-profile-changed', { detail: { username: d.account.username, display_name: d.account.display_name || null } })); // message headers refetch your pronouns + show your display name
     }
@@ -136,7 +137,29 @@ function Editor({ user, reload, presence, onDirty }) {
   const fieldsDirty = Object.keys(f).some(k => (k === 'website' || k === 'pronouns' || k === 'displayName' ? f[k].trim() : f[k]) !== base[k]);
   // avatar / banner wait for Save changes too: { file, crop, url } (url = a cropped preview) or 'remove'
   const [media, setMedia] = useState({});
-  const dirty = fieldsDirty || !!media.pfp || !!media.banner;
+  // name font / hover animation / gradient (Nookara profile-cosmetics.js): saved with the rest; a locked gradient (Pro ended) stays as it is
+  const pro = !!user.supporter;
+  const lookFrom = () => ({ name_font: profile.name_font?.name || null, name_effect: profile.name_effect || null, color_gradient: profile.color_gradient || null });
+  const [look, setLook] = useState(lookFrom);
+  const [baseLook, setBaseLook] = useState(lookFrom);
+  const lookChanges = {};
+  if (look.name_font !== baseLook.name_font) lookChanges.name_font = look.name_font;
+  if (look.name_effect !== baseLook.name_effect) lookChanges.name_effect = look.name_effect;
+  if (JSON.stringify(look.color_gradient) !== JSON.stringify(baseLook.color_gradient)) lookChanges.color_gradient = look.color_gradient ? { angle: look.color_gradient.angle, stops: look.color_gradient.stops } : null;
+  const lookDirty = Object.keys(lookChanges).length > 0;
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoErr, setVideoErr] = useState(null);
+  async function uploadVideo(file) {
+    setVideoBusy(true); setVideoErr(null);
+    try { await uploadMedia('/media/video-bg', file); await reload(); } catch (e) { setVideoErr(VIDEO_ERRORS[e.message] || "That didn't upload. Try again?"); }
+    setVideoBusy(false);
+  }
+  async function removeVideo() {
+    setVideoBusy(true); setVideoErr(null);
+    try { await api.clearVideoBg(); await reload(); } catch { setVideoErr("Couldn't remove it. Try again?"); }
+    setVideoBusy(false);
+  }
+  const dirty = fieldsDirty || lookDirty || !!media.pfp || !!media.banner;
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -169,9 +192,11 @@ function Editor({ user, reload, presence, onDirty }) {
     if (bioEmojis > BIO_EMOJI_MAX) { setMsg({ type: 'error', text: `Bios can have at most ${BIO_EMOJI_MAX} custom emojis.` }); setShake(n => n + 1); return; }
     setSaving(true); setMsg(null);
     try {
-      if (fieldsDirty) {
-        await api.updateMe({ display_name: f.displayName.trim() || null, bio: f.bio, pronouns: f.pronouns.trim(), timezone: f.timezone || undefined, country_code: f.country || undefined, website: f.website.trim(), color: f.color || null });
-        setBase({ ...f, website: f.website.trim(), pronouns: f.pronouns.trim(), displayName: f.displayName.trim() });
+      if (fieldsDirty || lookDirty) {
+        const color = lookChanges.color_gradient ? lookChanges.color_gradient.stops[0] : f.color || null; // (a gradient: the plain colour is its first one)
+        await api.updateMe({ display_name: f.displayName.trim() || null, bio: f.bio, pronouns: f.pronouns.trim(), timezone: f.timezone || undefined, country_code: f.country || undefined, website: f.website.trim(), color, ...lookChanges });
+        const nf = { ...f, color: color || '', website: f.website.trim(), pronouns: f.pronouns.trim(), displayName: f.displayName.trim() };
+        setF(nf); setBase(nf); setBaseLook(look);
       }
       for (const type of ['pfp', 'banner']) {
         const m = media[type];
@@ -191,7 +216,7 @@ function Editor({ user, reload, presence, onDirty }) {
         setShake(n => n + 1); setSaving(false); reload().catch(() => {});
         return;
       }
-      const m = { bio_too_long: `Bio too long (max ${bioLimit} characters).`, bio_too_many_emojis: `Bios can have at most ${BIO_EMOJI_MAX} custom emojis.`, invalid_website: "That website link doesn't look right - use something like https://your-site.com", website_blocked_domain: "That website is on Nookara's blocked list.", bio_blocked_domain: `Your bio links to ${e.domain || 'a site'}, which is on Nookara's blocked list.` };
+      const m = { bio_too_long: `Bio too long (max ${bioLimit} characters).`, bio_too_many_emojis: `Bios can have at most ${BIO_EMOJI_MAX} custom emojis.`, invalid_website: "That website link doesn't look right - use something like https://your-site.com", website_blocked_domain: "That website is on Nookara's blocked list.", bio_blocked_domain: `Your bio links to ${e.domain || 'a site'}, which is on Nookara's blocked list.`, pro_only: 'Gradient names come with Nookara Pro.', invalid_gradient: 'Gradients need 2 to 5 colours.', unknown_font: "That font isn't one of Nookara's.", unknown_effect: "That animation isn't one of Nookara's." };
       setMsg({ type: 'error', text: m[e.message] || DISPLAY_NAME_ERRORS[e.message] || "Couldn't save - try again." });
       setShake(n => n + 1);
     }
@@ -248,6 +273,8 @@ function Editor({ user, reload, presence, onDirty }) {
     pfp: shown('pfp'),
     banner: shown('banner'),
     color: f.color,
+    ...look, color_gradient: look.color_gradient?.locked ? null : look.color_gradient,
+    video_bg: profile.video_bg && !profile.video_bg.locked ? profile.video_bg : null,
     bio: f.bio,
     pronouns: f.pronouns.trim(),
     website: f.website.trim(),
@@ -337,6 +364,14 @@ function Editor({ user, reload, presence, onDirty }) {
           </div>
 
           <div className="bf-pe-sec">
+            <NameStyleEditor value={look} onChange={setLook} color={isHex(f.color) ? f.color : undefined} name={f.displayName.trim() || username} pro={pro} />
+          </div>
+
+          <div className="bf-pe-sec">
+            <VideoBgEditor video={profile.video_bg || null} pro={pro} busy={videoBusy} error={videoErr} onPick={uploadVideo} onRemove={removeVideo} />
+          </div>
+
+          <div className="bf-pe-sec">
             <div className="bf-pe-label">About me</div>
             <div className="bf-pe-bio">
               <textarea ref={bioRef} className="form-textarea" placeholder="Tell people a little about yourself..." value={f.bio} onChange={e => set('bio', e.target.value)} rows={5} />
@@ -401,7 +436,7 @@ function Editor({ user, reload, presence, onDirty }) {
 
       <div className={`bf-pe-bar${dirty || justSaved ? ' on' : ''}${shake ? ' shake' : ''}${justSaved && !dirty ? ' saved' : ''}`} key={shake ? `s${shake}` : 'bar'} role="status" aria-hidden={!(dirty || justSaved)}>
         <span className="bf-pe-bar-text">{justSaved && !dirty ? 'Saved!' : msg?.type === 'error' ? msg.text : 'Careful - you have unsaved changes!'}</span>
-        {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => { setF(base); setMsg(null); dropMedia('pfp'); dropMedia('banner'); }} disabled={saving}>Reset</button>}
+        {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => { setF(base); setLook(baseLook); setMsg(null); dropMedia('pfp'); dropMedia('banner'); }} disabled={saving}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>}
       </div>
 

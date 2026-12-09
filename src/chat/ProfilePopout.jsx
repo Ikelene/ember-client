@@ -23,6 +23,7 @@ import './ProfilePopout.css';
 import { SITE_TOKEN, SITE_SAVED } from '../compat.js';
 import { web, savedAccounts, localTimeFrom, switchTo, signOut } from './profileActions.js';
 import { badgeTipData } from './badgeTip.js';
+import { LookName, VideoBg } from './nameLook.jsx';
 
 const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const hostOf = u => { try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, ''); } catch { return u; } };
@@ -49,7 +50,8 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
   const name = p?.username || '';
   const shown = p?.display_name || name; // (display names: the big name; @username goes beside the pronouns)
   return (
-    <div className={`bf-pp-card${preview ? ' preview' : ''}`} style={color ? { '--pe-accent': color } : undefined}>
+    <div className={`bf-pp-card${preview ? ' preview' : ''}${p?.video_bg ? ' has-video' : ''}`} style={color ? { '--pe-accent': color } : undefined}>
+      {p?.video_bg && <VideoBg video={p.video_bg} />}
       <div className="bf-pp-banner" style={color ? { background: `linear-gradient(135deg, ${color}66, ${color}14)` } : undefined}>
         {p?.banner && <img src={p.banner} alt="" />}
       </div>
@@ -67,7 +69,7 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
       </div>
       <div className="bf-pp-body">
         <div className="bf-pp-name-row">
-          <b className="bf-pp-name" style={color ? { color } : undefined}>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</b>
+          <b className="bf-pp-name" style={color ? { color } : undefined}><LookName user={p} color={color || undefined}>{shown && shown === name ? <Handle handle={shown} /> : shown || ' '}</LookName></b>
           {name && <button type="button" className="bf-pp-copy" data-tip="Copy username" aria-label="Copy username" onClick={() => copy(name, 'Username copied')}><Copy size={13} /></button>}
         </div>
         <HandleLine name={shown} handle={name} pronouns={p?.pronouns || ''} cls="bf-pp-pronouns" />

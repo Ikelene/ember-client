@@ -47,6 +47,7 @@ export function applyUserUpdate(state, ev) {
     if (u.pfp_url !== undefined) out.pfp = nextPfp(old?.pfp, u, changed, v);
     if (u.color !== undefined) out.color = u.color || null;
     if (u.rank !== undefined) out.rank = u.rank;
+    for (const k of ['name_font', 'name_effect', 'color_gradient']) if (u[k] !== undefined) out[k] = u[k] || null; // (name look: nameLook.jsx)
     return out;
   };
   const sameAcc = x => !!x && ((x.id != null && (String(x.id) === id || x.id === vid)) || (nookaraId(x) != null && String(nookaraId(x)) === id));

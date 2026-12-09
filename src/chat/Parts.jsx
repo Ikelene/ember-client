@@ -31,6 +31,8 @@ import { useName, NameText, personName, displayNameOf, useDisplayNamesVersion, w
 import { useChat, retryNow, go, keyOf, setStatus, setCustom, isMuted, effectiveNotify, ask, refreshServer, toast, errorText, setDetailLayout, patchState, saveSettings, saveRailOrder, getState, statusOf, presenceFor, useFace, isBlockedPerson, isBlockedName, blockedFace, BLOCKED_NAME, loadMoreMembers, lastHomeView, bridgedTyper, pfpIn } from './store.js';
 import { ChannelIcon, NameDecor } from './roles.jsx';
 import { P, has, useNameStyle, colorFrom } from './perms.js';
+import { LookName } from './nameLook.jsx';
+import { useNameLook } from './useLook.js';
 import { serverMenu, instanceMenu, channelMenu, userMenu, openMenu, copy } from './menus.js';
 import { apiFetch, getToken } from '../api.js';
 import { NOOKARA, instOf, isInst, normOrigin, bare } from './ids.js';
@@ -1075,7 +1077,8 @@ function MemberName({ sid, m: raw, home = '' }) {
   const m = useFace(raw);
   const key = useNameStyle(sid, m);
   const shown = useName(m);
-  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}>{shown || m.username} <NameDecor sid={sid} user={m} />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}{home && <span className="vc-member-home" title={home.startsWith('@') ? 'Someone else here has this name too' : `From ${home}`}>{home}</span>}</b>;
+  const look = useNameLook(sid, m); // (font / gradient / hover animation: nameLook.jsx)
+  return <b style={colorFrom(key) ? { color: colorFrom(key) } : undefined}>{look ? <LookName user={look} color={colorFrom(key)}>{shown || m.username}</LookName> : shown || m.username} <NameDecor sid={sid} user={m} />{m.bot && <BotTag small verified={!!m.verified} />}{m.role === 'owner' && <RoleChip role="owner" />}{home && <span className="vc-member-home" title={home.startsWith('@') ? 'Someone else here has this name too' : `From ${home}`}>{home}</span>}</b>;
 }
 
 // "who posted recently" (Modern, Settings > Text & layout): up to 3 faces of people who posted in the channel in the last

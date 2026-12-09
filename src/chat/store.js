@@ -243,7 +243,8 @@ const lookups = new Map();
 const LOOKUP_MS = 5 * 60 * 1000, LOOKUP_BATCH = 100;
 // a public Nookara endpoint (no token): what signed-out Ember may still ask Nookara for (public profiles)
 const publicJson = path => fetch(path).then(r => r.json().then(d => (r.ok ? d : Promise.reject(Object.assign(new Error(d.error || 'request_failed'), { status: r.status })))));
-const faceOfProfile = d => ({ id: d.id != null ? String(d.id) : undefined, username: d.username, pfp: d.pfp_url || null, color: d.color || null, rank: d.rank });
+// (+ their name look: font / animation / gradient, nameLook.jsx; null when they have none, so an old one is dropped)
+const faceOfProfile = d => ({ id: d.id != null ? String(d.id) : undefined, username: d.username, pfp: d.pfp_url || null, color: d.color || null, rank: d.rank, name_font: d.name_font || null, name_effect: d.name_effect || null, color_gradient: d.color_gradient || null });
 export function lookup(username) { // the public profile (cached for 5 minutes)
   const k = String(username).toLowerCase();
   const hit = lookups.get(k);
@@ -309,7 +310,7 @@ async function flushFaces() {
     }
   } else {
     const found = await lookupMany(ids.slice(0, 100).map(id => q.get(id))).catch(() => new Map());
-    for (const id of ids.slice(0, 100)) { const d = found.get(String(q.get(id) || '').toLowerCase()); if (d && String(d.id) === id) got[id] = { id, username: d.username, pfp: d.pfp_url || null, color: d.color || null, rank: d.rank }; }
+    for (const id of ids.slice(0, 100)) { const d = found.get(String(q.get(id) || '').toLowerCase()); if (d && String(d.id) === id) got[id] = { ...faceOfProfile(d), id }; }
   }
   for (const id of ids) if (!got[id]) got[id] = { id, miss: true }; // nobody to show: stop holding their name colour back
   if (Object.keys(got).length) set(s => ({ nookaraFaces: { ...s.nookaraFaces, ...got }, nookaraNames: { ...s.nookaraNames, ...Object.fromEntries(Object.entries(got).filter(([, u]) => !u.miss).map(([id, u]) => [id, u.username])) } }));
