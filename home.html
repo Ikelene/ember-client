@@ -41,7 +41,6 @@
     <main>
       <section class="eh-hero">
         <div class="eh-hero-text">
-          <p class="eh-eyebrow"><span class="eh-dot"></span>An open chat protocol</p>
           <h1>Chat that isn't owned by one company.</h1>
           <p class="eh-lede">Ember is federated like Matrix and feels like Discord. Servers, channels, roles, voice and bots, on homeservers anyone can run, all talking to each other.</p>
           <div class="eh-cta">
@@ -57,7 +56,8 @@
           <p class="eh-small">Free. Runs in your browser, or install it as an app. Desktop and Android clients too.</p>
         </div>
 
-        <figure class="eh-shot">
+        <figure class="eh-shot" id="shot">
+          <span class="eh-shot-sheen" aria-hidden="true"></span>
           <img src="/home/ember-app.webp" srcset="/home/ember-app-960.webp 960w, /home/ember-app.webp 1855w" sizes="(max-width: 1200px) 100vw, 1160px"
             width="1855" height="1017" fetchpriority="high"
             alt="Ember on the Nookara server: the channel list, the general channel with a bot's ship-compatibility card, a picture, custom emoji and reactions, a profile card with its server tag, badges and a Now Playing activity, and the member list grouped by role." />
@@ -143,21 +143,14 @@
 
       <section class="eh-sec eh-how">
         <div class="eh-sec-head">
-          <p class="eh-eyebrow">How it fits together</p>
-          <h2>Homeservers, servers, channels.</h2>
+          <p class="eh-eyebrow">Discovery</p>
+          <h2>One network, many homeservers.</h2>
           <p>A <b>homeserver</b> holds accounts and any number of <b>servers</b>, the communities people join. Clients talk to it over HTTP and one WebSocket. Homeservers talk to each other, so an account on one can be anywhere.</p>
         </div>
-        <div class="eh-diagram" aria-hidden="true">
-          <div class="eh-hs">
-            <div class="eh-hs-name">chat.nookara.cc</div>
-            <div class="eh-hs-srv"><span># general</span><span># art</span><span>Living Room</span></div>
-            <div class="eh-hs-srv"><span># announcements</span><span># help</span></div>
-          </div>
-          <div class="eh-link"><span>federation</span></div>
-          <div class="eh-hs">
-            <div class="eh-hs-name">your-homeserver.org</div>
-            <div class="eh-hs-srv"><span># lobby</span><span># clips</span><span>Game night</span></div>
-          </div>
+        <div class="eh-net" id="net" hidden>
+          <div class="eh-net-hubs" id="net-hubs"></div>
+          <div class="eh-net-grid" id="net-servers"></div>
+          <p class="eh-net-foot">Live from Discovery. <a href="/app">Open Ember</a> to see them all, or <a href="https://docs.nookara.cc/host/quickstart/">run your own homeserver</a> and join the network.</p>
         </div>
       </section>
 
