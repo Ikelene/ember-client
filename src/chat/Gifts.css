@@ -1,0 +1,54 @@
+/* Nookara Pro gifts (Gifts.jsx). Square unless html.vc-rounded */
+.vc-gift-card .vc-invite-kicker { display: flex; align-items: center; gap: 5px; color: var(--accent); }
+.vc-gift-card { border-left: 3px solid var(--accent); }
+.vc-gift-card.gone { border-left-color: var(--border-2); }
+.vc-gift-card.gone .vc-invite-kicker { color: var(--muted); }
+.vc-gift-ico { display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); overflow: hidden; }
+.vc-gift-ico img { width: 100%; height: 100%; object-fit: cover; }
+.vc-gift-state { margin-left: 4px; padding: 1px 6px; border: 1px solid var(--border-2); color: var(--muted); font-size: 11px; }
+
+.vc-gift-dialog h3 { text-align: center; }
+.vc-gift-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 12px; }
+.vc-gift-box { width: 72px; height: 72px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); animation: vc-gift-pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes vc-gift-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.vc-gift-from { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.vc-gift-from img { width: 20px; height: 20px; object-fit: cover; }
+.vc-gift-len { font-size: 15px; color: var(--text); }
+.vc-gift-dialog .vc-dialog-sub { text-align: center; }
+.vc-gift-gone { color: var(--muted); }
+
+.vc-gifts-buy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 12px; background: var(--surface-2, #17171b); border: 1px solid var(--border); }
+@media (max-width: 640px) { .vc-gifts-buy { grid-template-columns: minmax(0, 1fr); } }
+.vc-gifts-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vc-gifts-label, .vc-gifts-head { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.vc-gifts-head { margin: 16px 0 8px; }
+.vc-gifts-step { display: grid; grid-template-columns: 36px 1fr 36px; gap: 6px; }
+.vc-gifts-step .btn { padding: 0; justify-content: center; }
+.vc-gifts-step input { text-align: center; font-size: 17px; font-weight: 600; }
+.vc-gifts-quick { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); }
+.vc-gifts-quick button { padding: 6px 2px; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.vc-gifts-quick button:first-child { border-left: 0; }
+.vc-gifts-quick button.on { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+.vc-gifts-total { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 700; color: var(--text); }
+.vc-gifts-total svg { color: var(--accent); }
+.vc-gifts-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vc-gifts-method { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; background: transparent; border: 1px solid var(--border); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; }
+.vc-gifts-method.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vc-gifts-method:disabled { opacity: .55; cursor: not-allowed; }
+.vc-gifts-method small { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.vc-gifts-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.vc-gifts-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); }
+.vc-gifts-row.fresh { border-left: 3px solid var(--accent); }
+.vc-gifts-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.vc-gifts-row.redeemed .vc-gifts-ico { color: #6fcf8f; background: rgba(111, 207, 143, .12); }
+.vc-gifts-row.revoked .vc-gifts-ico, .vc-gifts-row.refunded .vc-gifts-ico { color: var(--muted); background: transparent; }
+.vc-gifts-row.revoked b, .vc-gifts-row.refunded b { color: var(--muted); text-decoration: line-through; }
+.vc-gifts-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vc-gifts-main small { color: var(--muted); font-size: 12px; }
+.vc-gifts-st.active { color: var(--accent); }
+.vc-gifts-st.redeemed { color: #6fcf8f; }
+.vc-gifts-link { color: var(--dim); font-size: 11.5px; word-break: break-all; }
+.vc-gifts-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+html.vc-rounded .vc-gift-box, html.vc-rounded .vc-gifts-buy, html.vc-rounded .vc-gifts-row, html.vc-rounded .vc-gifts-ico, html.vc-rounded .vc-gift-ico { border-radius: 10px; }
+html.vc-rounded .vc-gift-from img { border-radius: 50%; }

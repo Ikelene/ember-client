@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HsVerified } from './verifiedHomes.jsx';
 import { Handle } from './Handle.jsx';
 import { createPortal } from 'react-dom';
-import { Copy, Pencil, ChevronRight, Check, Circle, Moon, MinusCircle, EyeOff, Smile, X, Users, IdCard, UserPlus, Crown, Globe, LogOut, Plus, Coins, ExternalLink } from 'lucide-react';
+import { Copy, Pencil, ChevronRight, Check, Circle, Moon, MinusCircle, EyeOff, Smile, X, Users, IdCard, UserPlus, Crown, Globe, LogOut, Plus, Coins, ExternalLink, Gift } from 'lucide-react';
 import { NOOKARA_ORIGIN } from './hosts.js';
 import { isWebEmber, getToken, apiFetch } from '../api.js';
 import { startSignIn, rememberAccount } from './session.js';
@@ -335,6 +335,11 @@ export function MePopout({ anchor, onClose, onEditProfile, onCustomStatus }) {
               </Flyout>
             )}
           </div>
+          <button type="button" className="bf-pp-row" onClick={() => { onClose?.(); dispatchEvent(new Event('vc-gifts')); }}>
+            <Gift size={16} />
+            <span className="bf-pp-row-l">Pro gifts</span>
+            <ChevronRight size={15} />
+          </button>
           <div className="bf-pp-rowwrap" {...hp('accounts')}>
             <button type="button" ref={acctRow} className={`bf-pp-row${sub === 'accounts' ? ' on' : ''}`} aria-expanded={sub === 'accounts'} onClick={() => toggle('accounts')}>
               <Users size={16} />

@@ -33,7 +33,23 @@ export function inviteRef(href) {
   return { inst: u.origin, code: m[1], sure: /(^|\.)(ikelene\.net|nookara\.cc)$/i.test(u.hostname) };
 }
 // links Ember has a card or player of its own for, also where the server makes the previews itself (originChats servers)
-export const hasOwnCard = u => !!(addressInviteRef(u) || inviteRef(u)?.sure || paymentRef(u) || glintRef(u) || driveRef(u) || forumRef(u) || siteRef(u)) || /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?|shorts\/|live\/)|youtu\.be\/)/i.test(u);
+export const hasOwnCard = u => !!(addressInviteRef(u) || inviteRef(u)?.sure || giftRef(u) || paymentRef(u) || glintRef(u) || driveRef(u) || forumRef(u) || siteRef(u)) || /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?|shorts\/|live\/)|youtu\.be\/)/i.test(u);
+
+// Nookara Pro gifts (Nookara pro-gifts.js), shown as a gift card (Gifts.jsx GiftEmbed) that opens the gift popup:
+//   https://nookara.cc/gift/<code>               (the website's gift page)
+//   https://ember.nookara.cc/gift/<code>         (Ember's short link)
+//   https://ember.nookara.cc/#/gift/<code>       (and /chat#/gift/<code> on the Nookara hosts)
+// <code>: 16 letters and digits. -> { code, sure: true } or null
+const GIFT_CODE = /^[A-Za-z0-9]{16}$/;
+export function giftRef(href) {
+  let u;
+  try { u = new URL(href); } catch { return null; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password || !NOOKARA_HOST.test(u.hostname)) return null;
+  let m = /^\/gift\/([^/]+)\/?$/.exec(u.pathname);
+  if (m && !u.hash && !u.search && GIFT_CODE.test(m[1])) return { code: m[1], sure: true };
+  if (/^\/(chat\/?)?$/.test(u.pathname) && (m = /^#\/gift\/([^/]+)\/?$/.exec(u.hash)) && GIFT_CODE.test(m[1])) return { code: m[1], sure: true };
+  return null;
+}
 
 // Nookara payment links, shown as a payment card (LinkEmbeds.jsx PaymentEmbed; unfurl.js makes the data):
 //   https://nookara.cc/pay/<username>          (pay a person)
@@ -138,6 +154,7 @@ export function addressInviteRef(href) {
 // what a link to a card is called where the card itself isn't shown (a reply preview)
 export function embedLabel(href) {
   if (inviteRef(href)?.sure || addressInviteRef(href)?.sure || parseOcInvite(href)) return 'Server Invite';
+  if (giftRef(href)) return 'Nookara Pro Gift';
   if (paymentRef(href)) return 'Payment';
   if (glintRef(href)) return 'Glint Clip';
   if (driveRef(href)) return 'Nookara Drive';
@@ -148,5 +165,5 @@ export function embedLabel(href) {
 export function isHiddenInviteLine(line) {
   const t = String(line || '').trim();
   if (!/^https?:\/\/\S+$/.test(t)) return false;
-  return !!(inviteRef(t)?.sure || addressInviteRef(t)?.sure || parseOcInvite(t) || paymentRef(t) || glintRef(t) || driveRef(t)?.sure || forumRef(t));
+  return !!(inviteRef(t)?.sure || addressInviteRef(t)?.sure || parseOcInvite(t) || giftRef(t) || paymentRef(t) || glintRef(t) || driveRef(t)?.sure || forumRef(t));
 }

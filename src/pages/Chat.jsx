@@ -75,6 +75,7 @@ const forgetLeft = sid => { const o = instOf(sid); setTimeout(() => forgetIfEmpt
 
 
 import { Discover, Invite, JoinInvite, ChannelEditor, NewDM, NewGroup, QuickSwitcher, AskHost, Dialog } from '../chat/Dialogs.jsx';
+import { GiftPopup, GiftInventory } from '../chat/Gifts.jsx';
 import { UploadDestHost } from '../chat/UploadDest.jsx';
 import Home from '../chat/Home.jsx';
 import { TestBotDialog } from '../chat/BotTest.jsx';
@@ -561,7 +562,12 @@ function ChatPage() {
     addEventListener('vc-invite', on);
     const add = () => setDialog({ kind: 'add-account' }); // (the account switchers' Add account)
     addEventListener('vc-add-account', add);
-    return () => { removeEventListener('vc-invite', on); removeEventListener('vc-add-account', add); };
+    // Nookara Pro gifts (Gifts.jsx): a gift link or card opens its popup, the profile pop-out opens your gifts
+    const gift = e => setDialog({ kind: 'gift', code: e.detail?.code });
+    const gifts = () => setDialog({ kind: 'gifts' });
+    addEventListener('vc-gift', gift);
+    addEventListener('vc-gifts', gifts);
+    return () => { removeEventListener('vc-invite', on); removeEventListener('vc-add-account', add); removeEventListener('vc-gift', gift); removeEventListener('vc-gifts', gifts); };
   }, []);
   const settings = useChat(s => s.settings);
   const toastOk = useChat(s => s.toastOk);
@@ -813,6 +819,8 @@ function ChatPage() {
       {dialog?.kind === 'oc-join' && <OcJoin key={dialog.origin} origin={dialog.origin} info={dialog.info} invite={dialog.invite} then={dialog.then} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'oc-about' && <OcAbout origin={dialog.origin} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'invite-join' && <JoinInvite code={dialog.code} inst={dialog.inst} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'gift' && dialog.code && <GiftPopup code={dialog.code} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'gifts' && <GiftInventory onClose={() => setDialog(null)} />}
       {dialog?.kind === 'address-invite' && <AddressInvite address={dialog.address} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'add-account' && <AddAccount onClose={() => setDialog(null)} />}
       {dialog?.kind === 'settings' && <ServerSettings key={`${dialog.sid || view.sid}-${dialog.tab || ''}`} sid={dialog.sid || view.sid} tab={dialog.tab} onClose={() => setDialog(null)} />}

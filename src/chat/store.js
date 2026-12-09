@@ -2820,6 +2820,7 @@ export function readHash() {
   }
   if (a === 'g' && b) return { kind: 'group', room: b };
   if (a === 'invite' && b) return { kind: 'invite', code: b };
+  if (a === 'gift' && /^[A-Za-z0-9]{16}$/.test(b || '')) return { kind: 'gift', code: b }; // a Nookara Pro gift (Gifts.jsx): a popup, like an invite
   if (a === 'notes') return { kind: 'notes' };
   if (a === 'modmail') return b ? { kind: 'modmail', username: decodeURIComponent(b) } : { kind: 'modmail' };
   return { kind: 'home' };
@@ -2925,6 +2926,14 @@ export async function open(v) {
     // an invite (with its code): what server it is first, with a Join button (AddressInvite.jsx); just an address: straight in
     if (v.code) dispatchEvent(new CustomEvent('vc-invite', { detail: { address: v.link ? { code: v.code, origin: v.origin, link: v.link, slug: v.slug || null } : { slug: v.slug, domain: v.domain, origin: v.origin, code: v.code } } }));
     else joinByAddress(v);
+    return;
+  }
+  if (v.kind === 'gift') {
+    // stay where you were; the gift shows as a pop-up (Gifts.jsx GiftPopup)
+    const back = ['channel', 'dm', 'group'].includes(state.view.kind) ? hashFor(state.view) : '#/home';
+    history.replaceState(null, '', clientUrl(back));
+    dispatchEvent(new CustomEvent('vc-gift', { detail: { code: v.code } }));
+    if (!state.view.kind || state.view.kind === 'home') set(s => ({ view: s.view }));
     return;
   }
   if (v.kind === 'invite') {
