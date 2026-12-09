@@ -1,6 +1,6 @@
 // "What's new": the one popup for new Nookara + Ember features (it replaced the old one-off notices). Nookara keeps a
 // changelog of Markdown entries (changelog/*.md on the server, changelog.js); GET /account/whats-new gives every entry this
-// account hasn't seen yet, newest first, plus the evolving badges (account age, Pro streak, credits) that went up a level
+// account hasn't seen yet, newest first, plus the evolving badges (account age, Pro time, Developer, credits) that went up a level
 // since it last looked. Closing it (POST /account/whats-new/seen) marks them seen for the account, so it's the same on
 // every device, and someone who missed an update sees it next time they open Ember.
 import { useEffect, useMemo, useState } from 'react';

@@ -158,7 +158,7 @@ function ServerTip({ sid }) {
   );
 }
 
-// a profile badge: the big icon, its name and how it's earned. An evolving one (account age, Pro streak, credits) also has
+// a profile badge: the big icon, its name and how it's earned. An evolving one (account age, Pro time, Developer, credits) also has
 // a "Level N" pill and a Progress bar to the next level, like Rotur's badge card
 function BadgeTip({ b }) {
   const lvl = Number(b.level) || 0, max = Number(b.max) || 0;
