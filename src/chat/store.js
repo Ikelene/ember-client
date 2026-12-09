@@ -443,7 +443,7 @@ export function sendBinary(buf) {
 // voice.js listens here (voice JSON, calls, who's in which voice channel, and the audio frames)
 let voiceHook = null;
 export const onVoiceEvent = fn => { voiceHook = fn; };
-const VOICE_EVENTS = new Set(['voice', 'voice_open', 'voice_closed', 'voice_call_incoming', 'voice_call_ringing', 'voice_call_answered', 'voice_call_accepted', 'voice_call_failed', 'voice_call_ended', 'chat_voice_state', 'chat_call_state', 'voice_sound', 'voice_sound_failed', 'chat_rtc_joined', 'chat_rtc_published', 'chat_rtc_offer', 'chat_rtc_ready', 'chat_rtc_room', 'chat_rtc_resumed', 'chat_rtc_left', 'chat_rtc_tracks_closed']);
+const VOICE_EVENTS = new Set(['voice', 'voice_open', 'voice_closed', 'voice_call_incoming', 'voice_call_ringing', 'voice_call_answered', 'voice_call_accepted', 'voice_call_failed', 'voice_call_ended', 'chat_voice_state', 'chat_call_state', 'voice_sound', 'voice_sound_failed', 'chat_rtc_joined', 'chat_rtc_published', 'chat_rtc_offer', 'chat_rtc_ready', 'chat_rtc_room', 'chat_rtc_resumed', 'chat_rtc_left', 'chat_rtc_tracks_closed', 'chat_rtc_preview_image']);
 // is this a phone (or tablet)? -> the socket says mobile: true and people see the phone mark next to you.
 // 1. the desktop app is never mobile
 // 2. Chromium's Client Hints say so (navigator.userAgentData.mobile) -> mobile

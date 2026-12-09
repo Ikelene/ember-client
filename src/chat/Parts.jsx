@@ -5,7 +5,7 @@ import { StatusLink } from './StatusLink.jsx';
 import { isDesktopApp } from './emberLogo.js';
 import { EmberLogo } from './EmberLogo.jsx';
 import { StatusStack } from './StatusStack.jsx';
-import { VoiceChannelUsers, VoiceRowStat, QuickVoiceBtns } from './VoiceParts.jsx';
+import { VoiceChannelUsers, VoiceRowStat, VoiceHoverCard, QuickVoiceBtns } from './VoiceParts.jsx';
 import { joinVoice } from './voice.js';
 import { openLinkChannel } from './channelTypes.js';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -378,6 +378,12 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const unread = useChat(s => s.unread);
   const typing = useChat(s => s.typing);
   const voiceStates = useChat(s => s.voiceStates); // (voice rows go green while someone is in them)
+  // hovering a voice channel with people in it shows who's there and what they're doing (VoiceHoverCard)
+  const [vHover, setVHover] = useState(null);
+  const vHoverT = useRef(null);
+  const hoverVoice = (c, el) => { clearTimeout(vHoverT.current); vHoverT.current = setTimeout(() => setVHover({ c, rect: el.getBoundingClientRect() }), 350); };
+  const unhoverVoice = () => { clearTimeout(vHoverT.current); setVHover(null); };
+  useEffect(() => () => clearTimeout(vHoverT.current), []);
   const people = useChat(s => s.people);
   const liveMentions = useChat(s => s.mentions);
   const instances = useChat(s => s.instances);
@@ -498,6 +504,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
 
   return (
     <div className={`vc-side${d.cached ? ' vc-side-cached' : ''}`} key={sid} aria-busy={d.cached || undefined}>
+      {vHover && <VoiceHoverCard c={vHover.c} sid={sid} rect={vHover.rect} />}
       <div className={`vc-side-head${d.server.banner ? ' banner' : ''}`} ref={menuRef} onContextMenu={e => serverMenu(e, d.server, { onInvite, onSettings, onLeave, admin: canSettings })}>
         {d.server.banner && <img className="vc-side-banner" src={d.server.banner} alt="" />}
         <button type="button" className="vc-side-title" onClick={() => setMenu(m => !m)}>
@@ -547,6 +554,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                 return (
                   <Fragment key={c.cid}>
                   <div className={`vc-ch${c.forum ? ' post' : ''}${on ? ' on' : ''}${un ? ' unread' : ''}${muted ? ' muted' : ''}${drag?.id === c.cid ? ' dragging' : ''}${dropAt === c.cid ? ' drop-line' : ''}${c.type === 'voice' && voiceStates[c.cid]?.length ? ' vc-busy' : ''}`} style={{ '--i': i }}
+                    onMouseEnter={c.type === 'voice' && voiceStates[c.cid]?.length ? e => hoverVoice(c, e.currentTarget) : undefined} onMouseLeave={c.type === 'voice' ? unhoverVoice : undefined}
                     draggable={canChannels && !c.forum} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.cid); setTimeout(() => setDrag({ kind: 'channel', id: c.cid }), 0); }}
                     onDragOver={e => { if (drag?.kind !== 'channel' || drag.id === c.cid) return; e.preventDefault(); setDropAt(c.cid); }}
                     onDrop={e => { e.preventDefault(); if (drag?.kind === 'channel') dropChannel(c.category || '', c.cid); }}

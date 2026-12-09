@@ -101,6 +101,7 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-vrow-count.full .vc-vrow-n { background: var(--red); color: #fff; }
 .vc-vrow-count.full .vc-vrow-max { background: color-mix(in srgb, var(--red) 45%, #0a0a0c); }
 .vc-ch.unread .vc-ch-btn { color: #fff; font-weight: 600; }
+.vc-ch.unread:not(.on) { border-left-color: #fff; } /* unread: a thin white line on the left as well as the white text */
 .vc-ch.unread::before { content: ''; position: absolute; left: -10px; top: 50%; width: 4px; height: 8px; background: #fff; transform: translateY(-50%); }
 .vc-ch-gear { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 2px; background: none; border: 0; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
 .vc-ch:hover .vc-ch-gear, .vc-ch.on .vc-ch-gear { opacity: 1; }
@@ -1761,6 +1762,43 @@ body:has(.vc-rail-ghost) { cursor: grabbing; user-select: none; }
 /* a screen share, before you watch it */
 .vc-stream-card { cursor: pointer; font: inherit; color: var(--text); text-align: center; overflow: hidden; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 16%, #17171b), #121215); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
 .vc-stream-card.mine { cursor: default; }
+/* a screen share you don't watch: its last preview (about a minute old at most) darkened behind the Watch button */
+.vc-stream-card.has-pic { background: #0a0a0c; }
+.vc-stream-card > *:not(.vc-stream-pic) { position: relative; z-index: 1; }
+.vc-stream-card > .vc-stream-live { position: absolute; z-index: 2; }
+.vc-stream-pic { position: absolute !important; inset: 0; z-index: 0 !important; width: 100%; height: 100%; object-fit: cover; filter: brightness(.32) saturate(.8); transition: filter .2s; pointer-events: none; }
+.vc-stream-pic > video { width: 100%; height: 100%; object-fit: cover; }
+button.vc-stream-card.has-pic:hover .vc-stream-pic { filter: brightness(.45) saturate(.9); }
+.vc-stream-label { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11.5px; }
+.vc-stage-title .vc-stream-label { margin-left: 4px; }
+/* people are clickable: the one you click goes big on top */
+.vc-vtile.vc-person { cursor: pointer; }
+.vc-vtile.vc-person:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.vc-stage-focus { cursor: zoom-out; }
+.vc-stage-bar { cursor: default; }
+.vc-stage-person { background: radial-gradient(ellipse at center, #18181c, #070708 75%); }
+.vc-stage-person > video { object-fit: contain; }
+.vc-stage-person > .vc-vtile-name { left: 14px; bottom: 12px; font-size: 15px; }
+.vc-stage-person > .vc-vtile-state { top: 12px; right: 14px; }
+/* hovering a voice channel: who's in it, what they're doing, screen share previews */
+.vc-vhover { position: fixed; z-index: 1200; width: 280px; max-height: 70vh; overflow-y: auto; padding: 10px; background: var(--bg-2, #141417); border: 1px solid var(--border-2); box-shadow: 0 10px 34px rgba(0,0,0,.55); pointer-events: none; animation: vc-pop .14s cubic-bezier(.2, .8, .2, 1); }
+.vc-vhover-head { display: flex; align-items: center; gap: 7px; padding: 0 2px 8px; color: var(--st-online, #5bb37a); font-size: 13px; }
+.vc-vhover-head b { color: var(--text); }
+.vc-vhover-head .grow { flex: 1; }
+.vc-vhover-stream { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.vc-vhover-pic { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: #08080a; border: 1px solid var(--border); color: var(--muted); overflow: hidden; }
+.vc-vhover-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vc-vhover-pic > .vc-stream-live { top: 6px; left: 6px; }
+.vc-vhover-what { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; }
+.vc-vhover-what b { color: var(--text); }
+.vc-vhover-what small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-vhover-people { display: flex; flex-direction: column; gap: 6px; }
+.vc-vhover-person { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vc-vhover-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; }
+.vc-vhover-txt b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-vhover-txt small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-vhover-flags { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.vc-vhover-flags .lucide-mic-off, .vc-vhover-flags .lucide-headphone-off { color: var(--red); }
 button.vc-stream-card:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px color-mix(in srgb, var(--accent) 22%, transparent); }
 .vc-stream-live { position: absolute; top: 8px; left: 8px; padding: 2px 7px; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
 .vc-stream-cta { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--accent); color: #0b0b0d; font-size: 12px; font-weight: 700; }
