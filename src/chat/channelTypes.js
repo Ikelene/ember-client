@@ -20,9 +20,12 @@ const NEW = ['forum', 'dynamic'], OLD = ['logs', 'game'];
 export const useDynamicUi = sid => useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.dynamic_ui);
 // the instance's discovery says it has system bots (ember-server PROTOCOL §14.4)
 export const useSystemBot = sid => useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.system_bot);
-export const typesFor = modern => TYPES.filter(t => !(modern ? OLD : NEW).includes(t.id));
+// servers with `welcome_toggle`: join / leave messages are a switch on text channels and starboards are a bot's job, so those two types are gone
+export const useWelcomeToggle = sid => useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.welcome_toggle);
+const GONE = ['welcome', 'starboard'];
+export const typesFor = (modern, toggle = false) => TYPES.filter(t => !(modern ? OLD : NEW).includes(t.id) && !(toggle && GONE.includes(t.id)));
 // the config a channel is saved with
-export const configFor = (type, config) => (type === 'text' || type === 'logs' ? (config.mode === 'cloudlink' ? { mode: 'cloudlink', url: config.url || '', room: config.room || '', username: config.username || '' } : {}) : type === 'dynamic' ? { plugin: config.plugin || null } : config);
+export const configFor = (type, config) => (type === 'text' || type === 'logs' ? { ...(config.mode === 'cloudlink' ? { mode: 'cloudlink', url: config.url || '', room: config.room || '', username: config.username || '' } : {}), ...(type === 'text' && config.welcome ? { welcome: { enabled: !!config.welcome.enabled, join_message: config.welcome.join_message || '', leave_message: config.welcome.leave_message || '' } } : {}) } : type === 'dynamic' ? { plugin: config.plugin || null } : config);
 
 export const typeIcon = type => TYPES.find(t => t.id === type && type !== 'text')?.Icon || null;
 

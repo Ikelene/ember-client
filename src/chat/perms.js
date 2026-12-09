@@ -1,6 +1,6 @@
 // permissions, role colors and the moderation / nickname / role menu items (roles.jsx draws the role parts)
 import { getState, useChat, ask, memberRef, toast, errorText, loadMembers, untilText } from './store.js';
-import { Hash, Megaphone, Lock, MessageCircle, Gamepad2, Music, Image, Code, Bug, Lightbulb, HelpCircle, Star, Heart, BookOpen, Coffee, Sparkles, Trophy, Video, Palette, Terminal, Globe, Bell, Shield, Rocket, ScrollText, Smile, Flame, Zap, Gift, Pin, Clock, UserMinus, Ban, PenLine, RotateCcw } from 'lucide-react';
+import { Hash, Megaphone, Lock, MessageCircle, Gamepad2, Music, Image, Code, Bug, Lightbulb, HelpCircle, Star, Heart, BookOpen, Coffee, Sparkles, Trophy, Video, Palette, Terminal, Globe, Bell, Shield, Rocket, ScrollText, Smile, Flame, Zap, Gift, Pin, DoorOpen, Clock, UserMinus, Ban, PenLine, RotateCcw } from 'lucide-react';
 import { isNookara, nookaraId } from '../compat.js';
 import { isInst, instOf } from './ids.js';
 import { apiFetch } from '../api.js';
@@ -56,7 +56,7 @@ export const CHANNEL_ICONS = {
   hash: Hash, megaphone: Megaphone, lock: Lock, 'message-circle': MessageCircle, 'gamepad-2': Gamepad2, music: Music, image: Image,
   code: Code, bug: Bug, lightbulb: Lightbulb, 'help-circle': HelpCircle, star: Star, heart: Heart, 'book-open': BookOpen, coffee: Coffee,
   sparkles: Sparkles, trophy: Trophy, video: Video, palette: Palette, terminal: Terminal, globe: Globe, bell: Bell, shield: Shield,
-  rocket: Rocket, 'scroll-text': ScrollText, smile: Smile, flame: Flame, zap: Zap, gift: Gift, pin: Pin,
+  rocket: Rocket, 'scroll-text': ScrollText, smile: Smile, flame: Flame, zap: Zap, gift: Gift, pin: Pin, 'door-open': DoorOpen,
 };
 
 // ── names: colour + role icon ──
