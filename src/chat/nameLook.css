@@ -89,7 +89,6 @@
 html.vc-rounded .nk-font-opt, html.vc-rounded .nk-chip, html.vc-rounded .nk-grad-ed, html.vc-rounded .nk-style-preview, html.vc-rounded .nk-video-thumb { border-radius: 8px; }
 html.vc-rounded .nk-stop, html.vc-rounded .nk-preset, html.vc-rounded .nk-grad-bar { border-radius: 6px; }
 /* Ember's profile cards (.vc-pc, the full profile) with a video behind them */
-.vc-pc.has-video .vc-card-tools, .vc-big.has-video .vc-big-banner > * { position: relative; z-index: 1; }
 .vc-big.has-video { position: relative; isolation: isolate; }
 .vc-big.has-video > .nk-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; pointer-events: none; }
 .vc-big.has-video::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
