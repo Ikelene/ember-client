@@ -445,13 +445,18 @@ html.vc-rounded .vc-ch-btn > svg, html.vc-rounded .vc-ch-btn > .vc-ch-img, html.
 html.vc-rounded .vc-ch-btn > .vc-ch-img { border-radius: 50%; }
 html.vc-rounded .vc-ch.on .vc-ch-btn, html.vc-rounded .vc-ch.unread .vc-ch-btn { color: var(--text); }
 html.vc-rounded .vc-ch.muted:not(.on) .vc-ch-btn { color: var(--muted); }
-html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name { position: relative; min-height: 20px; margin: 4px 0; padding: 3px 8px; color: transparent; transition: color .15s; }
-html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name::after { content: ''; position: absolute; left: 8px; right: 0; top: 50%; height: 1px; background: var(--m-line-2); pointer-events: none; transition: opacity .15s; }
-html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { color: transparent; }
-html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line) { color: var(--muted); }
-html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line)::after { opacity: 0; }
+/* categories: the name sits inside the thin divider line (a short bit of line, the name, then the rest of the line); the chevron
+   and + show when you point at it. Unread channels: a thin white line down their left edge as well as the white name */
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name { position: relative; gap: 8px; min-height: 20px; margin: 6px 0 4px; padding: 3px 8px 3px 4px; font-size: 11px; font-weight: 600; letter-spacing: .07em; color: color-mix(in srgb, var(--muted) 85%, transparent); transition: color .15s; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name::before { content: ''; flex: 0 0 10px; height: 1px; background: var(--m-line-2); pointer-events: none; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name::after { content: ''; position: static; flex: 1 1 auto; min-width: 12px; height: 1px; background: var(--m-line-2); pointer-events: none; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name > svg { position: absolute; left: -9px; top: 50%; margin-top: -6px; opacity: 0; transition: opacity .15s, transform .2s; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding-left: 6px; background: var(--m-side, var(--bg-side, #101012)); color: transparent; }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line) { color: var(--dim); }
+html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible, .drop-line) > svg { opacity: 1; }
 html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name:is(:hover, :focus-visible) .vc-cat-add { color: var(--muted); }
 html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add:hover { color: var(--text); }
+html.vc-rounded .vc-ch.unread:not(.on)::before { left: 0; width: 2px; height: 55%; border-radius: 0 2px 2px 0; z-index: 1; pointer-events: none; }
 html.vc-rounded .vc-side-list .vc-cat:first-child > .vc-cat-name { margin-top: 0; }
 @media (hover: none) { html.vc-rounded .vc-side-list .vc-cat > .vc-cat-name .vc-cat-add { color: var(--muted); } }
 
