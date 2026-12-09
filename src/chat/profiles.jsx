@@ -15,7 +15,7 @@ export const onPlatform = a => (a?.platform === '3ds' ? '3DS' : null);
 
 // who someone's listening to, for "Listening to <artist>" instead of the app's name: Spotify puts the artist in details; music
 // apps like Chime send a song (it has a duration) with "by <artist>" as its state. Radio and the rest keep the app's name.
-function listenArtist(a) {
+export function listenArtist(a) {
   if (a?.type !== 'listening') return '';
   if (a.app === 'Spotify') return a.details || '';
   return Number(a.duration) > 0 && a.state ? String(a.state).replace(/^by\s+/i, '') : '';
