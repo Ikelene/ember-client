@@ -8,6 +8,7 @@ import { ocGifs, ocGifsOrNone, mixGifs } from './ocGifs.js';
 import { OcIcon } from './oc/OcMark.jsx';
 import { rememberGifVideo } from './gifVideo.js';
 import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
+import PickerTabs from './PickerTabs.jsx';
 import { apiFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, loadMedia, saveGif, unsaveGif, deleteMedia, saveFilesToMedia, getUploadLimits } from './store.js';
 import { GlintMark, NewTag } from './glint.jsx';
@@ -32,7 +33,8 @@ export function StarButton({ gif }) {
 
 // onPick(attachment) for GIFs + Saved Media, onSendLink(url) for a Glint clip; tab = the tab to open on ('clips' from the + menu)
 // docked: under the chat box on a phone (pickerDock.js): no search focus
-export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, docked = false }) {
+// onStickers / onEmojis: the composer's Stickers and Emojis tabs (they swap to the emoji picker; PickerTabs.jsx)
+export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, docked = false, onStickers, onEmojis }) {
   const [tab, setTab] = useState(tab0 || 'gifs'); // GIFs (the categories) open first
   const clips = useMyClips();
   const hasClips = liveClips(clips).length > 0;
@@ -70,11 +72,13 @@ export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, do
       onDragLeave={e => { if (!hasFiles(e)) return; depth.current = Math.max(0, depth.current - 1); if (!depth.current) setHot(false); }}
       onDrop={e => { if (!hasFiles(e)) return; e.preventDefault(); depth.current = 0; setHot(false); setTab('saved'); add(e.dataTransfer.files); }}>
       {hot && <div className="vc-picker-drop" aria-hidden="true"><Upload size={30} /><b>Drop to save to your Nookara account</b><span>Kept in Saved Media - up to {getUploadLimits().saved_mb} MB per file</span></div>}
-      <div className="vc-picker-tabs">
-        <button type="button" className={tab === 'saved' ? 'on' : ''} onClick={() => setTab('saved')}>Saved Media</button>
-        <button type="button" className={tab === 'gifs' ? 'on' : ''} onClick={() => setTab('gifs')}>GIFs</button>
-        {(hasClips || tab === 'clips') && <button type="button" className={`vc-picker-clips-tab${tab === 'clips' ? ' on' : ''}`} onClick={() => setTab('clips')}>Game Clips <NewTag /></button>}
-      </div>
+      <PickerTabs on={tab} tabs={[
+        ['gifs', 'GIFs', () => setTab('gifs')],
+        ['saved', 'Media', () => setTab('saved')],
+        (hasClips || tab === 'clips') && ['clips', 'Game Clips', () => setTab('clips'), <NewTag key="n" />],
+        onStickers && ['stickers', 'Stickers', onStickers],
+        onEmojis && ['emoji', 'Emojis', onEmojis],
+      ]} />
       <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} onSendLink={onSendLink} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} onSendLink={onSendLink} add={add} uploading={uploading} clips={clips} />}</div>
     </div>
   );

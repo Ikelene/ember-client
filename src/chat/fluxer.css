@@ -1,0 +1,206 @@
+/* Fluxer-style pass (Nat 2026-12-09: "a bit more fluxer style": the GIF and emoji pickers, the mini profile, and the voice /
+   audit log / member list bits she sent). Loaded last (pages/Chat.jsx). Layout changes apply in both looks; corners only hang
+   off html.vc-rounded (the Modern look), so Classic stays square. Ember's own colours and accent stay: everything here uses the
+   theme tokens (--m-*, --accent, --accent-ink), so light themes and custom accents follow. */
+
+/* ── the composer's pickers: one tab strip (GIFs / Media / Game Clips / Stickers / Emojis) on both, bigger box ── */
+.vc-xtabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 10px 4px; overflow-x: auto; scrollbar-width: none; }
+.vc-xtabs::-webkit-scrollbar { display: none; }
+.vc-xtabs > button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .12s, color .12s; }
+.vc-xtabs > button:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
+.vc-xtabs > button.on { color: var(--text); background: rgba(255, 255, 255, .08); }
+html.vc-light .vc-xtabs > button:hover { background: rgba(0, 0, 0, .05); }
+html.vc-light .vc-xtabs > button.on { background: rgba(0, 0, 0, .08); }
+.vc-xtabs .vc-new-tag { margin-left: 2px; }
+html.vc-rounded .vc-xtabs > button { border-radius: var(--r-md); }
+@media (min-width: 1001px) {
+  .vc-composer-wrap .vc-picker:not(.docked) { width: min(560px, max(100%, 420px), calc(100vw - 20px)); height: min(600px, 72vh); } /* (never wider than the chat area: it would slide under the channel list) */
+}
+html.vc-rounded .vc-picker:not(.docked) { background: var(--m-raised); }
+.vc-picker .vc-picker-search { margin: 6px 10px 10px; height: 40px; }
+html.vc-rounded .vc-picker .vc-search.vc-picker-search { margin: 6px 10px 10px; height: 42px; background: var(--m-main); border: 1px solid var(--m-line-2); }
+html.vc-rounded .vc-picker .vc-search.vc-picker-search:focus-within { border-color: var(--accent); }
+.vc-picker-scroll { padding: 0 10px 10px; }
+
+/* GIFs: two columns of big category tiles, the name in the middle over a dimmed GIF; Favorites in the accent */
+.vc-gif-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vc-gif-cat { height: 128px; border: 0; box-shadow: inset 0 0 0 1px var(--border); }
+.vc-gif-cat img { filter: brightness(.5) saturate(.9); }
+.vc-gif-cat:hover img { filter: brightness(.68); transform: scale(1.05); }
+.vc-gif-cat span { font-size: 15.5px; font-weight: 700; text-transform: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+.vc-gif-cat:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.vc-gif-cat.fav { background: var(--accent); color: var(--accent-ink, #111); }
+.vc-gif-cat.fav img { filter: grayscale(1); opacity: .22; mix-blend-mode: multiply; }
+.vc-gif-cat.fav:hover img { filter: grayscale(1); opacity: .3; }
+.vc-gif-cat.fav span { text-shadow: none; }
+.vc-gif-cat.fav span svg { color: inherit; }
+.vc-gif-cat.fav:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-ink, #111) 30%, transparent); }
+.vc-gif-grid { columns: 2; column-gap: 8px; }
+.vc-gif-tile { margin-bottom: 8px; }
+.vc-saved-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+html.vc-rounded .vc-gif-cat, html.vc-rounded .vc-gif-tile, html.vc-rounded .vc-saved-main { border-radius: var(--r-lg); overflow: hidden; }
+
+/* emojis: a dark rail of sections on the left, section names with their icon and a chevron that folds them */
+.vc-emoji-picker .vc-em-body { border-top: 1px solid var(--border); }
+.vc-emoji-picker .vc-em-nav { width: 46px; padding: 8px 5px; gap: 4px; align-items: center; background: var(--m-app, #08080a); border-right: 1px solid var(--border); }
+.vc-emoji-picker .vc-em-nav button { width: 34px; height: 34px; color: var(--muted); }
+.vc-emoji-picker .vc-em-nav button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+html.vc-light .vc-emoji-picker .vc-em-nav { background: color-mix(in srgb, var(--m-side, #eee) 80%, #000 4%); }
+.vc-emoji-picker .vc-em-scroll { padding: 0 10px 10px 12px; }
+.vc-em-sec { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0; padding: 12px 2px 8px; background: var(--m-raised, #18181b); border: 0; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; }
+button.vc-em-sec { cursor: pointer; }
+.vc-em-sec > svg { flex: none; color: var(--dim); }
+.vc-em-sec > img { width: 16px; height: 16px; object-fit: cover; flex: none; }
+.vc-em-sec > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-em-sec .vc-em-chev { color: var(--muted); transition: transform .18s; }
+.vc-em-sec.shut .vc-em-chev { transform: rotate(-90deg); }
+button.vc-em-sec:hover .vc-em-chev, button.vc-em-sec:hover > svg:first-child { color: var(--text); }
+html.vc-rounded .vc-em-sec { border-radius: 0; }
+html.vc-rounded .vc-em-sec > img { border-radius: var(--r-xs); }
+.vc-emoji-picker .vc-em-grid { grid-template-columns: repeat(auto-fill, 44px); justify-content: start; gap: 2px; }
+.vc-emoji-picker .vc-em { width: 44px; height: 44px; }
+.vc-emoji-picker .vc-em:hover { transform: none; background: rgba(255, 255, 255, .08); }
+html.vc-light .vc-emoji-picker .vc-em:hover { background: rgba(0, 0, 0, .07); }
+.vc-emoji-picker .vc-em-foot { background: var(--m-main, #111113); }
+.vc-emoji-picker.vc-xpick .vc-stk-body { border-top: 1px solid var(--border); }
+
+/* ── the mini profile (Profile.jsx ProfileCard, .vc-pc): name, the handle as plain grey text, pronouns, bio, then "Local time",
+   "Member since" (two dates) and "Roles" as headed sections, and the "Message @name" textbox as before (Nat asked to keep it) ── */
+.vc-pc .pe-name { font-size: 20px; font-weight: 700; }
+.vc-pc .vc-pc-id { gap: 2px; }
+.vc-pc-alt { padding: 0; background: none; border: 0; color: var(--dim); font-size: 13.5px; font-weight: 500; }
+html.vc-rounded .vc-pc-alt { border-radius: 0; background: none; }
+.vc-pc-meta { font-size: 13.5px; color: var(--dim); }
+.vc-pc .pe-body { gap: 14px; }
+.vc-pc .vc-sec-t, .vc-pc .vc-roles .vc-sec-t { margin: 0 0 2px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.vc-pc-sec { gap: 3px; }
+.vc-pc-about { margin-top: -2px; }
+.vc-pc-time-v { font-size: 14px; color: var(--text); }
+.vc-pc-time small { font-size: 12.5px; color: var(--muted); }
+.vc-pc-foot { display: flex; flex-direction: column; align-items: stretch; gap: 3px; margin: 0; padding: 0; border: 0; white-space: normal; overflow: visible; font-size: 14px; font-weight: 500; }
+.vc-pc-since { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.vc-pc-since > span { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text); cursor: default; }
+.vc-pc-since svg { color: var(--text); }
+.vc-pc-srv { flex: none; width: 18px; height: 18px; display: grid; place-items: center; overflow: hidden; background: var(--m-on, #222); color: var(--dim); font-size: 7px; font-style: normal; font-weight: 800; }
+.vc-pc-srv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.vc-rounded .vc-pc-srv { border-radius: 50%; }
+/* roles: pills with a round colour dot */
+.vc-pc .vc-role-chip { padding: 3px 9px 3px 7px; background: transparent; border: 1px solid var(--m-line-2, var(--border-2)); font-size: 12.5px; font-weight: 600; color: var(--text); }
+html.vc-rounded .vc-pc .vc-role-chip { border-radius: var(--r-md); }
+html.vc-rounded .vc-pc .vc-role-chip i, html.vc-rounded .vc-pc .vc-role-chip > button { border-radius: 50%; }
+.vc-pc .vc-pc-btn.primary { height: 40px; }
+html.vc-rounded .vc-pc .vc-pc-btn { border-radius: var(--r-md); }
+/* the card itself: an outline in their colour all the way round */
+html.vc-rounded .vc-pop > .vc-pc { border: 2px solid color-mix(in srgb, var(--pe-accent, var(--accent)) 55%, var(--m-line-2)); }
+html.vc-rounded .vc-pop > .vc-pc:not(.tinted) { border-color: var(--m-line-2); }
+
+/* ── your own pop-out (ProfilePopout.jsx): same sections, rows in one rounded box, status menu with descriptions ── */
+.bf-pp-card { border-top-width: 1px; }
+html.vc-rounded .bf-pp-card { border: 2px solid color-mix(in srgb, var(--pe-accent) 45%, var(--m-line-2)); background: var(--m-side); }
+.bf-pp-name { font-size: 19px; }
+.bf-pp-body { gap: 8px; padding: 10px 16px 16px; }
+.bf-pp-fact { gap: 2px; margin-top: 4px; font-size: 14px; }
+.bf-pp-fact b { font-size: 13px; font-weight: 700; color: var(--text); }
+.bf-pp-fact .bf-pp-fact-v { color: var(--text); }
+.bf-pp-fact small { color: var(--muted); font-size: 12.5px; }
+.bf-pp-since { display: inline-flex; align-items: center; gap: 7px; color: var(--text) !important; cursor: default; }
+.bf-pp-rows { margin-top: 10px; background: var(--m-raised, #151517); border: 0; overflow: hidden; }
+.bf-pp-row { padding: 10px 12px; border-left: 0; font-weight: 600; font-size: 13.5px; }
+.bf-pp-row + .bf-pp-row, .bf-pp-rowwrap + .bf-pp-rowwrap, .bf-pp-rowwrap + .bf-pp-row { border-top: 1px solid var(--border); }
+.bf-pp-row:hover:not(:disabled), .bf-pp-row.on { background: rgba(255, 255, 255, .05); border-left: 0; color: var(--text); }
+html.vc-light .bf-pp-row:hover:not(:disabled), html.vc-light .bf-pp-row.on { background: rgba(0, 0, 0, .05); }
+.bf-pp-row .vc-st-sq { width: 13px; height: 13px; }
+.bf-pp-edit { height: 40px; margin-top: 10px; }
+.bf-pp-flyout { width: 280px; padding: 6px; background: var(--m-raised, #19191c); }
+.bf-pp-flyout > button, .bf-pp-flyout > a, .bf-pp-fl-acct { align-items: center; padding: 9px 10px; border-left: 0; font-size: 14px; font-weight: 600; }
+.bf-pp-flyout > button:hover:not(:disabled), .bf-pp-flyout > a:hover { background: rgba(255, 255, 255, .06); border-left: 0; color: var(--text); }
+html.vc-light .bf-pp-flyout > button:hover:not(:disabled), html.vc-light .bf-pp-flyout > a:hover { background: rgba(0, 0, 0, .05); }
+.bf-pp-fl-txt small { margin-top: 1px; font-weight: 500; }
+.bf-pp-flyout .vc-st-sq { width: 13px; height: 13px; }
+html.vc-rounded .bf-pp-rows, html.vc-rounded .bf-pp-flyout { border-radius: var(--r-lg); }
+html.vc-rounded .bf-pp-flyout > button, html.vc-rounded .bf-pp-flyout > a { border-radius: var(--r-sm); }
+html.vc-rounded .bf-pp-flyout .vc-st-sq, html.vc-rounded .bf-pp-row .vc-st-sq { border-radius: 50%; }
+
+/* ── voice: connected panel (sidebar), the stage, the floating controls pill, the empty channel ── */
+.vc-vpanel-top { gap: 4px; }
+.vc-vpanel-sig { color: #3ba55d; }
+.vc-vpanel-where b { color: #3ba55d; font-size: 14px; font-weight: 700; }
+.vc-vpanel-top .vc-vbtn, .vc-vpanel-top .vc-ico-btn { flex: none; width: 34px; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; background: transparent; border: 0; color: var(--dim); }
+.vc-vpanel-top .vc-vbtn:hover:not(:disabled), .vc-vpanel-top .vc-ico-btn:hover { background: rgba(255, 255, 255, .07); color: var(--text); }
+.vc-vpanel-top .vc-vbtn.on { color: var(--accent); background: rgba(255, 255, 255, .07); }
+.vc-vpanel-top .vc-ico-btn.danger:hover { color: #fff; background: #d14b4b; }
+.vc-vpanel-place { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 0; background: none; border: 0; color: var(--dim); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.vc-vpanel-place > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-vpanel-place:hover { color: var(--text); }
+.vc-vpanel-place:hover > span { text-decoration: underline; }
+.vc-vpanel-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 10px; }
+.vc-vpanel-faces > span { display: inline-flex; }
+.vc-vpanel-more { padding: 0 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.vc-vpanel-btns { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); margin-top: 10px; }
+html.vc-rounded .vc-vpanel-btns { gap: 6px; margin-top: 10px; }
+html.vc-rounded .vc-vpanel-btns .vc-vbtn { min-height: 38px; }
+html.vc-rounded .vc-vpanel-top .vc-vbtn, html.vc-rounded .vc-vpanel-top .vc-ico-btn { border-radius: var(--r-md); }
+html.vc-rounded .vc-vpanel-faces .vc-av, html.vc-rounded .vc-vpanel-faces .vc-av > img { border-radius: 50%; }
+
+/* the stage: near-black, big tiles, names in a dark chip bottom-left, and the controls floating in a pill under them */
+.vc-voiceview { position: relative; }
+html.vc-rounded .vc-voiceview { background: #050506; }
+html.vc-rounded.vc-light .vc-voiceview { background: var(--m-main); }
+.vc-voiceview .vc-vtiles { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; padding: 20px 20px 96px; }
+.vc-voiceview .vc-stage.has-focus .vc-vtiles { padding-bottom: 96px; }
+.vc-voiceview .vc-vtile { aspect-ratio: 16 / 9; background: linear-gradient(160deg, color-mix(in srgb, var(--m-on, #222) 85%, #fff 4%), var(--m-raised, #19191c)); }
+.vc-vtile-name { left: 10px; bottom: 10px; padding: 4px 9px; background: rgba(0, 0, 0, .68); font-size: 13px; font-weight: 700; }
+html.vc-rounded .vc-vtile-name { border-radius: var(--r-md); }
+.vc-voiceview .vc-vview-foot { position: absolute; left: 50%; bottom: 16px; z-index: 6; transform: translateX(-50%); flex-wrap: nowrap; gap: 6px; padding: 7px; background: var(--m-raised, #19191c); border: 1px solid var(--m-line-2, var(--border-2)); box-shadow: 0 12px 34px rgba(0, 0, 0, .55); }
+html.vc-rounded .vc-voiceview .vc-vview-foot { padding: 7px; gap: 6px; border-radius: calc(16px * var(--rk, 1) + 6px); }
+.vc-voiceview .vc-vview-foot .vc-vbig { width: 48px; height: 44px; }
+html.vc-rounded .vc-voiceview .vc-vview-foot .vc-vbig { border-radius: calc(14px * var(--rk, 1) + 4px); }
+html.vc-rounded .vc-voiceview .vc-vview-foot .vc-vbig.hang { width: 52px; background: #d93a3a; }
+.vc-voiceview .vc-vview-foot .vc-vjoin { margin: 0; }
+/* nobody in the channel and you're not either: one big Join button in the middle */
+.vc-vlobby { align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.vc-vlobby-ico { width: 64px; height: 64px; display: grid; place-items: center; margin-bottom: 6px; background: var(--m-on, #222); color: var(--text); }
+html.vc-rounded .vc-vlobby-ico { border-radius: 50%; }
+.vc-vlobby > b { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -.01em; }
+.vc-vlobby > span { max-width: 360px; color: var(--muted); font-size: 14px; }
+.vc-vlobby .vc-vjoin { margin-top: 8px; padding: 10px 20px; font-weight: 700; }
+
+/* ── member list: "role—4" headers in plain case ── */
+.vc-mgroup-head { padding-top: 18px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+/* ── Server settings > Audit log, Fluxer's Activity log: a title, three filters side by side, each entry its own row card ── */
+.bf-sr-alog { display: flex; flex-direction: column; gap: 6px; }
+.bf-sr-alog > h3 { margin: 0; font-size: 20px; font-weight: 800; color: var(--text); }
+.bf-sr-alog > .vc-hint { margin: 0 0 8px; }
+.bf-sr-afilters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.bf-sr-afilters > label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; color: var(--text); }
+.bf-sr-afilters select { width: 100%; height: 42px; }
+.bf-sr-arows { display: flex; flex-direction: column; gap: 8px; }
+.bf-sr-audit { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--m-raised, #19191c); border: 1px solid var(--border); }
+.bf-sr-audit .vc-list-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bf-sr-audit .vc-list-txt > span { color: var(--dim); font-size: 14px; }
+.bf-sr-audit .vc-list-txt b { color: var(--text); }
+.bf-sr-audit .vc-list-txt small { color: var(--muted); font-size: 12.5px; }
+.bf-sr-aico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: var(--dim); }
+html.vc-light .bf-sr-aico { background: rgba(0, 0, 0, .06); }
+html.vc-rounded .bf-sr-audit { border-radius: var(--r-lg); }
+html.vc-rounded .bf-sr-aico, html.vc-rounded .bf-sr-audit .vc-av, html.vc-rounded .bf-sr-audit .vc-av > img { border-radius: 50%; }
+@media (max-width: 1000px) { .bf-sr-afilters { grid-template-columns: 1fr; } }
+
+/* ── the side panel's header (SidePanel.jsx .vc-ptabs): the open section's name on the left, small icon switches on the right,
+   the open one with a short accent line under it (Nat 2026-12-09: the old row of equal tabs was originChats' look) ── */
+.vc-panel-tabs.vc-ptabs { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; }
+.vc-ptitle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.vc-ptitle b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--text); }
+.vc-ptabs-btns { flex: none; display: flex; align-items: center; gap: 2px; }
+.vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button, html.vc-rounded .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button { position: relative; flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); }
+.vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+html.vc-light .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button:hover { background: rgba(0, 0, 0, .06); }
+.vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button.on, html.vc-rounded .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button.on { color: var(--text); background: none; }
+.vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button.on::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 2px; background: var(--accent); }
+.vc-ptabs-btns > .vc-panel-close { margin-left: 4px; }
+html.vc-rounded .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button { border-radius: var(--r-md); }
+html.vc-rounded .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button.on::after { border-radius: 2px; }
+@media (max-width: 1100px) { .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button:not(.vc-panel-close) { flex: none; } }
+@media (max-width: 1000px) { .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button, html.vc-rounded .vc-panel-tabs.vc-ptabs .vc-ptabs-btns > button { width: 38px; height: 38px; } }
+.vc-ptabs .vc-panel-dot { top: -3px; right: -5px; }

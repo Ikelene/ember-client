@@ -462,7 +462,7 @@ html.vc-rounded.vc-light .vc-bubble-reply { background: #f8f8fb; }
 html.vc-rounded.vc-light .vc-game-banner { background-color: #f7f7fa; }
 html.vc-rounded.vc-light .vc-game-logo { background: #f7f7fa; }
 html.vc-rounded.vc-light .vc-edit-btns button { background: #f3f3f6; }
-@media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
+@media (max-width: 1000px), (pointer: coarse) and (max-width: 1100px) {
   html.vc-rounded.vc-light [data-sheet]::before { background: linear-gradient(#5a5a63, #5a5a63) center / 40px 4px no-repeat, #f3f3f6; }
   html.vc-rounded.vc-light .vc-pop[data-sheet], html.vc-rounded.vc-light .bf-pp-pop[data-sheet] { background: #f8f8fb; }
   html.vc-rounded.vc-light .vc-picker[data-sheet], html.vc-rounded.vc-light .vc-react-pop[data-sheet], html.vc-rounded.vc-light .vc-sb[data-sheet] { background-color: #f1f1f4; }

@@ -4,7 +4,7 @@
 // button closes it first (sheets.js). Desktop keeps the pop-up pickers.
 import { useEffect, useState } from 'react';
 
-export const DOCK_QUERY = '(max-width: 760px), (pointer: coarse) and (max-width: 1100px)'; // (the same as sheets.js)
+export const DOCK_QUERY = '(max-width: 1000px), (pointer: coarse) and (max-width: 1100px)'; // (the same as sheets.js)
 const mq = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(DOCK_QUERY) : null);
 
 export function useDocked() {

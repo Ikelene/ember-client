@@ -4,7 +4,7 @@
 // chat.css does the layout), adds a tap-to-close backdrop and a drag handle (swipe down closes), and makes the
 // browser / Android back button close the top sheet. Desktop keeps the normal pop-ups.
 const SEL = '.vc-pop, .bf-pp-pop, .bf-pp-flyout, .vc-ctx, .vc-sb, .vc-react-pop, .vc-picker';
-const QUERY = '(max-width: 760px), (pointer: coarse) and (max-width: 1100px)';
+const QUERY = '(max-width: 1000px), (pointer: coarse) and (max-width: 1100px)';
 
 export function initSheets() {
   if (!window.matchMedia) return () => {};

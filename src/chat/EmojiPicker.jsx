@@ -1,7 +1,8 @@
 // The emoji picker (smiley button by Send): recent, custom emojis from every server you're in
 // (usable anywhere), then all the standard emoji by group. Custom emojis go into text as <:name:eid>.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Clock, Smile, Users, Cat, Apple, Plane, Trophy, Lightbulb, Heart, Flag, Upload, Trash2, UserRound, Sticker } from 'lucide-react';
+import { Search, Clock, Smile, Users, Cat, Apple, Plane, Trophy, Lightbulb, Heart, Flag, Upload, Trash2, UserRound, Sticker, ChevronDown } from 'lucide-react';
+import PickerTabs from './PickerTabs.jsx';
 import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, getState, loadEmojis, toast, errorText } from './store.js';
 import { imgHint, warnImage } from './imgHints.js';
@@ -22,6 +23,7 @@ const GROUPS = [
   [5, 'Travel and places', Plane], [6, 'Activities', Trophy], [7, 'Objects', Lightbulb], [8, 'Symbols', Heart], [9, 'Flags', Flag],
 ];
 
+let shutSecs = []; // (the folded sections, for the rest of the visit)
 function addRecent(item) {
   try { localStorage.setItem('nookara_chat_emoji_recent', JSON.stringify([item, ...recents().filter(x => x.k !== item.k)].slice(0, 24))); } catch { /* fine */ }
 }
@@ -47,10 +49,14 @@ function LazyGrid({ items, render, root }) {
 // personalOnly: standard emojis + your personal emojis only (the bio editor: a server's emojis live on that server, so they
 // wouldn't show on your profile everywhere; personal ones are on Nookara and do)
 // docked: under the chat box on a phone (pickerDock.js): no search focus (it would bring the keyboard back)
-export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, onSticker, onPersonalSticker, docked = false, personalOnly = false }) {
+// onGifs / onMedia: the composer's GIFs and Media tabs (they swap to the GIF picker; PickerTabs.jsx); tab: 'stickers' to open there
+export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, onSticker, onPersonalSticker, docked = false, personalOnly = false, onGifs, onMedia, tab: tab0 }) {
   const [data, setData] = useState(dataSync);
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState('emoji');
+  const [tab, setTab] = useState(tab0 === 'stickers' ? 'stickers' : 'emoji');
+  // folded sections (the chevron by a section's name, Fluxer-style); kept for the visit
+  const [shut, setShut] = useState(() => new Set(shutSecs));
+  const fold = id => setShut(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); shutSecs = [...n]; return n; });
   // your personal emojis (personal.js): in the composer's picker only (an Ember server only takes its own emojis as reactions)
   const personalAll = useChat(s => s.personalEmojis?.list);
   const personal = reactionSid === undefined ? personalAll || [] : [];
@@ -84,7 +90,7 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   const groups = useMemo(() => (data ? GROUPS.map(([g, label, Icon]) => [g, label, Icon, data.filter(e => e[2] === g)]) : []), [data]);
   function pickUni(e) { addRecent({ k: e[0], u: e[0], label: e[1], n: shortName(e) }); onPick(e[0]); }
   function pickCustom(e) { addRecent({ k: e.eid, c: e }); onPick(reactionSid === undefined ? textToken(e) : emojiToken(e)); }
-  const jump = id => scroller.current?.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' });
+  const jump = id => { if (shut.has(id)) fold(id); requestAnimationFrame(() => scroller.current?.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' })); };
   // a custom emoji that's gone (deleted from your personal emojis, or from its server) isn't shown in Recent once both lists
   // have loaded (it would only be a broken picture). Only hidden, not forgotten: a server that's just disconnected comes back
   const known = useMemo(() => {
@@ -95,9 +101,23 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   const cell = (e, c) => (c
     ? <button type="button" key={e.eid} className="vc-em" onClick={() => pickCustom(e)} onContextMenu={ev => { const items = emojiMenuItems(e); if (items.length) openMenu(ev, items); else ev.preventDefault(); }} onMouseEnter={() => setHover({ name: `:${e.name}:`, img: e.url, sub: e.server })}><img src={e.url} alt={e.name} loading="lazy" /></button>
     : <button type="button" key={e[0]} className="vc-em" onClick={() => pickUni(e)} onMouseEnter={() => setHover({ name: `:${shortName(e)}:`, char: e[0] })}><Twemoji char={e[0]} className="vc-em-tw" lazy /></button>);
+  // a section's name: its icon, the name and a chevron that folds it away
+  const head = (id, label, Icon, img) => (
+    <button type="button" className={`vc-em-sec${shut.has(id) ? ' shut' : ''}`} data-sec={id} aria-expanded={!shut.has(id)} onClick={() => fold(id)}>
+      {img ? <img src={img} alt="" /> : Icon ? <Icon size={14} /> : null}<span>{label}</span><ChevronDown size={14} className="vc-em-chev" />
+    </button>
+  );
   return (
-    <div className={`vc-picker vc-emoji-picker${docked ? ' docked' : ''}`} ref={box}>
-      {stickerTab && (
+    <div className={`vc-picker vc-emoji-picker${docked ? ' docked' : ''}${onGifs ? ' vc-xpick' : ''}`} ref={box}>
+      {onGifs && (
+        <PickerTabs on={tab === 'stickers' && stickerTab ? 'stickers' : 'emoji'} tabs={[
+          ['gifs', 'GIFs', onGifs],
+          onMedia && ['saved', 'Media', onMedia],
+          stickerTab && ['stickers', 'Stickers', () => setTab('stickers')],
+          ['emoji', 'Emojis', () => setTab('emoji')],
+        ]} />
+      )}
+      {stickerTab && !onGifs && (
         <div className="vc-em-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'emoji'} className={tab === 'emoji' ? 'on' : ''} onClick={() => setTab('emoji')}><Smile size={15} /> Emoji</button>
           <button type="button" role="tab" aria-selected={tab === 'stickers'} className={tab === 'stickers' ? 'on' : ''} onClick={() => setTab('stickers')}><Sticker size={15} /> Stickers</button>
@@ -127,7 +147,7 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
           </>}
         </div>
       ) : <>
-      <label className="vc-search vc-picker-search"><Search size={15} /><input autoFocus={!docked} placeholder="Find an emoji" value={q} onChange={e => setQ(e.target.value)} /></label>
+      <label className="vc-search vc-picker-search"><Search size={15} /><input autoFocus={!docked} placeholder="Find the emoji you need" value={q} onChange={e => setQ(e.target.value)} /></label>
       <div className="vc-em-body">
         {!t && (
           <nav className="vc-em-nav">
@@ -149,17 +169,17 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
           )}
           {!found && data && (
             <>
-              {rec.length > 0 && <><div className="vc-em-sec" data-sec="recent">Recent</div>
-                <div className="vc-em-grid">{rec.map(r => (r.c ? cell(r.c, true) : cell([r.u, r.label, 0, '', r.n ? [r.n] : undefined])))}</div></>}
-              {personal.length > 0 && <div><div className="vc-em-sec" data-sec="personal">Personal</div>
-                <LazyGrid root={scroller} items={personal.map(e => ({ ...e, server: 'your personal emojis' }))} render={e => cell(e, true)} /></div>}
+              {rec.length > 0 && <>{head('recent', 'Recently used', Clock)}
+                {!shut.has('recent') && <div className="vc-em-grid">{rec.map(r => (r.c ? cell(r.c, true) : cell([r.u, r.label, 0, '', r.n ? [r.n] : undefined])))}</div>}</>}
+              {personal.length > 0 && <div>{head('personal', 'Personal', UserRound)}
+                {!shut.has('personal') && <LazyGrid root={scroller} items={personal.map(e => ({ ...e, server: 'your personal emojis' }))} render={e => cell(e, true)} />}</div>}
               {(custom || []).map(s => (
-                <div key={s.sid}><div className="vc-em-sec" data-sec={s.sid}>{s.name}</div>
-                  <LazyGrid root={scroller} items={s.emojis.map(e => ({ ...e, server: s.name }))} render={e => cell(e, true)} /></div>
+                <div key={s.sid}>{head(s.sid, s.name, null, s.icon)}
+                  {!shut.has(s.sid) && <LazyGrid root={scroller} items={s.emojis.map(e => ({ ...e, server: s.name }))} render={e => cell(e, true)} />}</div>
               ))}
-              {groups.map(([g, label, , list]) => (
-                <div key={g}><div className="vc-em-sec" data-sec={`g${g}`}>{label}</div>
-                  <LazyGrid root={scroller} items={list} render={e => cell(e)} /></div>
+              {groups.map(([g, label, Icon, list]) => (
+                <div key={g}>{head(`g${g}`, label, Icon)}
+                  {!shut.has(`g${g}`) && <LazyGrid root={scroller} items={list} render={e => cell(e)} />}</div>
               ))}
             </>
           )}

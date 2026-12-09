@@ -5,7 +5,9 @@
 // The drawer position is --vc-dp on .vc (0 shut .. 1 open) while a finger is down; the rest of the time .vc.drawer decides
 // (chat.css). Touch events, not pointer events: once a swipe is sideways its touchmove is cancelled, so the page doesn't
 // scroll, and anything that scrolls sideways itself (code blocks, emoji rows) keeps its own swipe.
-const PHONE = () => innerWidth <= 760;
+import { PHONE_MAX } from './phoneMax.js';
+
+const PHONE = () => innerWidth <= PHONE_MAX;
 const SKIP = 'input, textarea, select, [contenteditable="true"], video, audio, .vc-mp, .vc-panel, .vc-members, .vc-dm-side, .vc-results, .vc-swiping';
 const OVERLAY = '.vc-modal-back, .vc-mv, .vc-mv-back, .vc-ctx, .vc-sheet-back, [aria-modal="true"]';
 

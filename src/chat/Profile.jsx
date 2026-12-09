@@ -35,6 +35,7 @@ import { homeProfileOf, isRoturPerson, roturPage } from './homeProfiles.js';
 import { badgeTipData } from './badgeTip.js';
 import { LookName, VideoBg } from './nameLook.jsx';
 import { ServerTagChip } from './ServerTag.jsx';
+import { EmberLogo } from './EmberLogo.jsx';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', rotur: '#cebfda', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -294,6 +295,15 @@ function localTimeOf(p) {
   const d = new Date(Date.now() + (p.tz_offset_min + new Date().getTimezoneOffset()) * 60000);
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
+// under their local time: how far that is from yours ("3 hours ahead of you", "Same time as you")
+export function timeGapOf(p) {
+  if (!p || !Number.isFinite(p.tz_offset_min)) return '';
+  const m = p.tz_offset_min + new Date().getTimezoneOffset(); // (getTimezoneOffset is minus your offset)
+  if (!m) return 'Same time as you';
+  const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60;
+  const n = mm ? `${h ? `${h} h ` : ''}${mm} min` : `${h} hour${h === 1 ? '' : 's'}`;
+  return `${n} ${m > 0 ? 'ahead of' : 'behind'} you`;
+}
 // under the name on profiles: @username (only when a display name is shown instead) and the pronouns, in one smaller line
 export function HandleLine({ name, handle, pronouns, cls = 'vc-pronouns' }) {
   const at = !!handle && !!name && name !== handle;
@@ -338,7 +348,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const showProfile = !plain || !!p?.server_profile; // (an instance's own account shows only what its server or home says)
   const pfp = plain ? (who?.bot ? extra?.bot?.bot?.avatar_url || who.pfp || null : p?.server_profile ? p.pfp_url || null : who?.kind === 'remote' ? who.pfp || null : null) : p?.pfp_url;
   // under the name: pronouns and their local time, joined by dots
-  const meta = [showProfile && !p?.private ? p?.pronouns : '', !p?.private && localTime ? `${localTime} local time` : ''].filter(Boolean);
+  const meta = [showProfile && !p?.private ? p?.pronouns : ''].filter(Boolean); // (their local time has its own section, Fluxer-style)
   const badges = !plain ? (p?.badges || []).filter(b => b.icon_url) : [];
   const bios = p?.private ? [] : [showProfile ? p?.bio : '', plain && who?.bot ? extra?.bot?.bot?.description : ''].filter(Boolean);
   // a Nookara account's number (its id there); instance accounts have none worth showing
@@ -384,7 +394,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
         </div>
         <div className="vc-pc-id">
           <div className="pe-name" data-vpb-protect="" style={color ? { color } : undefined}><LookName user={look} color={color || undefined} always>{bigName === handle ? <Handle handle={handle} /> : bigName}</LookName>{look && <ServerTagChip user={look} />}{(extra?.bot || (plain && who?.bot)) && <BotTag verified={!!(extra?.bot?.bot?.verified || (plain && who?.verified))} />}{!isMe && <FlagTag flag={flagOf(p, member, who, nkFlag)} />}<RoleChip role={role} /></div>
-          {(bigName !== handle || /[~@]/.test(handle)) && <span className="vc-pc-alt" title="Username"><Avatar user={{ username, pfp }} size={16} /><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
+          {(bigName !== handle || /[~@]/.test(handle)) && <span className="vc-pc-alt" title="Username"><span className="vc-pc-alt-n"><Handle handle={handle} /></span></span>}
           {meta.length > 0 && <div className="vc-pc-meta">{meta.map(m => <span key={m}>{m}</span>)}</div>}
           {!plain && vname !== username && <div className="vc-card-sub">{username} on this server</div>}
           {rotur && <div className="vc-bridged-from"><PlatformIcon p="rotur" size={14} /><span>Rotur account</span></div>}
@@ -411,9 +421,15 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
         ) : (
           <>
             {bios.length > 0 && (
-              <section className="vc-pc-sec">
-                <div className="vc-sec-t">About Me</div>
+              <section className="vc-pc-sec vc-pc-about">
                 <ShortBio bios={bios} onMore={onExpand ? () => onExpand(ref.current?.getBoundingClientRect()) : null} />
+              </section>
+            )}
+            {localTime && (
+              <section className="vc-pc-sec vc-pc-time">
+                <div className="vc-sec-t">Local time</div>
+                <span className="vc-pc-time-v">{localTime}</span>
+                <small>{timeGapOf(p)}</small>
               </section>
             )}
             {presence?.activities?.length > 0 && (
@@ -426,11 +442,11 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
                 )}
               </div>
             )}
+            <CardFooter since={since} sinceLabel={rotur ? 'On Rotur since' : 'On Nookara since'} rotur={rotur} account={accountNo} joined={member?.joined_at} sid={sid} />
             {sid && <RoleChips sid={sid} username={username} max={4} />}
             <ManageFacts presence={plain ? null : presence} inst={instClients} member={plain ? member : null} />
           </>
         )}
-        <CardFooter since={since} sinceLabel={rotur ? 'On Rotur since' : 'On Nookara since'} account={p?.private ? '' : accountNo} joined={p?.private ? null : member?.joined_at} />
         {rotur && <p className="vc-bridged-note">{isMe ? 'You are signed in with your Rotur account here. Change your profile on Rotur.' : "They use a Rotur account, the kind originChats uses, not an Ember one. You can talk in servers, but they can't be added as a friend or messaged directly."}</p>}
         {rotur && roturName && (
           <div className="vc-card-btns">
@@ -498,17 +514,20 @@ function QuickMessage({ username, label, onGo }) {
   );
 }
 
-// the card's last line: when they joined (month + year; the full date, and when they joined this server, on hover) and their account number
-function CardFooter({ since, sinceLabel, account, joined }) {
-  if (!since && !account && !joined) return null;
-  const month = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
-  const full = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+// "Member since" (Fluxer-style): the day their account was made (the Ember mark; Rotur's for a Rotur account) and the day they joined
+// this server (its icon), side by side. The account number is on hover.
+function CardFooter({ since, sinceLabel, rotur, account, joined, sid }) {
+  const srv = useChat(s => (sid ? s.servers?.find(x => x.sid === sid) : null));
+  if (!since && !joined) return null;
+  const day = t => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   return (
-    <div className="vc-pc-foot">
-      {since ? <span data-tip={`${sinceLabel} ${full(since)}${joined ? ` - joined this server ${full(joined)}` : ''}`}><CalendarDays size={14} /> {month(since)}</span>
-        : joined && <span data-tip={`Joined this server ${full(joined)}`}><LogIn size={14} /> {month(joined)}</span>}
-      {account && <span className="vc-pc-acct">Account #{account}</span>}
-    </div>
+    <section className="vc-pc-sec vc-pc-foot">
+      <div className="vc-sec-t">Member since</div>
+      <div className="vc-pc-since">
+        {since && <span data-tip={`${sinceLabel} ${day(since)}${account ? ` - account #${account}` : ''}`}>{rotur ? <PlatformIcon p="rotur" size={16} /> : <EmberLogo size={16} />}{day(since)}</span>}
+        {joined && <span data-tip={`Joined ${srv?.name || 'this server'} ${day(joined)}`}><i className="vc-pc-srv">{srv ? <ServerIcon src={srv.icon} name={srv.name} /> : <LogIn size={12} />}</i>{day(joined)}</span>}
+      </div>
+    </section>
   );
 }
 

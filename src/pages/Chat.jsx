@@ -1,3 +1,4 @@
+import { PHONE_MAX } from '../chat/phoneMax.js';
 import { clientUrl, routeHash } from '../chat/hosts.js';
 import { StatusLink } from '../chat/StatusLink.jsx';
 // Ember (/chat): servers + channels, DMs and group chats in one place, with presence.
@@ -103,6 +104,7 @@ import '../chat/inbox.css';
 import '../chat/light.css';
 import '../chat/bubbles.css';
 import '../chat/boot.css';
+import '../chat/fluxer.css'; // (Fluxer-style pickers, mini profile, voice, audit log: last, so it wins)
 import { MaskIcon } from '../chat/Alias.jsx';
 import { aliasOf, shownName } from '../chat/aliases.js';
 import { EMBER_ASSETS, desktopBridge, NOTIF_DISMISSED_COOKIE, notifDismissed } from '../compat.js';
@@ -295,7 +297,7 @@ function ReconnectPopup() {
   const at = useChat(s => s.connRetryAt);
   if (!lost || !connected) return null;
   return (
-    <div className="vc-upd vc-reconnect-pop" role="status" onClick={e => { if (innerWidth <= 760 && !e.target.closest('a, button')) retryNow(); }}>
+    <div className="vc-upd vc-reconnect-pop" role="status" onClick={e => { if (innerWidth <= PHONE_MAX && !e.target.closest('a, button')) retryNow(); }}>
       <span className="vc-upd-ico"><i className="vc-gate-spin" /></span>
       <div className="vc-upd-txt"><b>Reconnecting to Nookara...</b><span>Messages may not send or arrive until it's back. <RetryIn at={at} busy={connecting} /></span></div>
       <div className="vc-upd-btns"><button type="button" className="btn btn-surface btn-sm" onClick={retryNow}>Retry now</button><StatusLink id="ember" className="btn btn-surface btn-sm" /></div>
@@ -445,7 +447,7 @@ function ChatPage() {
   const [drawer, setDrawer] = useState(false);
   useEffect(() => initSheets(), []); // phones: pop-ups and menus open as bottom sheets
   // phones: the menu drawer is a history entry, so the browser / Android back button closes it, and going back from a chat shows the chat list again
-  const openDrawer = () => { if (innerWidth <= 760 && !history.state?.vcDrawer) history.pushState({ vcDrawer: 1 }, '', location.href); setDrawer(true); };
+  const openDrawer = () => { if (innerWidth <= PHONE_MAX && !history.state?.vcDrawer) history.pushState({ vcDrawer: 1 }, '', location.href); setDrawer(true); };
   const closing = useRef(0); // (a swipe and the Android app's own gesture can both close it: only one history.back)
   const closeDrawer = () => { if (history.state?.vcDrawer) { if (Date.now() - closing.current < 600) return; closing.current = Date.now(); history.back(); } else setDrawer(false); };
   const drawerRef = useRef(drawer); drawerRef.current = drawer;
@@ -453,8 +455,8 @@ function ChatPage() {
   // phones: swipe right anywhere on the conversation and the list comes out under your finger (chat/drawerSwipe.js)
   useEffect(() => initDrawerSwipe({ isOpen: () => drawerRef.current, open: () => drawerActs.current.openDrawer(), close: () => drawerActs.current.closeDrawer() }), []);
   useEffect(() => {
-    const sync = () => setDrawer(!!history.state?.vcDrawer && innerWidth <= 760);
-    const onResize = () => { if (innerWidth > 760) setDrawer(false); };
+    const sync = () => setDrawer(!!history.state?.vcDrawer && innerWidth <= PHONE_MAX);
+    const onResize = () => { if (innerWidth > PHONE_MAX) setDrawer(false); };
     addEventListener('popstate', sync); addEventListener('resize', onResize);
     return () => { removeEventListener('popstate', sync); removeEventListener('resize', onResize); };
   }, []);
@@ -556,7 +558,7 @@ function ChatPage() {
   useEffect(() => { setDialog(d => (d && (d.kind === 'settings' || d.kind === 'channel') && !(d.keepUntil > Date.now()) ? null : d)); }, [viewWhere]);
   // what I may do in the channel I open, as its server says (member overwrites aren't shown to members: channelPerms.js)
   useEffect(() => { if (view.kind === 'channel' && view.sid && view.cid) loadMyChannelPerms(view.sid, view.cid); }, [view.sid, view.cid]); // eslint-disable-line react-hooks/exhaustive-deps // (keepUntil: opened on start-up, before the first view settles)
-  useEffect(() => { setReplyTo(null); setDrawer(!!history.state?.vcDrawer && innerWidth <= 760); }, [view.kind, view.cid, view.username, view.room]);
+  useEffect(() => { setReplyTo(null); setDrawer(!!history.state?.vcDrawer && innerWidth <= PHONE_MAX); }, [view.kind, view.cid, view.username, view.room]);
   // invite links (from messages, the address bar...) open the invite pop-up here
   useEffect(() => {
     const on = e => setDialog(e.detail?.address ? { kind: 'address-invite', address: e.detail.address } : { kind: 'invite-join', code: e.detail?.code ?? e.detail, inst: e.detail?.inst });

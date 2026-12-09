@@ -4,7 +4,7 @@
    - bigger everything: rail icons, rows, message text, composer, buttons, inputs, menus, dialogs
    - layered surfaces: the sidebar and the conversation float as soft cards over a darker app background
    - calmer hierarchy: neutral selected rows, accent only where it means something (unread, active, primary)
-   Phones (<= 760px) drop the floating cards and go edge to edge. */
+   Phones (<= 1000px, since 2026-12-09; was 760) drop the floating cards and go edge to edge. */
 
 @font-face { font-family: 'Ember Roboto'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./fonts/roboto-latin-wght-normal.woff2') format('woff2-variations'), url('./fonts/roboto-latin-wght-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -299,7 +299,7 @@ html.vc-rounded .vc-vtiles { gap: 16px; padding: 28px; grid-template-columns: re
 html.vc-rounded .vc-vtile { border: 0; border-radius: calc(12px * var(--rk, 1)); background: var(--m-raised); box-shadow: 0 0 0 1px var(--m-line); --av-k: 1.2; }
 html.vc-rounded .vc-vtile.speaking { box-shadow: 0 0 0 3px #6fcf8f, 0 0 30px rgba(111, 207, 143, .2); }
 html.vc-rounded .vc-vtile b { font-size: 15.5px; }
-@media (max-width: 760px) { /* two square tiles a row on a phone */
+@media (max-width: 1000px) { /* two square tiles a row on a phone */
   .vc-vtiles, html.vc-rounded .vc-vtiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 12px; }
   .vc-vtile { aspect-ratio: 1; }
   html.vc-rounded .vc-vtile b { font-size: 13.5px; }
@@ -333,7 +333,7 @@ html.vc-rounded .vc-active-card:hover { box-shadow: 0 0 0 2px var(--accent); tra
   html.vc-rounded .vc-members, html.vc-rounded .vc-dm-side, html.vc-rounded .vc-results { box-shadow: -24px 0 48px rgba(0, 0, 0, .45); }
 }
 /* ── phones: no floating cards, edge to edge; the drawer is the rail + sidebar ── */
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   html.vc-rounded .vc { padding: 0; gap: 0; }
   html.vc-rounded .vc-main { border-radius: 0; box-shadow: none; }
   html.vc-rounded .vc-left { background: var(--m-app); padding: 0 8px 0 0; }

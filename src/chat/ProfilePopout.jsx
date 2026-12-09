@@ -14,7 +14,8 @@ import { startSignIn, rememberAccount } from './session.js';
 import { useChat, lookup, wantPresence, setStatus, setCustom, toast, getState, onUserUpdate, fullHandle, nookaraDomain } from './store.js';
 import { copy } from './menus.js';
 import { renderBody } from './text.jsx';
-import { Avatar, ActivityCard, HandleLine } from './Profile.jsx';
+import { Avatar, ActivityCard, HandleLine, timeGapOf } from './Profile.jsx';
+import { EmberLogo } from './EmberLogo.jsx';
 import { STATUS_LABEL } from './profiles.jsx';
 import { ManageFacts } from './ClientVia.jsx';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
@@ -78,8 +79,8 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
         {activities?.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} compact />)}
         <Bio text={p?.bio} />
         {p?.website && <a className="bf-pp-link" href={/^https?:\/\//i.test(p.website) ? p.website : `https://${p.website}`} target="_blank" rel="noopener noreferrer nofollow"><Globe size={13} /> {hostOf(p.website)}</a>}
-        {p?.localTime && <div className="bf-pp-fact"><b>Local time</b><span>{p.localTime}</span></div>}
-        {p?.created && <div className="bf-pp-fact"><b>Nookara member since</b><span>{new Date(p.created).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
+        {p?.localTime && <div className="bf-pp-fact"><b>Local time</b><span className="bf-pp-fact-v">{p.localTime}</span>{p.tzOffsetMin != null && <small>{timeGapOf({ tz_offset_min: p.tzOffsetMin })}</small>}</div>}
+        {p?.created && <div className="bf-pp-fact"><b>Member since</b><span className="bf-pp-since" data-tip="On Nookara since"><EmberLogo size={16} />{new Date(p.created).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
         {children}
       </div>
     </div>
@@ -254,7 +255,7 @@ export function MePopout({ anchor, onClose, onEditProfile, onCustomStatus }) {
     badges: p?.badges || [],
     rank: p?.rank || me.rank,
     created: p?.created_at || null,
-    localTime: localTimeFrom({ tzOffsetMin: p?.tz_offset_min }),
+    localTime: localTimeFrom({ tzOffsetMin: p?.tz_offset_min }), tzOffsetMin: Number.isFinite(p?.tz_offset_min) ? p.tz_offset_min : null,
   };
   // hover behaviour (mouse on a desktop layout only; touch / phone layout keeps click-to-open): open after 100 ms, close 250 ms
   // after the pointer leaves the row AND its submenu (the flyout is a DOM child of the row wrapper, so crossing the gap is covered by the grace)

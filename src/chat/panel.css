@@ -117,7 +117,7 @@ html.vc-rounded .vc-rail-me { --rail-cut: var(--m-app); }
 .vc-disc-card.skel { min-height: 260px; background: linear-gradient(90deg, #141416 0%, #1c1c20 50%, #141416 100%); background-size: 200% 100%; animation: vc-shimmer 1.4s linear infinite; }
 .vc-disc-more { display: flex; justify-content: center; margin-top: 20px; }
 .vc-disc-bots { max-width: 1000px; margin: 0 auto; }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .vc-disc-hero { padding: 54px 16px 0; }
   .vc-disc-content { padding: 16px 12px 30px; }
   .vc-disc-back { top: 10px; left: 10px; }
@@ -156,7 +156,7 @@ html.vc-rounded .bf-create-tabs button { border-radius: calc(8px * var(--rk, 1))
 @media (max-width: 1100px) {
   .vc-panel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: -20px 0 40px rgba(0, 0, 0, .5); }
 }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .vc-panel { width: min(320px, 88vw); }
 }
 
@@ -177,7 +177,7 @@ html.vc-rounded .bf-create-tabs button { border-radius: calc(8px * var(--rk, 1))
 html.vc-rounded .vc-panel-tabs { height: 54px; padding: 0 8px; }
 html.vc-rounded .vc-mainrow > .vc-panel { border-left: 1px solid var(--m-line); }
 @media (max-width: 1100px) { .vc-mainrow > .vc-panel { position: absolute; top: 0; right: 0; bottom: 0; } }
-@media (max-width: 760px) { html.vc-rounded .vc-panel-tabs { height: 58px; } }
+@media (max-width: 1000px) { html.vc-rounded .vc-panel-tabs { height: 58px; } }
 
 /* ── profiles: dates as an icon line in Modern (Profile.jsx ProfileDates), grey banner when there's no picture ── */
 .vc-pf-dates { display: none; }
@@ -262,7 +262,7 @@ html.vc-rounded .bf-ss-hero-id .vc-srv-ico.lg { border-radius: 50%; overflow: hi
   .vc-panel-tabs > button:not(.vc-panel-close) { flex: 1; }
   .vc-panel-scrim { display: block; position: absolute; inset: 0; z-index: 29; background: rgba(0, 0, 0, .45); animation: vc-fade .2s; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .vc-mainrow > .vc-panel, html.vc-rounded .vc-mainrow > .vc-panel { left: auto; right: 0; width: calc(100% - 44px); max-width: 380px; border-radius: 0 !important; box-shadow: -18px 0 40px rgba(0, 0, 0, .5); animation: vc-slide-l .25s cubic-bezier(.2, .8, .2, 1); }
   .vc-panel-tabs { height: 58px; }
   /* bigger touch targets in Modern */

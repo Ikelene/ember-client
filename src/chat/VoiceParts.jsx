@@ -3,7 +3,7 @@
 // the mic (input), deafen (output + soundboard) and camera buttons. Speaking rings: data-vlevel (levels.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X } from 'lucide-react';
+import { Signal, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X } from 'lucide-react';
 import { useChat, getState, go, syncRing, isBlockedName, BLOCKED_NAME, faceOf } from './store.js';
 import { voicePfp } from './voiceFaces.js';
 import { NameText, displayNameOf } from './displayNames.js';
@@ -203,16 +203,27 @@ export function VoicePanel() {
   const startShare = async () => { if (v.screen) return toggleScreen().catch(() => {}); if (!desktopBridge()?.isDesktop) return toggleScreen().catch(() => {}); try { setShareSources(await desktopScreenSources()); } catch { setShareSources([]); } };
   if (!v) return null;
   const where = v.info.kind === 'call' ? `Call with ${v.info.with}` : `${v.info.name}${v.info.server ? ` / ${v.info.server}` : ''}`;
+  const open = () => (v.info.kind === 'channel' && v.info.sid ? go({ kind: 'channel', sid: v.info.sid, cid: v.info.cid }) : v.info.with && go({ kind: 'dm', username: v.info.with }));
+  const sid = v.info.kind === 'channel' ? v.info.sid : null;
+  const people = v.users || [];
+  // (Fluxer-style: the state in green, then where, then who's in it as faces, then the camera / screen buttons as a row of wide ones)
   return (
     <div className={`vc-vpanel ${v.status}`}>
       <div className="vc-vpanel-top">
-        <span className="vc-vpanel-sig"><Volume2 size={15} /></span>
-        <button type="button" className="vc-vpanel-where" onClick={() => (v.info.kind === 'channel' && v.info.sid ? go({ kind: 'channel', sid: v.info.sid, cid: v.info.cid }) : v.info.with && go({ kind: 'dm', username: v.info.with }))}>
-          <b>{v.status === 'connected' ? 'Voice connected' : v.status === 'reconnecting' ? 'Reconnecting...' : 'Connecting...'}</b>
-          <small>{where}</small>
+        <span className="vc-vpanel-sig"><Signal size={16} /></span>
+        <button type="button" className="vc-vpanel-where" onClick={open}>
+          <b>{v.status === 'connected' ? 'In voice chat' : v.status === 'reconnecting' ? 'Reconnecting...' : 'Connecting...'}</b>
         </button>
+        <SoundboardButton />
         <button type="button" className="vc-ico-btn danger" title="Disconnect" onClick={() => leaveVoice()}><PhoneOff size={17} /></button>
       </div>
+      <button type="button" className="vc-vpanel-place" onClick={open} title={where}><Volume2 size={13} /><span>{where}</span></button>
+      {people.length > 0 && (
+        <div className="vc-vpanel-faces">
+          {people.slice(0, 8).map(u => <span key={u.id || u.name} className="vc-vlvl" data-vlevel={levelKey(u.name)} title={displayNameOf(u.name) || u.name}><Avatar user={u.ext ? extFace(u.ext) : faceIn(sid, u.name)} size={26} /></span>)}
+          {people.length > 8 && <span className="vc-vpanel-more">+{people.length - 8}</span>}
+        </div>
+      )}
       {v.ringing?.length > 0 && (
         <div className="vc-vpanel-ring">
           {v.ringing.map(r => <span key={r.callId}><PhoneIncoming size={13} /> Ringing {r.to}... <button type="button" onClick={() => cancelCall(r.callId)}>Cancel</button></span>)}
@@ -222,7 +233,6 @@ export function VoicePanel() {
         <CameraBtn v={v} />
         <button type="button" className={`vc-vbtn${v.screen ? ' on' : ''}`} title={v.screen ? 'Stop sharing screen' : mayStream ? 'Share screen' : VOICE_DENIED.stream} disabled={!v.screen && !mayStream} onClick={startShare}>{v.screen ? <MonitorUp size={17} /> : <MonitorOff size={17} />}</button>
         {v.info.kind === 'channel' && v.info.allowCallIn && <button type="button" className="vc-vbtn" title="Call someone in" onClick={() => setCallIn(true)}><UserPlus size={17} /></button>}
-        <SoundboardButton />
       </div>
       {callIn && <CallInDialog sid={v.info.sid} onClose={() => setCallIn(false)} />}
       {shareSources && <ScreenSharePicker sources={shareSources} onClose={() => setShareSources(null)} onChoose={source => { setShareSources(null); toggleScreen(source).catch(() => {}); }} />}
@@ -492,6 +502,17 @@ export function VoiceView({ channel, sid }) {
   const waiting = (others || []).filter(u => extOf(u) && !inCall.some(t => String(t.name).toLowerCase() === String(u.username).toLowerCase()));
   const tiles = dedupeTiles(v ? [...inCall, ...waiting.map(u => ({ name: u.username, ext: extOf(u), muted: u.muted, deafened: u.deafened }))]
     : (others || []).map(u => ({ name: u.username, ext: extOf(u), muted: u.muted, deafened: u.deafened })));
+  // nobody here and you're not in it: the channel's name and one big Join button in the middle (Fluxer-style)
+  if (!v && !tiles.length) {
+    return (
+      <div className="vc-voiceview vc-vlobby">
+        <span className="vc-vlobby-ico"><Volume2 size={28} /></span>
+        <b>{channel.name}</b>
+        <span>No one's here yet. People see you in the channel list once you join.</span>
+        <button type="button" className="btn btn-primary vc-vjoin" disabled={!mayConnect} title={mayConnect ? undefined : VOICE_DENIED.connect} onClick={() => joinVoice(room, { kind: 'channel', sid, cid: channel.cid })}>{mayConnect ? 'Join voice channel' : "You can't join this channel"}</button>
+      </div>
+    );
+  }
   return (
     <div className="vc-voiceview">
       <CallStage v={v} tiles={tiles} sid={sid} room={room} />
@@ -505,7 +526,7 @@ export function VoiceView({ channel, sid }) {
             <button type="button" className="vc-vbig hang" title="Disconnect" onClick={() => leaveVoice()}><PhoneOff size={20} /></button>
           </>
         ) : (
-          <button type="button" className="btn btn-primary vc-vjoin" disabled={!mayConnect} title={mayConnect ? undefined : VOICE_DENIED.connect} onClick={() => joinVoice(room, { kind: 'channel', sid, cid: channel.cid })}><Volume2 size={16} /> {mayConnect ? 'Join voice' : "Can't join"}</button>
+          <button type="button" className="btn btn-primary vc-vjoin" disabled={!mayConnect} title={mayConnect ? undefined : VOICE_DENIED.connect} onClick={() => joinVoice(room, { kind: 'channel', sid, cid: channel.cid })}><Volume2 size={16} /> {mayConnect ? 'Join voice channel' : "Can't join"}</button>
         )}
       </div>
       {picker}

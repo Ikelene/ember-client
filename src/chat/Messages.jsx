@@ -1492,10 +1492,13 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     return <div className="vc-composer locked"><Lock size={15} /> {lockedText || "This channel is locked - only the server's admins can post here."}</div>;
   }
   // the pickers: pop-ups by the buttons on desktop, under the chat box on phones (docked: the keyboard's place)
-  const emojiEl = emoji && !voice.active ? <EmojiPicker docked={docked} onClose={() => setEmoji(false)} onPick={t => { if (docked) insertDocked(t); else { insertText(t); setEmoji(false); } }}
+  // (the two share one tab strip, Fluxer-style: GIFs / Media / Game Clips / Stickers / Emojis; a tab of the other one swaps them)
+  const emojiEl = emoji && !voice.active ? <EmojiPicker key={String(emoji)} tab={emoji === 'stickers' ? 'stickers' : undefined} onGifs={() => { setEmoji(false); setPicker('gifs'); }} onMedia={() => { setEmoji(false); setPicker('saved'); }}
+    docked={docked} onClose={() => setEmoji(false)} onPick={t => { if (docked) insertDocked(t); else { insertText(t); setEmoji(false); } }}
     stickerSid={view.kind === 'channel' && isInst(view.sid) ? view.sid : undefined} onSticker={tid => { sendSticker(view.cid, tid, replyTo); setReplyTo?.(null); }}
     onPersonalSticker={s => { sendMessage(view, s.send, { replyTo }); setReplyTo?.(null); }} /> : null;
-  const mediaEl = picker ? <MediaPicker key={picker} docked={docked} tab={picker === 'clips' ? 'clips' : undefined} onClose={() => setPicker(false)} onPick={a => { setPicker(false); sendMessage(view, '', { replyTo, attachments: [a] }); setReplyTo?.(null); }}
+  const mediaEl = picker ? <MediaPicker key={picker} docked={docked} tab={picker === 'clips' || picker === 'saved' ? picker : undefined}
+    onEmojis={() => { setPicker(false); setEmoji('emoji'); }} onStickers={() => { setPicker(false); setEmoji('stickers'); }} onClose={() => setPicker(false)} onPick={a => { setPicker(false); sendMessage(view, '', { replyTo, attachments: [a] }); setReplyTo?.(null); }}
     onSendLink={url => { setPicker(false); sendMessage(view, url, { replyTo }); setReplyTo?.(null); }} /> : null;
   return (
     <div className="vc-composer-wrap">
@@ -1630,7 +1633,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
           }}
         />
         {voice.active && <VoiceBar voice={voice} mode={voiceHolding ? 'hold' : 'click'} dragX={voiceDrag} onDiscard={voiceDelete} />}
-        {!voice.active && <button type="button" className={`vc-ico-btn vc-gif-btn${picker ? ' on' : ''}`} title="Media (GIFs, Saved Media, Game Clips)" onClick={() => { setPicker(p => (p ? false : 'saved')); setEmoji(false); }}><GifIcon /></button>}
+        {!voice.active && <button type="button" className={`vc-ico-btn vc-gif-btn${picker ? ' on' : ''}`} title="Media (GIFs, Saved Media, Game Clips)" onClick={() => { setPicker(p => (p ? false : 'gifs')); setEmoji(false); }}><GifIcon /></button>}
         {!voice.active && <button type="button" className={`vc-ico-btn vc-emoji-btn${emoji ? ' on' : ''}`} title="Emoji" onClick={() => { setEmoji(x => !x); setPicker(false); }}><Smile size={19} /></button>}
         {!docked && emojiEl}
         <button type="button" className={`vc-ico-btn send${canVoice || voice.active ? ' voice' : ''}${cmd && cmdMissing ? ' blocked' : ''}`} title={sendOff ? 'Connecting - you can send once the server is connected' : voice.active ? 'Send voice message' : canVoice ? 'Record a voice message' : cmd && cmdMissing ? `Fill in ${cmdMissing} first` : 'Send'} aria-label={voice.active ? 'Send voice message' : canVoice ? 'Record a voice message' : 'Send'} disabled={(sendOff && !voice.active) || (!voice.active && !canVoice && !cmd && !text.trim() && !atts.length)}

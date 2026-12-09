@@ -33,7 +33,7 @@
 html.vc-rounded .ss-art { border-radius: var(--r-sm); }
 html.vc-rounded :is(.ss-quick .dy-btn.ic, .ss-more) { border-radius: var(--r-sm); }
 html.vc-rounded .ss { border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; } /* (not overflow on the panel: the tip above it would be cut off) */
-@media (max-width: 760px) { .ss-quick .dy-btn.ic, .ss-more { width: 34px; height: 40px; } }
+@media (max-width: 1000px) { .ss-quick .dy-btn.ic, .ss-more { width: 34px; height: 40px; } }
 /* a narrow sidebar: the title gets the room */
 .ss { container-type: inline-size; }
 @container (max-width: 290px) { .ss-line { gap: 8px; } .ss-quick .dy-btn.ic { width: 28px; } .ss-more { width: 24px; } .ss-art { width: 30px; height: 30px; } }

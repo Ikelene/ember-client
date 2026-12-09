@@ -160,7 +160,7 @@ html.vc-rounded.vc-page ::-webkit-scrollbar-thumb { border-radius: 99px; border:
 html.vc-rounded.vc-page ::-webkit-scrollbar { width: 12px; height: 12px; }
 
 /* phones: bottom sheets keep their top corners round and sit flush at the bottom */
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   html.vc-rounded [data-sheet] { border-radius: var(--r-xl) var(--r-xl) 0 0 !important; }
 }
 
@@ -183,7 +183,7 @@ html.vc-rounded .vc-menu, html.vc-rounded .vc-pop { background: var(--flat-box);
 html.vc-rounded .bf-pp-card, html.vc-rounded .vc-big { background: #0d0d0d; }
 html.vc-rounded .vc-gate-box { background: var(--flat-panel); }
 html.vc-rounded .vc-rail-item.active > button { background: var(--flat-box); }
-@media (max-width: 760px) { html.vc-rounded .vc-side-col { background: var(--flat-panel); } }
+@media (max-width: 1000px) { html.vc-rounded .vc-side-col { background: var(--flat-panel); } }
 html.vc-rounded .vc-mentions, html.vc-rounded .vc-pins, html.vc-rounded .vc-shop-card, html.vc-rounded .vc-shop-card.has, html.vc-rounded .vc-dmcall, html.vc-rounded .vc-dmcall.in, html.vc-rounded .vc-incoming, html.vc-rounded .vc-invite-card, html.vc-rounded .vc-crash-box, html.vc-rounded .vc-eminfo, html.vc-rounded .vc-stb-post, html.vc-rounded .vc-share-card, html.vc-rounded .vc-stb-text, html.vc-rounded .vc-addbot-menu { background: var(--flat-box); }
 html.vc-rounded .vc-voiceview, html.vc-rounded .vc-stage.compact { background: var(--flat-panel); }
 html.vc-rounded .vc-big-banner, html.vc-rounded .vc-disc-banner, html.vc-rounded .bf-pp-banner { background: var(--flat-box); }

@@ -30,27 +30,35 @@ export function SidePanel({ view, channel, detail, group, onUser, onLeaveGroup, 
     isServer && ['search', Search, 'Search'],
   ].filter(Boolean);
   const cur = tabs.some(t => t[0] === tab) ? tab : 'people';
+  const curTab = tabs.find(t => t[0] === cur);
   const inboxN = useInboxCount();
   // "See all pinned messages" (system line) and other places that want the pins open
   useEffect(() => { const f = () => setTab('pins'); addEventListener('vc-open-pins', f); return () => removeEventListener('vc-open-pins', f); }, []);
   useEffect(() => { const f = e => setTab(e.detail || 'inbox'); addEventListener('vc-panel-tab', f); return () => removeEventListener('vc-panel-tab', f); }, []);
   return (
     <aside className="vc-panel" aria-label="Side panel">
-      <div className="vc-panel-tabs" role="tablist">
-        {tabs.map(([k, Icon, label]) => (
-          <button type="button" key={k} role="tab" aria-selected={cur === k} className={cur === k ? 'on' : ''} title={label} onClick={() => setTab(k)}>
-            <Icon size={18} />
-            {k === 'inbox' && inboxN > 0 && <span className="vc-panel-dot">{inboxN > 99 ? '99+' : inboxN}</span>}
-          </button>
-        ))}
-        {onClose && <button type="button" className="vc-panel-close" aria-label="Close the side panel" onClick={onClose}><X size={18} /></button>}
+      {/* the header (Nat 2026-12-09: not originChats' row of equal tabs): what's open, by name, on the left; the switch as
+          small icons on the right, the open one marked by a short accent line under it */}
+      <div className="vc-panel-tabs vc-ptabs" role="tablist">
+        <span className="vc-ptitle">
+          <b>{curTab[2]}</b>
+          {cur === 'people' && view.kind === 'group' && group && <span className="vc-panel-count">{group.members.length}</span>}
+        </span>
+        <span className="vc-ptabs-btns">
+          {tabs.map(([k, Icon, label]) => (
+            <button type="button" key={k} role="tab" aria-selected={cur === k} className={cur === k ? 'on' : ''} title={label} aria-label={label} onClick={() => setTab(k)}>
+              <Icon size={17} />
+              {k === 'inbox' && inboxN > 0 && <span className="vc-panel-dot">{inboxN > 99 ? '99+' : inboxN}</span>}
+            </button>
+          ))}
+          {onClose && <button type="button" className="vc-panel-close" aria-label="Close the side panel" onClick={onClose}><X size={17} /></button>}
+        </span>
       </div>
       <div className="vc-panel-body" key={`${cur}-${view.sid || view.username || view.room}`}>
         {cur === 'people' && isServer && <MemberList sid={view.sid} cid={view.cid} onUser={onUser} embedded />}
         {cur === 'people' && view.kind === 'dm' && <div className="vc-panel-profile"><ProfileCard username={view.username} dm onExpand={rect => dispatchEvent(new CustomEvent('vc-open-big', { detail: { username: view.username, rect, dm: true } }))} /></div>}
         {cur === 'people' && view.kind === 'group' && group && (
           <div className="vc-panel-scroll">
-            <PanelHead title="Members" count={group.members.length} />
             {group.members.map((u, i) => (
               <button type="button" key={u} className="vc-member vl-rise" style={{ '--i': i }} onClick={e => onUser(u, e.currentTarget, 'left')}>
                 <Avatar user={{ username: u, pfp: getState().people[u]?.pfp }} size={32} status={getState().presence[u]?.status || undefined} />
@@ -60,16 +68,12 @@ export function SidePanel({ view, channel, detail, group, onUser, onLeaveGroup, 
             <button type="button" className="vc-more danger" onClick={onLeaveGroup}>Leave group</button>
           </div>
         )}
-        {cur === 'pins' && <div className="vc-panel-scroll"><PanelHead title="Pinned messages" /><PinsPanel channel={channel} sid={view.sid} view={isServer ? undefined : view} dm={!!view.dm} onClose={() => setTab('people')} embedded /></div>}
+        {cur === 'pins' && <div className="vc-panel-scroll"><PinsPanel channel={channel} sid={view.sid} view={isServer ? undefined : view} dm={!!view.dm} onClose={() => setTab('people')} embedded /></div>}
         {cur === 'inbox' && <Inbox />}
         {cur === 'search' && isServer && <SearchTab view={view} channel={channel} detail={detail} />}
       </div>
     </aside>
   );
-}
-
-function PanelHead({ title, count, children }) {
-  return <div className="vc-panel-head"><b>{title}</b>{count != null && <span className="vc-panel-count">{count}</span>}<span className="grow" />{children}</div>;
 }
 
 // ── Search (this server, or just this channel) ──
@@ -101,7 +105,6 @@ function SearchTab({ view, channel, detail }) {
   }
   return (
     <div className="vc-inbox">
-      <PanelHead title="Search" />
       <div className="vc-panel-search-wrap">
       <form className="vc-panel-search" onSubmit={run}>
         <Search size={15} />

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   DoorOpen, MessageSquare, Flag, ShieldAlert, ScrollText, Upload, Users, Ban, HardDrive, Hash, Lock, X, Plus,
   KeyRound, Link2, Trash2, UserMinus, ArrowUpRight, Check, RotateCcw, Timer, Bot, Globe, Settings2,
+  Pin, Pencil, Shield, Smile, Hammer,
 } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, toast, errorText, refreshServer, jumpToMessage, loadMembers } from './store.js';
@@ -448,6 +449,13 @@ const ACTION_TEXT = {
   system_bot_create: 'made the system bot of', system_bot_token: 'made a new token for the system bot of', system_bot_update: 'changed the permissions of the system bot of', system_bot_delete: 'deleted the system bot of',
   emoji_create: 'added the emoji', emoji_rename: 'renamed the emoji', emoji_delete: 'deleted the emoji',
 };
+// the round icon at the start of a log row (Fluxer-style): what kind of thing happened
+const ACTION_ICON = [
+  [/^message_(delete)/, Trash2], [/^message_(un)?pin/, Pin], [/^automod/, ShieldAlert], [/_ban$|^member_unban/, Ban], [/kick/, UserMinus],
+  [/timeout/, Timer], [/^join_/, DoorOpen], [/role/, Shield], [/^channel_(create)/, Plus], [/^channel_delete/, Trash2], [/^channel/, Hash],
+  [/^invite/, Link2], [/^system_bot/, Bot], [/^emoji/, Smile], [/^report/, Flag], [/^spam/, Hammer], [/nick|profile/, Pencil], [/settings|server_update|aliases/, Settings2],
+];
+const actionIcon = a => (ACTION_ICON.find(([re]) => re.test(a)) || [, ScrollText])[1];
 const actionName = a => (ACTION_TEXT[a] || a.replace(/_/g, ' ')).replace(/^./, c => c.toUpperCase());
 function detailText(d) {
   if (!d) return '';
@@ -470,8 +478,51 @@ export function AuditLogPage({ sid, onDirty }) {
   const actions = useMemo(() => Object.entries(log?.action_categories || {}).filter(([, c]) => cat === 'all' || c === cat).map(([a]) => a), [log?.action_categories, cat]);
   const cats = log?.categories || Object.keys(CAT_LABEL);
   const au = r.draft?.audit;
+  // by user: picked from who is in what's loaded so far (the server filters category + action; this one is done here)
+  const [who, setWho] = useState('all');
+  const people = useMemo(() => [...new Set((log?.entries || []).map(e => (e.automod ? 'AutoMod' : e.actor?.username)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [log]);
+  const shown = (log?.entries || []).filter(e => who === 'all' || (e.automod ? 'AutoMod' : e.actor?.username) === who);
   return (
     <div className="bf-ss-page">
+      <section className="bf-sr-alog">
+        <h3>Activity log</h3>
+        <p className="vc-hint">Track what moderators and admins do across the server.</p>
+        <div className="bf-sr-afilters">
+          <label><span>Filter by user</span>
+            <select className="form-input" value={who} onChange={e => setWho(e.target.value)} aria-label="User">
+              <option value="all">All users</option>
+              {people.map(n => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label><span>Filter by category</span>
+            <select className="form-input" value={cat} onChange={e => { setCat(e.target.value); setAction('all'); }} aria-label="Category">
+              <option value="all">All categories</option>
+              {cats.map(c => <option key={c} value={c}>{CAT_LABEL[c] || c}</option>)}
+            </select></label>
+          <label><span>Filter by action</span>
+            <select className="form-input" value={action} onChange={e => setAction(e.target.value)} aria-label="Action">
+              <option value="all">All actions</option>
+              {actions.map(a => <option key={a} value={a}>{actionName(a)}</option>)}
+            </select></label>
+        </div>
+        {!log && <Loading />}
+        {log && !shown.length && <p className="vc-hint">Nothing recorded{cat !== 'all' || action !== 'all' || who !== 'all' ? ' for this filter' : ''} yet.</p>}
+        <div className="bf-sr-arows">
+          {shown.map(e => {
+            const Ico = e.automod ? ShieldAlert : actionIcon(e.action);
+            return (
+              <div key={e.id} className="bf-sr-audit">
+                <span className="bf-sr-aico"><Ico size={16} /></span>
+                {e.automod ? <span className="bf-sr-automod"><ShieldAlert size={16} /></span> : <Avatar user={e.actor || { username: '?' }} size={28} />}
+                <span className="vc-list-txt">
+                  <span><b>{e.automod ? 'AutoMod' : e.actor?.username || 'Someone'}</b> {ACTION_TEXT[e.action] || e.action.replace(/_/g, ' ')} {e.target?.name && <b>{e.target.kind === 'channel' ? '#' : ''}{e.target.name}</b>}</span>
+                  <small>{stampOf(e.created_at)} - {CAT_LABEL[e.category] || e.category}{detailText(e.details) ? ` - ${detailText(e.details)}` : ''}</small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {log?.has_more && <button type="button" className="btn btn-surface btn-sm vc-gap-top" onClick={() => load(log.entries[log.entries.length - 1]?.id)}>Load more</button>}
+      </section>
       {canServer && au && (
         <Card title="Keeping the log" icon={ScrollText}>
           <Toggle label="Keep an audit log" hint="Records what moderators and admins do here. Off: nothing new is recorded (what's there stays until it's too old)." on={au.enabled} onChange={v => r.set('audit', 'enabled', v)} />
@@ -488,32 +539,6 @@ export function AuditLogPage({ sid, onDirty }) {
             <small className="vc-hint">Blank uses the number above.</small></div>
         </Card>
       )}
-      <Card title="Audit log" icon={ScrollText}>
-        <div className="bf-sr-auditbar">
-          <div className="vc-tabs inline bf-sr-seg">
-            <button type="button" className={cat === 'all' ? 'on' : ''} onClick={() => { setCat('all'); setAction('all'); }}>All</button>
-            {cats.map(c => <button key={c} type="button" className={cat === c ? 'on' : ''} onClick={() => { setCat(c); setAction('all'); }}>{CAT_LABEL[c] || c}</button>)}
-          </div>
-          <select className="form-input bf-sr-add" value={action} onChange={e => setAction(e.target.value)} aria-label="Action">
-            <option value="all">All actions</option>
-            {actions.map(a => <option key={a} value={a}>{actionName(a)}</option>)}
-          </select>
-        </div>
-        {!log && <Loading />}
-        {log && !log.entries.length && <p className="vc-hint">Nothing recorded{cat !== 'all' || action !== 'all' ? ' for this filter' : ''} yet.</p>}
-        <div className="vc-rows">
-          {(log?.entries || []).map(e => (
-            <div key={e.id} className="vc-list-row bf-sr-audit">
-              {e.automod ? <span className="bf-sr-automod"><ShieldAlert size={16} /></span> : <Avatar user={e.actor || { username: '?' }} size={32} />}
-              <span className="vc-list-txt">
-                <span><b>{e.automod ? 'AutoMod' : e.actor?.username || 'Someone'}</b> {ACTION_TEXT[e.action] || e.action.replace(/_/g, ' ')} {e.target?.name && <b>{e.target.kind === 'channel' ? '#' : ''}{e.target.name}</b>}</span>
-                <small>{CAT_LABEL[e.category] || e.category} - {stampOf(e.created_at)}{detailText(e.details) ? ` - ${detailText(e.details)}` : ''}</small>
-              </span>
-            </div>
-          ))}
-        </div>
-        {log?.has_more && <button type="button" className="btn btn-surface btn-sm vc-gap-top" onClick={() => load(log.entries[log.entries.length - 1]?.id)}>Load more</button>}
-      </Card>
       {r.ui}
     </div>
   );

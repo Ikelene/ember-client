@@ -52,7 +52,7 @@ button.hm-friend { cursor: pointer; }
 .hm-empty b { color: var(--text); font-size: 15px; }
 .hm-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--dim); font-size: 13px; }
 .hm-saved { max-width: 760px; }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .vc-home-body.hm { padding: 12px 12px 22px; }
   .hm-hello h2 { font-size: 20px; }
   .hm-tip { flex-wrap: wrap; }

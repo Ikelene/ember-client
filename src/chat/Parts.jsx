@@ -867,7 +867,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
         {title === 'Offline' && isInst(sid) && <BridgedSections sid={sid} cid={cid} onUser={onUser} part="on" />}{/* (bridged people who are on sit above Ember's offline people, the offline ones below) */}
         <div className="vc-mgroup">
           <button type="button" className="vc-cat-name vc-mgroup-head" aria-expanded={!shut.has(title)} onClick={() => flip(title)} style={role?.color ? { '--role': role.color } : undefined}>
-            {role?.icon && <img className="vc-role-ico" src={role.icon} alt="" />}<span className="vc-mgroup-t">{title}</span><span className="vc-mgroup-n"> - {list.length}</span>
+            {role?.icon && <img className="vc-role-ico" src={role.icon} alt="" />}<span className="vc-mgroup-t">{title}</span><span className="vc-mgroup-n">—{list.length}</span>
             <span className="grow" /><ChevronDown size={14} className={shut.has(title) ? 'shut' : ''} />
           </button>
           {!shut.has(title) && list.map(m => {
