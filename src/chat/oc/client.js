@@ -452,6 +452,17 @@ export class OcClient {
     }
     const query = words.join(' '), out = [];
     if (!query && !Object.keys(f).length) return { messages: [], total: 0 };
+    // my mentions in the whole server (the Inbox asks after I was away): the server's own list, which has replies and role or
+    // everyone pings too, where a search finds only my name
+    if (!one && !query && Object.keys(f).length === 1 && this.me && f.mentions === this.me.username && this.can('pings_get')) {
+      const d = await this.ask('pings_get', { limit: 50, offset: 0 }).catch(() => null);
+      if (d) {
+        const where = new Set(places.map(p => p.cid));
+        for (const m of d.messages || []) { const p = m?.id && m.timestamp ? this.#where(m) : null; if (p && where.has(p.cid)) out.push({ ...this.message(m, p.cid), channel_name: p.name }); }
+        out.sort((a, b) => b.created_at - a.created_at);
+        return { messages: out.slice(0, 50), total: Number(d.total) || out.length };
+      }
+    }
     let total = 0;
     const queue = [...places].sort((a, b) => (Number(b.lastAt) || 0) - (Number(a.lastAt) || 0)).slice(0, 20);
     const run = async () => {

@@ -350,3 +350,22 @@ test('an Ember server emoji sent somewhere else carries its server, so everyone 
   assert.equal(portableEmojis(t, 'nookara.cc', urlOf, answers), 'hi <emoji:chat.example.dev/alpha_particle-e464b14c621> <a:cat:e000000000a> <:old:e0000000001> <:unknown:e1111111111>');
   assert.equal(portableEmojis(t, 'chat.example.dev', urlOf, answers), t); // (on its own server it stays as it is)
 });
+
+test("the Inbox's mentions come from the server's own pings when it has them (replies and role pings too)", async () => {
+  const r = rig({ hs: hello({ capabilities: [...FEDERATION_COMMANDS, 'pings_get'] }) }); r.go(); await r.c.whenReady();
+  const raw = (i, channel = 'general', more = {}) => ({ id: `p${i}`, author_id: 'abc', user: 'mist', content: `ping ${i}`, timestamp: 1796400000 + i, channel, ...more });
+  const p = r.c.request(`/chat/servers/${r.c.sid}/search?q=${encodeURIComponent('mentions:me')}`); await tick();
+  const asked = r.sent.find(x => x.cmd === 'pings_get');
+  assert.ok(asked, r.sent.map(x => x.cmd).join(','));
+  assert.equal(r.sent.some(x => x.cmd === 'messages_search'), false);
+  r.say({ cmd: 'pings_get', listener: asked.listener, messages: [raw(1), raw(3), raw(2, 'nowhere-here')], total: 3, offset: 0 });
+  const d = await (await p).json();
+  assert.deepEqual(d.messages.map(m => m.body), ['ping 3', 'ping 1']); // (newest first; a channel Ember doesn't have is left out)
+  assert.equal(d.messages[0].channel_name, 'general'); assert.equal(d.total, 3);
+  // a search for words, or a server without pings_get: a search as before
+  const s = rig(); s.go(); await s.c.whenReady();
+  s.c.request(`/chat/servers/${s.c.sid}/search?q=${encodeURIComponent('mentions:me')}`); await tick();
+  assert.ok(s.sent.some(x => x.cmd === 'messages_search')); assert.equal(s.sent.some(x => x.cmd === 'pings_get'), false);
+  r.c.request(`/chat/servers/${r.c.sid}/search?q=${encodeURIComponent('mentions:me hello')}`); await tick();
+  assert.equal(r.sent.filter(x => x.cmd === 'pings_get').length, 1);
+});
