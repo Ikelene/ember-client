@@ -16,15 +16,15 @@ import { instOpt, isInst, instOf, bare } from './ids.js';
 import { imgHint, warnImage } from './imgHints.js';
 import { pictureAccept } from './accept.js';
 import { EMBER_API, NOOKARA_CAP_JS, isNookara, needsNookaraPayments, nookaraCap, nookaraCaptchaPass } from '../compat.js';
-import { shopGroups, typesFor, useDynamicUi } from './channelTypes.js';
+import { shopGroups, typesFor, useDynamicUi, useWelcomeToggle } from './channelTypes.js';
 import { DynamicSettings } from './dynamic/Plugins.jsx';
 
 // soonIds: types shown but not offered yet
 export function TypePicker({ value, onChange, sid, soonIds = [] }) {
-  const modern = useDynamicUi(sid);
+  const modern = useDynamicUi(sid), toggle = useWelcomeToggle(sid);
   return (
     <div className="vc-types">
-      {typesFor(modern).map(({ id, label, hint, Icon, soon: s }) => { const soon = s || (soonIds.includes(id) && value !== id); return (
+      {typesFor(modern, toggle).map(({ id, label, hint, Icon, soon: s }) => { const soon = s || (soonIds.includes(id) && value !== id); return (
         <button type="button" key={id} className={`vc-type${value === id ? ' on' : ''}`} disabled={soon} onClick={() => onChange(id)}>
           <Icon size={20} />
           <span><b>{label}{soon && <small className="vc-chip">Coming soon</small>}</b><small>{hint}</small></span>
@@ -36,7 +36,7 @@ export function TypePicker({ value, onChange, sid, soonIds = [] }) {
 
 // ── per-type settings in the channel editor ──
 export function TypeSettings({ type, config, setConfig, sid, channel }) {
-  const modern = useDynamicUi(sid);
+  const modern = useDynamicUi(sid), toggle = useWelcomeToggle(sid);
   if (type === 'link') {
     return (
       <label className="vc-field"><span>Link</span>
@@ -65,7 +65,7 @@ export function TypeSettings({ type, config, setConfig, sid, channel }) {
   if (type === 'forum') return <ForumSettings config={config} setConfig={setConfig} />;
   if (type === 'game') return <GameTypeSettings config={config} setConfig={setConfig} sid={sid} channel={channel} />;
   if (type === 'logs') return <LogsSettings config={config} setConfig={setConfig} channel={channel} />;
-  if (type === 'text') return <>{channel?.cid && <WebhookManager cid={channel.cid} logs={false} />}{modern && <CloudLinkToggle config={config} setConfig={setConfig} channel={channel} />}</>;
+  if (type === 'text') return <>{toggle && <WelcomeToggle config={config} setConfig={setConfig} />}{channel?.cid && <WebhookManager cid={channel.cid} logs={false} />}{modern && <CloudLinkToggle config={config} setConfig={setConfig} channel={channel} />}</>;
   return null;
 }
 
@@ -189,6 +189,31 @@ function Templates({ label, list, onChange, example }) {
       <textarea className="form-input vc-templates" rows={4} value={text} placeholder={example}
         onChange={e => { setText(e.target.value); onChange(e.target.value.split('\n').map(x => x.trim()).filter(Boolean)); }} />
     </label>
+  );
+}
+// a text channel can say hi and bye: config.welcome = { enabled, join_message, leave_message } (one message per line, a random one is used)
+const WELCOME_MAX = 500;
+function WelcomeToggle({ config, setConfig }) {
+  const w = config.welcome || {}, on = !!w.enabled;
+  const put = patch => setConfig({ ...config, welcome: { enabled: on, join_message: w.join_message || '', leave_message: w.leave_message || '', ...patch } });
+  return (
+    <>
+      <div className="vc-toggle-row">
+        <span><b>Post welcome and leave messages</b><small>{on ? 'On: this channel says so when someone joins or leaves the server.' : 'Off: nothing is posted when people join or leave.'}</small></span>
+        <button type="button" role="switch" aria-checked={on} className={`cs-switch${on ? ' on' : ''}`} onClick={() => put({ enabled: !on })}><i /></button>
+      </div>
+      {on && (
+        <>
+          <p className="vc-dialog-sub">One message per line - a random one is picked each time. Use <code className="vc-code">{'{user}'}</code> for the person (a mention), <code className="vc-code">{'{server}'}</code> for the server's name and <code className="vc-code">{'{count}'}</code> for the member count. Leave a box empty for the default messages.</p>
+          <label className="vc-field"><span>When someone joins</span>
+            <textarea className="form-input vc-templates" rows={4} maxLength={WELCOME_MAX} value={w.join_message || ''} placeholder={'{user} just showed up!\nWelcome to {server}, {user}!'} onChange={e => put({ join_message: e.target.value })} />
+            <small className="vc-field-hint">{(w.join_message || '').length} / {WELCOME_MAX}</small></label>
+          <label className="vc-field"><span>When someone leaves</span>
+            <textarea className="form-input vc-templates" rows={3} maxLength={WELCOME_MAX} value={w.leave_message || ''} placeholder={'{user} left the server.'} onChange={e => put({ leave_message: e.target.value })} />
+            <small className="vc-field-hint">{(w.leave_message || '').length} / {WELCOME_MAX}</small></label>
+        </>
+      )}
+    </>
   );
 }
 function WelcomeSettings({ config, setConfig }) {
