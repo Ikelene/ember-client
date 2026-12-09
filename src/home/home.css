@@ -202,27 +202,9 @@ p { margin: 0; }
 .eh-wire i:nth-child(3) { animation-delay: calc(var(--d, 0s) + 1.73s); }
 @keyframes eh-travel { 0% { left: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { left: calc(100% - 8px); opacity: 0; } }
 
-.eh-net-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.eh-srv { display: flex; flex-direction: column; background: var(--box); border: 1px solid var(--line); color: inherit; text-decoration: none; overflow: hidden; transition: transform .2s ease, border-color .2s; }
-.eh-srv:hover { transform: translateY(-3px); border-color: var(--line-2); }
-.eh-srv-banner { display: block; height: 92px; background: linear-gradient(135deg, rgba(224, 38, 60, .35), var(--box-2)); }
-.eh-srv-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.eh-srv-ico { display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 16px; overflow: hidden; background: var(--box-2); border: 3px solid var(--box); color: var(--bone); font-weight: 800; font-size: 20px; position: relative; }
-.eh-srv-ico img { width: 100%; height: 100%; object-fit: cover; }
-.eh-srv-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 10px 16px 16px; }
-.eh-srv-body b { font-size: 16px; font-weight: 800; }
-.eh-srv-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
-.eh-srv-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.eh-srv-tags i { padding: 1px 7px; background: var(--box-2); color: var(--muted); font-style: normal; font-size: 11.5px; font-weight: 700; }
-.eh-srv-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
-.eh-srv-meta > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
-.eh-srv-meta .eh-i { width: 14px; height: 14px; }
-.eh-srv-on { color: var(--ember-2); font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-weight: 600; }
 .eh-net-foot { color: var(--muted); font-size: 14.5px; }
 .eh-net-foot a { color: var(--text); font-weight: 700; }
-@media (max-width: 980px) { .eh-net-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px) {
-  .eh-net-grid { grid-template-columns: 1fr; }
   .eh-net-hubs { flex-direction: column; align-items: stretch; }
   .eh-hub { min-width: 0; }
   .eh-wire { flex: none; width: 2px; height: 46px; margin: 4px auto; background: linear-gradient(180deg, var(--line-2), rgba(224, 38, 60, .55), var(--line-2)); }

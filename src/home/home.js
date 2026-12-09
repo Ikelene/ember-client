@@ -79,22 +79,6 @@ async function discovery() {
   // it drifts sideways forever (two copies, the second one hidden from screen readers); a phone stacks the first copy
   const run = woven.map((x, i) => node(x, i) + wire(i)).join('') + yours + wire(woven.length);
   document.getElementById('net-hubs').innerHTML = `<div class="eh-net-track"><div class="eh-net-run">${run}</div><div class="eh-net-run" aria-hidden="true" inert>${run}</div></div>`;
-  // the servers, biggest first, each saying which homeserver it lives on
-  const all = [...flat].sort((a, b) => (Number(b.c.member_count) || 0) - (Number(a.c.member_count) || 0)).slice(0, 9);
-  document.getElementById('net-servers').innerHTML = all.map(({ c, hs }) => {
-    const banner = https(c.banner_url), icon = https(c.icon_url);
-    const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 3);
-    return `<a class="eh-srv" href="${esc(joinHref(c))}">
-      <span class="eh-srv-banner">${banner ? `<img src="${esc(banner)}" alt="" loading="lazy">` : ''}</span>
-      <span class="eh-srv-ico">${icon ? `<img src="${esc(icon)}" alt="" loading="lazy">` : letters(c.name)}</span>
-      <span class="eh-srv-body">
-        <b>${esc(c.name)}</b>
-        ${c.description ? `<span class="eh-srv-desc">${esc(c.description)}</span>` : ''}
-        ${tags.length ? `<span class="eh-srv-tags">${tags.map(t => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
-        <span class="eh-srv-meta"><span>${ICON.users}${num(c.member_count)}</span><span class="eh-srv-on">on ${esc(hs.domain)}</span></span>
-      </span>
-    </a>`;
-  }).join('');
   net.hidden = false;
 }
 discovery();

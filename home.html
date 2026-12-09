@@ -7,11 +7,30 @@
       // an old ember.nookara.cc/#/... link (or a sign-in coming back to /#/auth/callback): that's the app, which lives at /app now
       if (/^#\/./.test(location.hash)) location.replace('/app' + location.search + location.hash);
     </script>
-    <title>Ember: the open chat protocol</title>
-    <meta name="description" content="Ember is an open chat protocol. Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord. Open it in your browser or pick a client." />
-    <meta property="og:title" content="Ember: the open chat protocol" />
-    <meta property="og:description" content="Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord." />
-    <meta property="og:image" content="https://ember.nookara.cc/assets/bonfire/logo-photo-256.jpg?v=4" />
+    <title>Ember Chat: the open, federated chat protocol</title>
+    <meta name="description" content="Ember is a free, open chat protocol and app: federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord. Chat in your browser, or on Windows and Android." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://ember.nookara.cc/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ember" />
+    <meta property="og:url" content="https://ember.nookara.cc/" />
+    <meta property="og:title" content="Ember Chat: the open, federated chat protocol" />
+    <meta property="og:description" content="Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord. Free, open and self-hostable." />
+    <meta property="og:image" content="https://ember.nookara.cc/ember/home/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Ember chat app: servers, channels, messages and a profile card." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ember Chat: the open, federated chat protocol" />
+    <meta name="twitter:description" content="Federated like Matrix, with the servers, channels, roles, voice and bots you know from Discord." />
+    <meta name="twitter:image" content="https://ember.nookara.cc/ember/home/og.jpg" />
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[
+      {"@type":"WebSite","@id":"https://ember.nookara.cc/#site","url":"https://ember.nookara.cc/","name":"Ember","alternateName":["Ember Chat","Ember chat protocol","Ember by Nookara"],"publisher":{"@id":"https://nookara.cc/#org"}},
+      {"@type":"Organization","@id":"https://nookara.cc/#org","name":"Nookara","url":"https://nookara.cc/","logo":"https://ember.nookara.cc/pwa/icon-512.png","sameAs":["https://github.com/Nookara-Project"]},
+      {"@type":"SoftwareApplication","name":"Ember Chat","alternateName":"Ember","url":"https://ember.nookara.cc/app","applicationCategory":"CommunicationApplication","operatingSystem":"Web, Windows, macOS, Android","description":"An open, federated chat protocol and app with servers, channels, roles, voice, bots and end-to-end encrypted DMs.","image":"https://ember.nookara.cc/ember/home/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://nookara.cc/#org"}}
+    ]}
+    </script>
     <meta name="theme-color" content="#111113" />
     <link rel="icon" type="image/png" href="/assets/bonfire/favicon-circle-64.png?v=4" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -149,7 +168,6 @@
         </div>
         <div class="eh-net" id="net" hidden>
           <div class="eh-net-hubs" id="net-hubs"></div>
-          <div class="eh-net-grid" id="net-servers"></div>
           <p class="eh-net-foot">Live from Discovery. <a href="/app">Open Ember</a> to see them all, or <a href="https://docs.nookara.cc/host/quickstart/">run your own homeserver</a> and join the network.</p>
         </div>
       </section>
