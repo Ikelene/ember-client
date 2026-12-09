@@ -14,18 +14,25 @@ import { AliasTip } from './Alias.jsx';
 import { ViaTip } from './ClientVia.jsx';
 import { badgeNextText } from './badgeTip.js';
 
+// where the mouse last was, so a tip whose element got re-rendered can find the new one under the pointer
+const mouse = { x: -1, y: -1 };
+const TIP_ATTRS = ['data-tip', 'data-tip-server', 'data-tip-alias', 'data-tip-via', 'data-tip-badge'];
+const sameTip = (a, b) => TIP_ATTRS.every(k => a.getAttribute(k) === b.getAttribute(k));
+
 export function TooltipHost() {
   const [tip, setTip] = useState(null); // { el, text, side, server, rect }
+  const curRef = useRef(null);
   useEffect(() => {
-    let cur = null, timer = null, shownAt = 0;
+    let timer = null, shownAt = 0;
     const find = t => (t instanceof Element ? t.closest('[title], [data-tip], [data-tip-server], [data-tip-alias], [data-tip-via], [data-tip-badge]') : null);
     const aliasOf = el => { try { return JSON.parse(el.getAttribute('data-tip-alias') || 'null'); } catch { return null; } };
     const viaOf = el => { try { return JSON.parse(el.getAttribute('data-tip-via') || 'null'); } catch { return null; } };
     const badgeOf = el => { try { return JSON.parse(el.getAttribute('data-tip-badge') || 'null'); } catch { return null; } };
     const over = e => {
+      mouse.x = e.clientX; mouse.y = e.clientY;
       const el = find(e.target);
-      if (el === cur) return;
-      cur = el;
+      if (el === curRef.current) return;
+      curRef.current = el;
       clearTimeout(timer);
       if (!el) { if (shownAt) shownAt = Date.now(); setTip(null); return; }
       if (el.hasAttribute('title')) {
@@ -45,25 +52,28 @@ export function TooltipHost() {
       // moving from one tip straight to the next shows it right away
       const quick = Date.now() - shownAt < 400;
       timer = setTimeout(() => {
-        if (cur !== el || !document.contains(el)) return;
+        if (curRef.current !== el || !document.contains(el)) return;
         shownAt = Date.now();
         setTip({ el, text, server, alias, via, badge, title: el.getAttribute('data-tip-title'), kind: el.getAttribute('data-tip-kind'), side: el.getAttribute('data-tip-side') || 'top', rect: el.getBoundingClientRect() });
       }, quick ? 40 : 380);
     };
-    const hide = () => { cur = null; clearTimeout(timer); setTip(null); };
+    const hide = () => { curRef.current = null; clearTimeout(timer); setTip(null); };
+    // only a scroll that moves the hovered element hides its tip: a new message scrolling the chat under an open
+    // profile card used to close the badge card in it
+    const scrolled = e => { const t = e.target; if (curRef.current && (t === document || t === document.documentElement || (t instanceof Node && t.contains(curRef.current)))) hide(); };
     // keyboard: an alias mark shows its tip while it has focus
     const focusIn = e => {
       const el = e.target instanceof Element && e.target.matches('[data-tip-alias]') ? e.target : null;
       const alias = el && aliasOf(el);
       if (!alias) return;
-      cur = el; clearTimeout(timer); shownAt = Date.now();
+      curRef.current = el; clearTimeout(timer); shownAt = Date.now();
       setTip({ el, alias, side: 'top', rect: el.getBoundingClientRect() });
     };
-    const focusOut = e => { if (e.target === cur && e.target.matches?.('[data-tip-alias]')) hide(); };
+    const focusOut = e => { if (e.target === curRef.current && e.target.matches?.('[data-tip-alias]')) hide(); };
     document.addEventListener('mouseover', over, true);
     document.addEventListener('mousedown', hide, true);
     document.addEventListener('keydown', hide, true);
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('scroll', scrolled, true);
     document.addEventListener('focusin', focusIn, true);
     document.addEventListener('focusout', focusOut, true);
     addEventListener('blur', hide);
@@ -71,16 +81,25 @@ export function TooltipHost() {
       document.removeEventListener('mouseover', over, true);
       document.removeEventListener('mousedown', hide, true);
       document.removeEventListener('keydown', hide, true);
-      document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('scroll', scrolled, true);
       document.removeEventListener('focusin', focusIn, true);
       document.removeEventListener('focusout', focusOut, true);
       removeEventListener('blur', hide);
     };
   }, []);
-  // the element went away (re-render, closed menu): drop the tip
+  // the element went away: when the same tip's element is still under the mouse (a re-render, like a new message
+  // arriving), move the tip onto it; otherwise (closed menu, moved away) drop it
   useEffect(() => {
     if (!tip) return undefined;
-    const t = setInterval(() => { if (!document.contains(tip.el)) setTip(null); }, 400);
+    const t = setInterval(() => {
+      if (document.contains(tip.el)) return;
+      const under = document.elementFromPoint(mouse.x, mouse.y);
+      const el = under && under.closest('[data-tip], [data-tip-server], [data-tip-alias], [data-tip-via], [data-tip-badge]');
+      if (el && el !== tip.el && sameTip(el, tip.el)) {
+        if (curRef.current === tip.el) curRef.current = el;
+        setTip(x => x && { ...x, el, rect: el.getBoundingClientRect() });
+      } else setTip(null);
+    }, 250);
     return () => clearInterval(t);
   }, [tip]);
   if (!tip) return null;
