@@ -205,7 +205,7 @@ html.vc-rounded .vc-edit .vc-edit-input { font-size: var(--m-text, 15.5px); bord
 html.vc-rounded .vc-members { width: 232px; padding: 4px 8px 16px; background: var(--m-side); border-left: 0; }
 html.vc-rounded .vc-member { padding: 3px 8px; gap: 9px; margin: 1px 0; border-left: 0; border-radius: calc(8px * var(--rk, 1)); }
 html.vc-rounded .vc-member:hover { background: var(--m-hover); }
-html.vc-rounded .vc-member-txt b { font-size: 13.5px; font-weight: 500; }
+html.vc-rounded .vc-member-txt > b { font-size: 13.5px; font-weight: 500; } /* (only the name: the server tag inside it keeps its own small bold letters, like in messages) */
 html.vc-rounded .vc-member-txt small { font-size: 11.5px; }
 html.vc-rounded .vc-member.off { opacity: .5; }
 html.vc-rounded .vc-dm-side, html.vc-rounded .vc-results { width: 340px; border-left: 0; background: var(--m-side); }
