@@ -1,5 +1,5 @@
 // The controls an app puts on my status (activity.ui, the same parts as dynamic channels, PROTOCOL 18.4). No imports (the node tests read it).
-const INPUTS = new Set(['input', 'number', 'slider', 'toggle', 'select', 'radio', 'checkboxes']);
+const INPUTS = new Set(['input', 'number', 'slider', 'toggle', 'select', 'radio', 'checkboxes', 'duration', 'datetime']);
 const freeInputs = nodes => (nodes || []).some(n => INPUTS.has(n.type) || (n.type !== 'form' && freeInputs(n.children)));
 export const MAX_QUICK = 3;
 // { quick, rest }: the first buttons with an icon sit on the row itself as little icon buttons (play, skip...), the rest is behind the arrow.
