@@ -1,11 +1,12 @@
 // Dynamic UI (PROTOCOL 18.4): draws the parts a plugin's page or message is made of. It is all data: text stays text, never HTML or markdown.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { ArrowDown, Check, Copy, ExternalLink, Info, TriangleAlert, CircleCheck, CircleX } from 'lucide-react';
+import { ArrowDown, Check, ChevronDown, Copy, ExternalLink, Info, Search, TriangleAlert, CircleCheck, CircleX, Volume2, X } from 'lucide-react';
 import { ask, errorText, toast } from '../store.js';
 import { viewPicture } from '../mediaViewer.js';
 import { viaProxy } from '../mediaProxy.js';
 import { PluginIcon } from './icons.jsx';
-import { enterButton, inputsFor, inputsOf, keepTyped, problem, timeText, valueOf } from './core.js';
+import { bestUnit, enterButton, fromInput, inputsFor, inputsOf, isMulti, keepTyped, problem, timeText, toInput, UNIT_SECONDS, valueOf } from './core.js';
+import { Chart, Sparkline, Stat } from './Chart.jsx';
 import './dynamic.css';
 
 const Ctx = createContext(null);
@@ -107,12 +108,98 @@ function Toggle({ n }) {
 }
 function Select({ n }) {
   const { typed, set } = useContext(Ctx), id = useId(), v = valueOf(n, typed);
+  if (n.source || n.multiple) return <Picker n={n} />;
+  const groups = [...new Set(n.options.map(o => o.group).filter(Boolean))];
+  const opt = o => <option key={o.value} value={o.value} disabled={o.disabled} title={o.hint}>{o.label}</option>;
   return (
     <Field n={n} id={id}>
       <select id={id} className="form-input" value={v} disabled={n.disabled} onChange={e => set(n, e.target.value)}>
         {(v === '' || !n.required) && <option value="" disabled={n.required}>{n.placeholder || 'Pick one'}</option>}
-        {n.options.map(o => <option key={o.value} value={o.value} disabled={o.disabled} title={o.hint}>{o.label}</option>)}
+        {n.options.filter(o => !o.group).map(opt)}
+        {groups.map(g => <optgroup key={g} label={g}>{n.options.filter(o => o.group === g).map(opt)}</optgroup>)}
       </select>
+    </Field>
+  );
+}
+// the mark before a picked thing: a role's colour, # for a channel, a speaker for a voice channel
+function Mark({ n, o }) {
+  if (n.source === 'roles') return <i className="dy-mark role" style={{ background: o.color || 'var(--muted)' }} />;
+  if (n.source === 'channels') return <i className="dy-mark hash">#</i>;
+  if (n.source === 'voice_channels') return <Volume2 size={13} className="dy-mark" aria-hidden="true" />;
+  return o.color ? <i className="dy-mark role" style={{ background: o.color }} /> : null;
+}
+// a list to pick from, with a search (roles, channels, members, and any select that picks several). Groups (a channel's category) get a heading
+function Picker({ n }) {
+  const { typed, set } = useContext(Ctx), id = useId(), v = valueOf(n, typed), many = isMulti(n), [open, setOpen] = useState(false), [find, setFind] = useState(''), box = useRef(null);
+  const picked = many ? v : v === '' ? [] : [v], byValue = new Map(n.options.map(o => [o.value, o]));
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = e => { if (!box.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const shown = n.options.filter(o => !find.trim() || `${o.label} ${o.group || ''}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const groups = [...new Set(shown.map(o => o.group || ''))];
+  const full = many && n.max && picked.length >= n.max;
+  const choose = o => {
+    if (!many) { set(n, o.value); setOpen(false); return; }
+    set(n, picked.includes(o.value) ? picked.filter(x => x !== o.value) : [...picked, o.value]);
+  };
+  const empty = n.source && !n.options.length ? 'Nothing to pick yet.' : null;
+  return (
+    <Field n={n} id={id}>
+      <div className="dy-pick" ref={box}>
+        <button type="button" id={id} className="form-input dy-pick-btn" disabled={n.disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          <span className="dy-pick-val">
+            {!picked.length && <span className="dy-pick-ph">{n.placeholder || (many ? 'Pick some' : 'Pick one')}</span>}
+            {picked.map(x => { const o = byValue.get(x); return o ? <span key={x} className="dy-chip"><Mark n={n} o={o} />{o.label}{many && !n.disabled && <span role="button" tabIndex={-1} aria-label={`Remove ${o.label}`} onClick={e => { e.stopPropagation(); set(n, picked.filter(y => y !== x)); }}><X size={11} /></span>}</span> : null; })}
+          </span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+        {open && (
+          <div className="dy-pick-pop" role="listbox" aria-multiselectable={many || undefined}>
+            {n.options.length > 8 && <label className="dy-pick-find"><Search size={13} aria-hidden="true" /><input autoFocus value={find} onChange={e => setFind(e.target.value)} placeholder="Search" aria-label="Search" /></label>}
+            <div className="dy-pick-list">
+              {empty && <p className="dy-empty">{empty}</p>}
+              {groups.map(g => (
+                <div key={g}>
+                  {g && <small className="dy-pick-g">{g}</small>}
+                  {shown.filter(o => (o.group || '') === g).map(o => {
+                    const on = picked.includes(o.value), off = n.disabled || o.disabled || (many && !on && full);
+                    return <button type="button" key={o.value} role="option" aria-selected={on} className={`dy-pick-o${on ? ' on' : ''}`} disabled={!!off} title={o.hint} onClick={() => choose(o)}><Mark n={n} o={o} /><span>{o.label}</span>{on && <Check size={13} aria-hidden="true" />}</button>;
+                  })}
+                </div>
+              ))}
+              {!empty && !shown.length && <p className="dy-empty">No match.</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    </Field>
+  );
+}
+// seconds: a number and a unit; what is typed (and sent) is whole seconds
+function Duration({ n }) {
+  const { typed, set } = useContext(Ctx), id = useId(), v = valueOf(n, typed), units = n.units?.length ? n.units : ['hours', 'days', 'weeks'];
+  const [unit, setUnit] = useState(() => bestUnit(Number(n.value) || 0, units)), k = UNIT_SECONDS[unit] || 3600;
+  const shown = v === '' || v === undefined ? '' : Number((Number(v) / k).toFixed(2));
+  return (
+    <Field n={n} id={id}>
+      <div className="dy-duration">
+        <input id={id} className="form-input dy-number" type="number" inputMode="decimal" min={0} step="any" value={shown} disabled={n.disabled} onChange={e => set(n, e.target.value === '' ? '' : Math.round(Number(e.target.value) * k))} />
+        <select className="form-input" value={unit} disabled={n.disabled} aria-label="Unit" onChange={e => { setUnit(e.target.value); if (v !== '' && v !== undefined) set(n, Math.round(Number(shown) * UNIT_SECONDS[e.target.value])); }}>
+          {units.map(u => <option key={u} value={u}>{u[0].toUpperCase() + u.slice(1)}</option>)}
+        </select>
+      </div>
+    </Field>
+  );
+}
+function DateTime({ n }) {
+  const { typed, set } = useContext(Ctx), id = useId(), v = valueOf(n, typed), mode = n.mode || 'datetime';
+  return (
+    <Field n={n} id={id}>
+      <input id={id} className="form-input dy-date" type={mode === 'time' ? 'time' : mode === 'date' ? 'date' : 'datetime-local'} value={toInput(mode, v)} disabled={n.disabled}
+        min={n.min !== undefined && mode !== 'time' ? toInput(mode, n.min) : undefined} max={n.max !== undefined && mode !== 'time' ? toInput(mode, n.max) : undefined} onChange={e => set(n, fromInput(mode, e.target.value))} />
     </Field>
   );
 }
@@ -251,7 +338,9 @@ const DRAW = {
   fields: n => <dl className="dy-fields">{n.items.map((x, i) => <div key={i}><dt><PluginIcon name={x.icon} size={13} />{x.label}</dt><dd><Rich v={x.value} /></dd></div>)}</dl>,
   list: n => <List n={n} />, progress: n => <Progress n={n} />, time: n => <Time n={n} />, log: n => <Log n={n} />,
   input: n => <TextInput n={n} />, number: n => <NumberInput n={n} />, slider: n => <Slider n={n} />, toggle: n => <Toggle n={n} />, select: n => <Select n={n} />,
-  radio: n => <Options n={n} />, checkboxes: n => <Options n={n} many />, button: n => <Button n={n} />,
+  radio: n => <Options n={n} />, checkboxes: n => (n.source ? <Picker n={n} /> : <Options n={n} many />), button: n => <Button n={n} />,
+  duration: n => <Duration n={n} />, datetime: n => <DateTime n={n} />,
+  chart: n => <Chart n={n} />, sparkline: n => <Sparkline n={n} />, stat: n => <Stat n={n} />,
 };
 // a part from a newer homeserver: what's in it still shows
 function Nodes({ list }) {
