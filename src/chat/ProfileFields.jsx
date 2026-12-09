@@ -3,16 +3,14 @@
 //   <NookaraFields id>         the same for a Nookara account, asked for by its user id
 //   <PlayedGames username>     playtime per game: Hyperfocus and everywhere else (profile > Activity)
 //   <ProfileFieldsPage>        Settings > Profile fields: my own fields (whatever app added them), and what they are for
-//   <ProfileFieldsTip>         the bubble on the settings button that tells about them, once per account
 //   <SavedGamesCard>           Settings > Privacy: the games that were saved, to hide or delete
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Gamepad2, Plus, SquareUser, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Gamepad2, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { isRotur } from './rotur.js';
-import { useChat, ask, toast, errorText, nookaraDomain, socialProfileById, forgetSocialProfile, socialAccount, patchState, getState } from './store.js';
+import { useChat, ask, toast, errorText, nookaraDomain, socialProfileById, forgetSocialProfile, socialAccount } from './store.js';
 import { socialFetch } from './socialApi.js';
 import { viaProxy } from './mediaProxy.js';
-import { normOrigin } from './ids.js';
 import { SCard } from './settings/ui.jsx';
 import { FIELD_ERRORS, editText, fieldLabel, keyFrom, playedText, playHistory, shownFields, simple, valueFrom } from './profileFields.js';
 import './profile-fields.css';
@@ -61,44 +59,7 @@ function GameIcon({ src }) {
 }
 
 const say = e => FIELD_ERRORS[e.message] || (e.status === 404 && e.message !== 'field_not_found' ? FIELD_ERRORS.not_found : errorText(e.message));
-// ── the one-time bubble. Seen is kept with the account, never on this device: a Nookara account's in its notices (POST
-// /account/notices/:id/seen), a homeserver account's in its settings there ──
-const TIP = 'profile-fields', TIP_SETTING = 'seen_profile_fields';
-export function ProfileFieldsTip({ onOpen }) {
-  const show = useChat(s => s.fieldsTip);
-  const signedIn = useChat(s => s.signedIn);
-  const home = useChat(s => (!s.signedIn && s.home && !isRotur(s.home.account) && s.instances.find(i => i.origin === normOrigin(s.home.origin))?.status === 'open' ? normOrigin(s.home.origin) : null));
-  useEffect(() => {
-    let live = true;
-    patchState({ fieldsTip: false });
-    const ask = signedIn ? apiFetch('/account/notices').then(d => (d?.notices || []).includes(TIP))
-      : home ? apiFetch('/chat/settings', { inst: home }).then(async d => !!d?.settings && d.settings[TIP_SETTING] !== true && !!(await socialFetch('/profile/fields')).fields)
-      : Promise.resolve(false);
-    ask.then(on => { if (live && on) patchState({ fieldsTip: true }); }).catch(() => {}); // (offline, or a homeserver without them: asked again next time)
-    return () => { live = false; };
-  }, [signedIn, home]);
-  if (!show) return null;
-  return (
-    <div className="pf-tip" role="status">
-      <b><SquareUser size={15} /> New: profile fields</b>
-      <p>Put anything you like on your profile. Custom clients can add their own fields and show them however they want.</p>
-      <div className="vc-dialog-btns">
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => { fieldsTipSeen(); onOpen(); }}>Have a look</button>
-        <button type="button" className="btn btn-surface btn-sm" onClick={fieldsTipSeen}>Got it</button>
-      </div>
-    </div>
-  );
-}
-function fieldsTipSeen() {
-  const s = getState();
-  if (!s.fieldsTip) return;
-  patchState({ fieldsTip: false });
-  if (s.signedIn) apiFetch(`/account/notices/${TIP}/seen`, { method: 'POST' }).catch(() => {});
-  else if (s.home) apiFetch('/chat/settings', { method: 'PATCH', inst: normOrigin(s.home.origin), body: JSON.stringify({ [TIP_SETTING]: true }) }).catch(() => {});
-}
-
 export function ProfileFieldsPage() {
-  useEffect(fieldsTipSeen, []); // (they found it)
   const where = useChat(s => (s.home ? s.home.domain : nookaraDomain()));
   const rotur = useChat(s => isRotur(s.home?.account));
   if (rotur) return <p className="vc-hint pf-intro">Your profile comes from your Rotur account, and Rotur accounts don't have profile fields here.</p>;

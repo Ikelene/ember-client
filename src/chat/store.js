@@ -49,7 +49,6 @@ let state = {
   e2eeStatus: 'loading',   // end-to-end encrypted DMs on this device: loading | none (no keys yet) | locked | ready
   e2eeSkipped: false,     // chose to chat unencrypted instead of setting up encrypted DMs (Nookara DMs; set up any time later)
   e2eeGate: null,          // the set up / unlock popup is open
-  fieldsTip: false,        // the bubble about profile fields is showing (ProfileFields.jsx)
   e2eeKeyChanged: {},      // username (lower) -> their key changed since I last saw it
   botPeers: {},            // username (lower) -> true: a bot account. DMs with bots are never encrypted (bots can't hold keys)
   signedIn: false,         // signed in with Nookara: DMs, groups, friends, modmail, legacy servers, Nookara-login instances

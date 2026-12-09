@@ -22,6 +22,7 @@ import { HomeserverIcon } from './HomeserverLogin.jsx';
 import './ProfilePopout.css';
 import { SITE_TOKEN, SITE_SAVED } from '../compat.js';
 import { web, savedAccounts, localTimeFrom, switchTo, signOut } from './profileActions.js';
+import { badgeTipData } from './badgeTip.js';
 
 const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const hostOf = u => { try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, ''); } catch { return u; } };
@@ -58,7 +59,7 @@ export function PopoutCard({ p, status = 'online', custom, activities, bubble, c
         {bubble}
         {(badges.length > 0 || p?.pro) && (
           <span className="bf-pp-badges">
-            {badges.length ? badges.map(b => <img key={b.name} src={b.icon_url} alt={b.name} data-tip-badge={JSON.stringify({ name: b.name, icon: b.icon_url, description: b.description || '' })} />)
+            {badges.length ? badges.map(b => <img key={b.slug || b.name} src={b.icon_url} alt={b.name} data-tip-badge={badgeTipData(b)} />)
               : <Crown size={16} data-tip="Nookara Pro" />}
           </span>
         )}

@@ -1,16 +1,4 @@
 /* custom profile fields and played games (ProfileFields.jsx) */
-/* the one-time bubble above the user panel, and the settings button it points at */
-.pf-tip { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 10px); z-index: 30; padding: 12px; color: var(--text); background: var(--box); border: 1px solid var(--accent); box-shadow: 0 12px 30px rgba(0, 0, 0, .45); animation: pf-flash 1.6s ease-in-out infinite; }
-.pf-tip::after { content: ''; position: absolute; right: 18px; bottom: -6px; width: 10px; height: 10px; background: var(--box); border: solid var(--accent); border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.pf-tip b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.pf-tip b svg { flex: none; color: var(--accent); }
-.pf-tip p { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
-.pf-tip .vc-dialog-btns { margin-top: 10px; }
-.vc-me .vc-ico-btn.pf-flash { color: var(--accent); animation: pf-flash 1.6s ease-in-out infinite; }
-html.vc-rounded .pf-tip { border-radius: calc(12px * var(--rk, 1)); background: var(--m-raised, var(--box)); }
-html.vc-rounded .pf-tip::after { background: var(--m-raised, var(--box)); }
-@keyframes pf-flash { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .pf-tip, .vc-me .vc-ico-btn.pf-flash { animation: none; } }
 .pf-intro { margin: 0 0 12px; }
 .pf-value { overflow-wrap: anywhere; white-space: pre-wrap; }
 .pf-games { display: grid; gap: 4px; margin-top: 14px; }

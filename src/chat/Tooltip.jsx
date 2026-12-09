@@ -12,6 +12,7 @@ import { NOOKARA } from './ids.js';
 import { OcIcon } from './oc/OcMark.jsx';
 import { AliasTip } from './Alias.jsx';
 import { ViaTip } from './ClientVia.jsx';
+import { badgeNextText } from './badgeTip.js';
 
 export function TooltipHost() {
   const [tip, setTip] = useState(null); // { el, text, side, server, rect }
@@ -138,13 +139,22 @@ function ServerTip({ sid }) {
   );
 }
 
-// a profile badge: the big icon, its name and how it's earned
+// a profile badge: the big icon, its name and how it's earned. An evolving one (account age, Pro streak, credits) also has
+// a "Level N" pill and a Progress bar to the next level, like Rotur's badge card
 function BadgeTip({ b }) {
+  const lvl = Number(b.level) || 0, max = Number(b.max) || 0;
   return (
     <div className="vc-tip-badge">
       {b.icon && <img src={b.icon} alt="" />}
-      <b>{b.name}</b>
+      <div className="vc-tip-badge-head"><b>{b.name}</b>{lvl > 0 && max > 0 && <em className="vc-tip-lvl">Level {lvl}</em>}</div>
       {b.description && <span>{b.description}</span>}
+      {lvl > 0 && max > 0 && (
+        <div className="vc-tip-prog">
+          <div className="vc-tip-prog-h"><span>Progress</span><span>{lvl} / {max}</span></div>
+          <div className="vc-tip-bar"><i style={{ width: `${Math.round(Math.min(1, lvl / max) * 100)}%` }} /></div>
+          <small>{badgeNextText(b.progress)}</small>
+        </div>
+      )}
     </div>
   );
 }

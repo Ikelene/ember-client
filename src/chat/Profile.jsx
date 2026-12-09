@@ -31,6 +31,7 @@ import { useNookaraFlag } from './nkFlags.js';
 import { FieldFacts, NookaraFields, PlayedGames } from './ProfileFields.jsx';
 
 import { homeProfileOf, isRoturPerson, roturPage } from './homeProfiles.js';
+import { badgeTipData } from './badgeTip.js';
 
 const CONN_HOVER = { discord: '#5865F2', fluxer: '#7c78ee', github: '#ffffff', rotur: '#cebfda', spotify: '#1DB954' };
 // one linked account: brand icon (tinted like the text) + account name, platform name as the tooltip, links to the account when there is a URL
@@ -389,7 +390,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
         {badges.length > 0 && (
           <section className="vc-pc-sec" data-vpb-protect="">
             <div className="vc-sec-t">Badges</div>
-            <div className="vc-pc-badges">{badges.map(b => <span key={b.name} className="vc-pc-badge" data-tip-badge={JSON.stringify({ name: b.name, icon: b.icon_url, description: b.description || '' })}><img src={b.icon_url} alt={b.name} /></span>)}</div>
+            <div className="vc-pc-badges">{badges.map(b => <span key={b.slug || b.name} className="vc-pc-badge" data-tip-badge={badgeTipData(b)}><img src={b.icon_url} alt={b.name} /></span>)}</div>
           </section>
         )}
         {p?.private ? (
@@ -615,7 +616,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
           </div>
           {p?.badges?.length > 0 && (
             <div className="vc-big-badges">
-              {p.badges.map(b => (b.icon_url ? <span key={b.name} className="vc-big-badge" data-tip-badge={JSON.stringify({ name: b.name, icon: b.icon_url, description: b.description || '' })}><img src={b.icon_url} alt="" /> {b.name}</span> : null))}
+              {p.badges.map(b => (b.icon_url ? <span key={b.slug || b.name} className="vc-big-badge" data-tip-badge={badgeTipData(b)}><img src={b.icon_url} alt="" /> {b.name}</span> : null))}
             </div>
           )}
         </div>

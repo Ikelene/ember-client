@@ -49,7 +49,7 @@ import { ReactionsViewHost } from '../chat/ReactionsView.jsx';
 import { UpdatePopup } from '../chat/UpdatePopup.jsx';
 import { MobileAppPromo } from '../chat/MobileAppPromo.jsx';
 import { AppDownload, AppDownloadTip } from '../chat/AppDownload.jsx';
-import { AccountNotices } from '../chat/AccountNotices.jsx';
+import { WhatsNew } from '../chat/WhatsNew.jsx';
 import { E2eeGate } from '../chat/E2ee.jsx';
 import RockEgg from '../chat/RockEgg.jsx';
 import { PermissionPrompts } from '../chat/Permissions.jsx';
@@ -695,7 +695,7 @@ function ChatPage() {
           <VoiceQuotaNote />
           <OutdatedNote />
 
-          <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} onFields={() => setDialog({ kind: 'chat-settings', page: 'fields' })} />
+          <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} />
         </div>
       </div>
       <div className="vc-scrim" onClick={closeDrawer} />
@@ -791,7 +791,7 @@ function ChatPage() {
       <UpdatePopup />
       <MobileAppPromo />
       <AppDownloadTip onOpen={() => setDialog({ kind: 'app-download' })} />
-      {signedIn && <AccountNotices onOpenSettings={page => setDialog({ kind: 'chat-settings', page })} />}
+      {signedIn && <WhatsNew />}
       <RockEgg enabled={!!settings.rock_easter_egg} />
       <PermissionPrompts />
       <DesktopTitle />
