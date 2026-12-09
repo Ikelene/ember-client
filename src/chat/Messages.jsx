@@ -75,7 +75,7 @@ function GifIcon() {
     </svg>
   );
 }
-import { packActive } from './messageSounds.js';
+import { hasMessageSound } from './messageSounds.js';
 import JumpDown from './JumpDown.jsx';
 import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, plainChoiceOk, dmHostOfDm } from './store.js';
 import { sendSticker } from './personal.js';
@@ -1388,7 +1388,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     const dest = onNookara ? rememberedUploadDest() || 'temp' : undefined; // no picker for a voice message: the usual place, else temporary storage
     const cap = uploadCap(dest);
     if (recorded.size > cap * 1024 * 1024) { toast(`That voice message is too big (${fmtSize(recorded.size)}) - files here go up to ${cap} MB.`); return; }
-    if (!packActive()) playSound('voice_send', 0.5); // (a message sound pack plays its own send sound)
+    if (!hasMessageSound('send')) playSound('voice_send', 0.5); // (a message sound pack plays its own send sound)
     sendMessage(v, '', { replyTo: reply, uploads: [{ file: recorded, spoiler: false, dest }] });
     setReplyTo?.(null);
   }

@@ -3,7 +3,7 @@ import { siteHref } from '../../chat/hosts.js';
 import AboutEmber from '../../chat/AboutEmber.jsx';
 import { useEffect, useState, useRef } from 'react';
 import { Bell, Gamepad2, LogOut, ShieldCheck, MessagesSquare, Volume2, Pause, Play, Radio, Power, PanelBottomClose, Minimize2 } from 'lucide-react';
-import { SOUND_PACKS, getMessageSounds, setMessageSounds, subscribeMessageSounds, playPackSound } from '../../chat/messageSounds.js';
+import SoundsPage from '../../chat/settings/SoundsPage.jsx';
 import { getDesign, setDesign, subscribeDesign , effectiveDesign } from '../../chat/design.js';
 import { useRadio, setRadioVolume, toggleRadioPause } from '../../chat/radio.js';
 // settings preview of the new-message sound (same files as chat/store.js)
@@ -152,37 +152,6 @@ export function DesignSettings() {
   );
 }
 
-function MessageSoundsSettings() {
-  const [c, setC] = useState(getMessageSounds());
-  useEffect(() => subscribeMessageSounds(setC), []);
-  const on = c.pack !== 'none';
-  return (
-    <div className="card vl-rise" style={{ '--i': 0 }}>
-      <div className="card-header"><span className="card-title"><Volume2 size={15} /> Message sounds</span></div>
-      <div className="card-body cs-rows">
-        <div className="cs-row">
-          <div className="cs-text"><b>Sound pack</b><span>Plays a sound when you send a message, when you get one (also in channels you are not looking at) and when a bot posts. While a pack is on it replaces the notification sound. Muted channels and Do Not Disturb stay quiet, and the main Sounds switch under Notifications still applies. Saved on this device.</span></div>
-          <div className="cs-seg">
-            {[{ id: 'none', name: 'None' }, ...SOUND_PACKS].map(p => <button type="button" key={p.id} className={c.pack === p.id ? 'on' : ''} onClick={() => { setMessageSounds({ pack: p.id }); if (p.id !== 'none') playPackSound('receive', { pack: p.id, force: true }); }}>{p.name}</button>)}
-          </div>
-        </div>
-        <div className="cs-row">
-          <div className="cs-text"><b>Volume</b><span>{on ? 'How loud the pack plays.' : 'Pick a pack to use this.'}</span></div>
-          <div className="cs-radio-ctl">
-            <input type="range" min={0} max={100} value={Math.round(c.volume * 100)} disabled={!on} aria-label="Message sound volume" onChange={e => setMessageSounds({ volume: Number(e.target.value) / 100 })} onPointerUp={() => playPackSound('receive', { force: true })} />
-            <span className="cs-radio-vol">{Math.round(c.volume * 100)}%</span>
-          </div>
-        </div>
-        <div className="cs-row">
-          <div className="cs-text"><b>Preview</b><span>Hear the pack you picked.</span></div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {[['send', 'Send'], ['receive', 'Receive'], ['bot', 'Bot']].map(([k, l]) => <button type="button" key={k} className="btn btn-surface btn-sm" disabled={!on} onClick={() => playPackSound(k, { force: true })}><Volume2 size={14} /> {l}</button>)}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 function RadioSettings({ s, change, saving }) {
   const radio = useRadio();
   const [url, setUrl] = useState(s.radio_url || RADIO_DEFAULT);
@@ -302,7 +271,7 @@ export default function ChatSettingsTab({ embedded = false, onLogout, onLogin, w
       {s && category === 'Notifications' && (desktop ? <DesktopNotifications /> : inAndroidApp() ? <AndroidNotifications /> : <><PushPrompt /><NotificationsTab /></>)}
       {s && s.save_games !== undefined && category === 'Privacy' && <SavedGamesCard saving={s.save_games && s.share_activity !== false} />}
       {category === 'Privacy' && <><h4 className="bf-settings-title">Encrypted DMs</h4><E2eeSettings /></>}
-      {s && category === 'Extras' && <MessageSoundsSettings />}
+      {s && category === 'Extras' && !bare && <SoundsPage />}{/* (Ember's settings dialog has it as its own Sounds page) */}
       {s && category === 'Extras' && <RadioSettings s={s} change={change} saving={saving} />}
       {s && category === 'Bots' && <BotsManager />}
       {category === 'Windows app' && <DesktopSettings />}

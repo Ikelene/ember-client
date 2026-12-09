@@ -4,7 +4,8 @@ import { shareLink, clientUrl, notifLinkUrl, EMBER_ORIGIN, NOOKARA_ORIGIN } from
 import { serverUnreadCount } from './unread.js';
 import { shortLinkFor } from './shortLinks.js';
 import { loadPersonalEmojis, setStickers } from './personal.js';
-import { packActive, playPackSound } from './messageSounds.js';
+import { hasMessageSound, playPackSound } from './messageSounds.js';
+import { playEvent, soundVolume } from './customSounds.js';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import serverCreationPolicy from '../server-creation-policy.json';
 import { apiFetch, getToken, onScopeError, onAuthLost, isWebEmber, uploadFetch, uploadInPieces, PIECES_OVER } from '../api.js';
@@ -1015,14 +1016,14 @@ function addMessage(key, msg, lastRead = null) {
       set(s => ({ servers: s.servers.map(x => (x.sid === sid ? { ...x, unread: true } : x)), ...(counted ? {} : { unreadN: { ...s.unreadN, [msg.channel]: { sid, n: (s.unreadN[msg.channel]?.n || 0) + 1, last: msg.id } } }) }));
     }
     // (a sealed DM's notification never carries what it says: it is read where it is opened)
-    if (!n || n.level !== 'none') ping(key, sdm && msg.enc ? { ...msg, body: 'New message', attachments: [] } : msg, n?.level === 'all' || !!sdm, packActive());
+    if (!n || n.level !== 'none') ping(key, sdm && msg.enc ? { ...msg, body: 'New message', attachments: [] } : msg, n?.level === 'all' || !!sdm, hasMessageSound(msg.author?.bot ? 'bot' : 'receive'));
     // a red count on the channel + server for mentions (replies to you count)
     if (!counted && key.startsWith('c:') && mentionsMe(msg)) {
       set(s => ({ mentions: { ...s.mentions, [msg.channel]: (s.mentions[msg.channel] || 0) + 1 }, srvMentions: { ...s.srvMentions, [msg.server]: (s.srvMentions[msg.server] || 0) + 1 }, pingMsgs: { ...s.pingMsgs, [msg.channel]: [...(s.pingMsgs[msg.channel] || []), msg].slice(-20) } }));
     }
   }
   // message sounds (a pack replaces the normal notification sound): the conversation I'm looking at, or whatever would have pinged me
-  if (packActive() && !mine && !seen && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
+  if (hasMessageSound(msg.author?.bot ? 'bot' : 'receive') && !mine && !seen && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
     const direct = !msg.channel || n?.level === 'all';
     // (the conversation I'm looking at counts even when the window is in the background)
     if (keyOf(state.view) === key || direct || mentionsMe(msg)) playPackSound(msg.author?.bot ? 'bot' : 'receive');
@@ -1111,14 +1112,25 @@ export function mentionsMe(msg) {
 // the Hyperfocus sounds (public/assets/sounds/chat)
 const SOUNDS = { message: '/assets/sounds/chat/message.mp3', mention: '/assets/sounds/chat/mention.m4a', join: '/assets/sounds/chat/joinVC.mp3', leave: '/assets/sounds/chat/leaveVC.mp3', call: '/assets/sounds/chat/call.mp3', ringtone: '/assets/sounds/chat/ringtone-deltarune.mp3?v=20261012', ringtone_epic: '/assets/sounds/chat/ringtone-epic.mp3?v=20261011', notify: '/assets/sounds/chat/notify.mp3?v=20261011', notify_short: '/assets/sounds/chat/message-short.mp3?v=20261114', notify_soft: '/assets/sounds/chat/message-default.mp3?v=20261113', voice_start: '/assets/sounds/chat/voice-start.mp3', voice_send: '/assets/sounds/chat/voice-send.mp3', voice_delete: '/assets/sounds/chat/voice-delete.mp3', notify_classic: '/assets/sounds/chat/message.mp3', mute: '/assets/sounds/chat/mute.mp3', unmute: '/assets/sounds/chat/unmute.mp3', deafen: '/assets/sounds/chat/deafen.mp3', undeafen: '/assets/sounds/chat/undeafen.mp3' };
 let lastSound = 0;
+// name: a Settings > Sounds event (chat/soundPackFile.js): your own sound plays instead when you set one
+// ('message' = 'dm'; 'dm' / 'mention' / 'notify' all default to the chosen Notification sound)
+const NOTIFY_EVENTS = ['message', 'dm', 'mention', 'notify'];
 export function playSound(name, volume = 0.6) {
-  if (name === 'message') name = { classic: 'notify_classic', soft: 'notify_soft' }[state.settings.notify_sound] || 'notify_short'; // new-message sound (My Account > Chat > Notification sound)
+  const ev = name === 'message' ? 'dm' : name;
+  if (NOTIFY_EVENTS.includes(name)) name = { classic: 'notify_classic', soft: 'notify_soft' }[state.settings.notify_sound] || 'notify_short'; // new-message sound (My Account > Chat > Notification sound)
   if (!state.settings.sounds || !SOUNDS[name]) return null;
   const now = Date.now();
-  const burst = name === 'notify_short' || name === 'notify_soft' || name === 'notify_classic' || name === 'mention';
+  const burst = NOTIFY_EVENTS.includes(ev);
   if (burst && now - lastSound < 600) return null; // a burst of messages = one sound
   if (burst) lastSound = now;
-  try { const a = new Audio(SOUNDS[name]); a.volume = volume; a.play().catch(() => {}); return a; } catch { return null; }
+  return playEvent(ev, SOUNDS[name], volume);
+}
+// Settings > Sounds preview: always plays, whatever the Sounds switch says (own = false: Ember's own sound even when you set one)
+export function previewSound(ev, own = true) {
+  const name = NOTIFY_EVENTS.includes(ev) ? ({ classic: 'notify_classic', soft: 'notify_soft' }[state.settings.notify_sound] || 'notify_short') : ev;
+  const base = { ringtone: 0.7, dm: 0.6, mention: 0.6, notify: 0.6 }[ev] ?? 0.5;
+  if (!own) { try { const a = new Audio(SOUNDS[name]); a.volume = soundVolume(ev) ?? base; a.play().catch(() => {}); return a; } catch { return null; } }
+  return playEvent(ev, SOUNDS[name], base);
 }
 // settings preview: always plays, whatever the Sounds switch says
 export function previewNotifySound(kind) {
@@ -1136,7 +1148,7 @@ export function syncRing(callIds) {
   if (!state.settings.sounds || state.presence[state.me?.username]?.status === 'dnd') return;
   const id = callIds[0];
   if (!ringPick.has(id)) ringPick.set(id, Math.random() < 0.01 ? 'ringtone_epic' : 'ringtone');
-  try { const a = new Audio(SOUNDS[ringPick.get(id)]); a.loop = true; a.volume = 0.7; a.play().catch(() => {}); ringAudio = a; } catch { ringAudio = null; }
+  ringAudio = playEvent('ringtone', SOUNDS[ringPick.get(id)], 0.7, { loop: true }); // (your own ringtone, if you set one, every time)
 }
 function ping(key, msg, everyMessage = false, quiet = false) {
   if (state.presence[state.me?.username]?.status === 'dnd') return;
@@ -1147,7 +1159,7 @@ function ping(key, msg, everyMessage = false, quiet = false) {
   const mention = mentionsMe(msg);
   const hidden = !pageFocused();
   // pings in servers make the same sound as a new DM
-  if ((direct || mention) && !quiet) { if (packActive()) playPackSound(msg.author?.bot ? 'bot' : 'receive'); else playSound('message'); }
+  if ((direct || mention) && !quiet) { if (!playPackSound(msg.author?.bot ? 'bot' : 'receive')) playSound(mention && msg.channel ? 'mention' : 'dm'); }
   // no desktop / browser pop-ups any more (Ikelene 2026-11-13): sounds, unread badges and the bell stay, phones get push.
   // Only Ember desktop's in-game overlay still shows a toast for DMs and mentions while a game is in front.
   if (hidden && (direct || mention)) overlayToastHook?.(key, msg);
@@ -3234,7 +3246,7 @@ function notificationsUpdated(m) {
 // a new one: the DM sound (not in Do Not Disturb). No desktop / browser pop-up: it waits in the bell.
 function notifPing() {
   if (state.presence[state.me?.username]?.status === 'dnd') return;
-  if (packActive()) { if (state.settings.sounds) playPackSound('receive'); } else playSound('message');
+  if (hasMessageSound('receive')) { if (state.settings.sounds) playPackSound('receive'); } else playSound('notify');
 }
 
 // Nookara's token is no good any more (web Ember): start over signed out, with a note about it
@@ -3420,7 +3432,7 @@ export function socialEvent(origin, m) {
   if (m.type === 'social_dm_update' && state.view.dm === id) { const dm = next.dms.find(x => x.id === id); if (dm?.sid && dm.channel && dm.host_origin) seedDm(dm); }
   if (m.type === 'social_dm_activity') {
     if (state.view.dm === id && pageFocused()) readSocialDm(id);
-    else if (state.settings?.sounds && state.presence[state.me?.username]?.status !== 'dnd') { try { playSound('message'); } catch { /* no sound */ } }
+    else if (state.settings?.sounds && state.presence[state.me?.username]?.status !== 'dnd') { try { playSound('dm'); } catch { /* no sound */ } }
   }
 }
 const dmHostOf = dm => normOrigin(dm?.host_origin);

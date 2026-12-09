@@ -1,0 +1,32 @@
+/* Settings > Sounds (SoundsPage.jsx). Square by default; soft only under html.vc-rounded (Modern). */
+.snd-note { margin: 0; }
+.snd-ev { padding: 12px 0; border-top: 1px solid var(--border); }
+.sx-card-head + .snd-ev { border-top: 0; padding-top: 0; }
+.snd-ev-main { display: flex; align-items: center; gap: 12px; }
+.snd-ev-main .sx-row-ctl { flex-wrap: wrap; justify-content: flex-end; }
+.snd-ev .btn-sm, .snd-pack .btn-sm, .snd-pack-actions .btn-sm { display: inline-flex; align-items: center; gap: 6px; }
+.snd-src { font-size: 12px; color: var(--dim); }
+.snd-ev.mine .snd-src { color: var(--accent); }
+.snd-ev-vol { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.snd-ev-vol input[type="range"] { flex: 1; max-width: 260px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.snd-ev-vol > span { min-width: 38px; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.snd-ev-vol > b { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.snd-pack-vol { margin-top: 14px; }
+.snd-pack .sx-row-txt b { display: flex; align-items: center; gap: 8px; }
+.snd-on { padding: 1px 6px; font-size: 11px; font-style: normal; font-weight: 700; color: var(--accent-ink, #fff); background: var(--accent); }
+.snd-rename { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.snd-rename .form-input { flex: 1; min-width: 0; }
+.snd-pack-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.snd-save { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 260px; }
+.snd-save .form-input { flex: 1; min-width: 0; max-width: 240px; }
+.snd-empty { margin: 0; font-size: 13px; color: var(--muted); }
+.snd-msg { margin: 10px 0 0; font-size: 12.5px; color: var(--dim); }
+.snd-msg.err { color: #f07178; }
+.snd-limits { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+@media (max-width: 700px) {
+  .snd-ev-main { flex-wrap: wrap; }
+  .snd-ev-main .sx-row-ctl { justify-content: flex-start; }
+}
+
+html.vc-rounded .snd-ev { border-top-color: var(--m-line); }
+html.vc-rounded .snd-on { border-radius: 99px; padding: 1px 8px; }

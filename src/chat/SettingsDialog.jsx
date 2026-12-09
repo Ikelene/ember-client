@@ -4,11 +4,12 @@
 // the profile editor.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser, AudioLines } from 'lucide-react';
 import { E2eeSettings } from './E2ee.jsx';
 import { PersonalExpressionsPage } from './PersonalPages.jsx';
 import { AccountsPage } from './settings/AccountsPages.jsx';
 import VoicePage from './settings/VoicePage.jsx';
+import SoundsPage from './settings/SoundsPage.jsx';
 import HomeAccountPage from './settings/HomeAccountPage.jsx';
 import HomeserversPage from './settings/HomeserversPage.jsx';
 import { useHomeSession } from './homeSessions.js';
@@ -61,6 +62,7 @@ const PAGES = [
   ]],
   ['Chat & calls', [
     ['Messages', 'Messages', MessageSquare, rowText('Messages')],
+    ['sounds', 'Sounds', AudioLines, ['Sounds', 'Sound pack', 'Sound packs', 'Message sounds', 'Custom sounds', 'Notification sound', 'Ringtone', 'Send sound', 'Receive sound', 'Bot sound', 'Import pack', 'Export pack', 'ScratchCord V2', 'AOL', 'Playstation']],
     ['voice', 'Voice & video', Mic, ['Microphone', 'Mic', 'Input', 'Output', 'Speakers', 'Headphones', 'Camera', 'Video', 'Sensitivity', 'Noise suppression', 'Mic test', 'Volume', 'Soundboard']],
   ]],
   ['App settings', [
@@ -243,6 +245,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
                   : page === 'expressions' ? <PersonalExpressionsPage />
                   : page === 'design' ? <DesignSettings />
                   : page === 'voice' ? <VoicePage />
+                  : page === 'sounds' ? <SoundsPage />
                     : page === 'theme' ? <ThemePage />
                       : page === 'text' ? <TextLayoutPage />
                         : page === 'blocking' ? <BlockingPage />
