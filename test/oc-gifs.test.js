@@ -35,3 +35,9 @@ test('a search shows their matches first, then Klipy\'s, none twice', () => {
   assert.deepEqual(mixGifs([], klipy).map(g => g.id), ['k1', 'oc:a', 'k2']);
   assert.deepEqual(mixGifs(null, undefined), []);
 });
+test('an originChats tile saves as its link (what Nookara Saved Media accepts and Favourites sends back as a link)', () => {
+  const t = ocGifTile({ id: 'abc_DEF-123', title: 'cat' });
+  const nookara = /^https:\/\/gifs\.originchats\.com\/api\/gif\/[\w-]{1,80}$/; // gif-library.js OC_GIF
+  assert.ok(nookara.test(t.url) && nookara.test(t.preview));
+  assert.equal(ocGif(t.url), t.url);
+});

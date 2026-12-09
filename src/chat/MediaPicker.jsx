@@ -177,7 +177,7 @@ function Gifs({ onPick, onSendLink, docked = false, onFavorites }) {
               onClick={() => { if (g.link && onSendLink) { onSendLink(g.link); return; } rememberGifVideo(g.url, g.mp4); onPick({ url: g.url, type: 'gif', name: g.title, width: g.width, height: g.height }); }} title={g.oc ? `${g.title} (originChats)` : g.title}>
               <img src={viaProxy(g.preview)} alt={g.title} loading="lazy" />
               {g.oc ? <span className="vc-gif-badge oc"><OcIcon size={10} />GIF</span> : <GifBadge />}
-              {!g.oc && <StarButton gif={g} />}
+              <StarButton gif={g} />
             </button>
           ))}
         </div>
