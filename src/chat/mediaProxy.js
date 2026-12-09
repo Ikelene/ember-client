@@ -5,7 +5,7 @@ import { OUT_VID, OUT_AUD } from './uploadLinks.js';
 
 // Tenor / Gifbox GIF videos (Gifbox's end in /mp4, not .mp4): streamed the same
 const GIF_VID = /^https:\/\/(?:rpc\.gifbox\.me\/media\/post\/[\w-]{1,40}\/(?:mp4|webm)|media\d?\.tenor\.com\/(?:m\/)?[\w-]{1,40}\/[\w.-]{1,200}\.(?:mp4|webm))$/i;
-const PROXIED = /^https:\/\/(?:[a-z0-9-]+\.)*(?:klipy\.com|tenor\.com|mc-heads\.net|scdn\.co|spotifycdn\.com)(?:\/|$)/i;
+const PROXIED = /^https:\/\/(?:[a-z0-9-]+\.)*(?:klipy\.com|tenor\.com|gifbox\.me|mc-heads\.net|scdn\.co|spotifycdn\.com)(?:\/|$)/i;
 // an originChats emoji: any server's /emojis/<id> (not ours, those are Nookara's already)
 const OC_EMOJI = /^https:\/\/(?!(?:[a-z0-9-]+\.)*nookara\.cc\/)(?:[a-z0-9-]+\.)+[a-z]{2,}\/emojis\/[A-Za-z0-9_-]{1,64}$/i;
 export const viaProxy = url => (GIF_VID.test(String(url || '')) ? `${NOOKARA_ORIGIN}/media-proxy/stream?u=${encodeURIComponent(url)}` // (before the picture hosts: Tenor's videos are on tenor.com too)

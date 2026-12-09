@@ -3,6 +3,7 @@
 // Game Clips = your Glint clips (only when you have some) - picking one sends its link, which shows as the Glint clip card.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
+import { gifPage } from './linkPatterns.js';
 import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, loadMedia, saveGif, unsaveGif, deleteMedia, saveFilesToMedia, getUploadLimits } from './store.js';
@@ -71,7 +72,7 @@ export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, do
         <button type="button" className={tab === 'gifs' ? 'on' : ''} onClick={() => setTab('gifs')}>GIFs</button>
         {(hasClips || tab === 'clips') && <button type="button" className={`vc-picker-clips-tab${tab === 'clips' ? ' on' : ''}`} onClick={() => setTab('clips')}>Game Clips <NewTag /></button>}
       </div>
-      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} add={add} uploading={uploading} clips={clips} />}</div>
+      <div className="vc-picker-body" key={tab}>{tab === 'gifs' ? <Gifs onPick={onPick} docked={docked} onFavorites={() => setTab('saved')} /> : tab === 'clips' ? <Clips clips={clips} onSendLink={onSendLink} /> : <Saved onPick={onPick} onSendLink={onSendLink} add={add} uploading={uploading} clips={clips} />}</div>
     </div>
   );
 }
@@ -159,7 +160,7 @@ function Gifs({ onPick, docked = false, onFavorites }) {
 }
 
 const fmtSize = n => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-function Saved({ onPick, add, uploading, clips }) {
+function Saved({ onPick, onSendLink, add, uploading, clips }) {
   const all = useChat(s => s.savedMedia);
   const isClip = useMemo(() => glintMediaMatcher(clips), [clips]); // Glint clip videos live in the same uploads: they show under Game Clips instead
   const items = useMemo(() => (all ? all.filter(m => m.kind !== 'video' || !isClip(m)) : all), [all, isClip]);
@@ -185,7 +186,7 @@ function Saved({ onPick, add, uploading, clips }) {
         <div className="vc-saved-grid">
           {shown.map((m, i) => (
             <div key={m.id} className={`vc-saved vl-rise k-${m.kind}`} style={{ '--i': Math.min(i, 12) }}>
-              <button type="button" className="vc-saved-main" title={m.name} onClick={() => onPick({ url: m.url, type: m.kind, name: m.name, width: m.width, height: m.height, size: m.size })}
+              <button type="button" className="vc-saved-main" title={m.name} onClick={() => (gifPage(m.url) && onSendLink ? onSendLink(m.url) : onPick({ url: m.url, type: m.kind, name: m.name, width: m.width, height: m.height, size: m.size }))}
                 onMouseEnter={e => e.currentTarget.querySelector('video')?.play().catch(() => {})} onMouseLeave={e => e.currentTarget.querySelector('video')?.pause()}>
                 {(m.kind === 'gif' || m.kind === 'image') && <img src={viaProxy(m.preview || m.url)} alt="" loading="lazy" />}
                 {m.kind === 'video' && <><video src={`${m.url}#t=0.1`} muted loop playsInline preload="metadata" /><span className="vc-saved-play"><Play size={14} /></span></>}

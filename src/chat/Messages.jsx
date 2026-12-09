@@ -154,7 +154,7 @@ function KlipyPageGif({ url }) {
 const gifPages = new Map(); // page url -> { video, gif, width, height, title } | { video: null }
 function GifPageGif({ url }) {
   const box = GIFBOX_PAGE.exec(url);
-  const [g, setG] = useState(() => (box ? { video: `https://rpc.gifbox.me/media/post/${box[1]}/mp4`, gif: null, title: '' } : gifPages.get(url)));
+  const [g, setG] = useState(() => (box ? { video: `https://rpc.gifbox.me/media/post/${box[1]}/mp4`, gif: null, poster: `https://rpc.gifbox.me/media/post/${box[1]}/poster`, title: '' } : gifPages.get(url)));
   useEffect(() => {
     if (g !== undefined) return;
     apiFetch(`/chat/gif-page?u=${encodeURIComponent(url)}`).then(d => { gifPages.set(url, d); setG(d); }).catch(() => setG({ video: null }));
@@ -173,6 +173,7 @@ function GifPageGif({ url }) {
       <video src={viaProxy(g.video)} autoPlay loop muted playsInline preload="auto" aria-label={g.title || 'GIF'} onError={() => setDead(true)}
         style={g.width ? { aspectRatio: `${g.width} / ${g.height}` } : undefined} />
       <GifBadge />
+      <StarButton gif={{ url, preview: g.gif || g.poster || null, title: g.title, width: g.width, height: g.height }} />
     </a>
   );
 }
