@@ -1,4 +1,4 @@
-import { clientUrl } from '../chat/hosts.js';
+import { clientUrl, routeHash } from '../chat/hosts.js';
 import { StatusLink } from '../chat/StatusLink.jsx';
 // Ember (/chat): servers + channels, DMs and group chats in one place, with presence.
 import { ForwardDialog } from '../chat/MsgTools.jsx';
@@ -537,14 +537,14 @@ function ChatPage() {
   // where to start: the address, or where you were last time
   useEffect(() => {
     if (!ready) return;
-    const tb = /^#\/test-bot\/(\d{1,20})\/?$/.exec(location.hash); // admin: /chat#/test-bot/<bot id> opens the test-install dialog
+    const tb = /^#\/test-bot\/(\d{1,20})\/?$/.exec(routeHash()); // admin: /chat#/test-bot/<bot id> opens the test-install dialog
     if (tb) { setDialog({ kind: 'test-bot', id: tb[1] }); history.replaceState(null, '', clientUrl('#/home')); open({ kind: 'home' }); return; }
     // an invite kept across a sign-in (AddressInvite.jsx): signed in now, so join it
     const kept = takeInvite();
     if (kept && (getState().signedIn || getState().home)) { history.replaceState(null, '', clientUrl('#/home')); open({ kind: 'home' }); joinByAddress(kept); return; }
     let v = readHash();
     if (v.kind === 'invite') { setDialog({ kind: 'invite-join', code: v.code, inst: v.inst }); history.replaceState(null, '', clientUrl('#/home')); open({ kind: 'home' }); return; }
-    if (v.kind === 'home' && !location.hash) {
+    if (v.kind === 'home' && !routeHash()) {
       try { const last = localStorage.getItem('nookara_chat_last'); if (last) { history.replaceState(null, '', clientUrl(last)); v = readHash(); } } catch { /* fine */ }
     }
     open(v);
@@ -686,7 +686,7 @@ function ChatPage() {
       }}>
       {(signedIn || homeMode) && <NotificationBanner />}
       <GifPauseGate />
-      <div className="vc-left" onClick={e => { const t = e.target.closest?.('.vc-dm, .vc-ch, .vc-home-link, .vc-rail-item'); if (!t || !drawer) return; const h = location.hash; setTimeout(() => { if (location.hash === h) closeDrawer(); }, 60); }}>
+      <div className="vc-left" onClick={e => { const t = e.target.closest?.('.vc-dm, .vc-ch, .vc-home-link, .vc-rail-item'); if (!t || !drawer) return; const h = routeHash(); setTimeout(() => { if (routeHash() === h) closeDrawer(); }, 60); }}>
         <Rail discoverOn={discover} onDiscover={() => { if (drawer) { closeDrawer(); setTimeout(() => setDiscover(true), 320); } else setDiscover(true); }} onAddInstance={() => setDialog({ kind: 'add-instance' })} onCreate={() => setDialog({ kind: 'create-server' })} />
         <div className="vc-side-col">
           <div className="vc-side-swap" key={sideKey}>

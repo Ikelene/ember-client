@@ -1,10 +1,10 @@
 {
-  "id": "/chat",
+  "id": "/app",
   "name": "Ember",
   "short_name": "Ember",
   "description": "Ember is an open chat protocol. Servers, channels, direct messages and friends.",
-  "start_url": "/chat",
-  "scope": "/chat",
+  "start_url": "/app",
+  "scope": "/app",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#151315",

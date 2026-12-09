@@ -2,6 +2,7 @@
 // custom emoji, <@&rid> a role. A plain "@word" / "#word" is just text (so a pasted "@yell at me" pings nobody).
 // User ids: Nookara's are numbers ("42"), an Ember server's are its principals ("v:42", "l:3", "b:7").
 // Channel ids are the bare cid ("c" + 10 hex) on both, so a token means the same thing wherever it's read.
+import { pathToRoute } from './routePaths.js';
 import { getState } from './store.js';
 import { connections } from './instances.js';
 import { NOOKARA, K, bare, instOf } from './ids.js';
@@ -99,8 +100,11 @@ export function parseEmberLink(href) {
   const host = u.host.toLowerCase();
   const ours = host === EMBER_HOST || (typeof location !== 'undefined' && host === location.host) || /(^|\.)nookara\.cc$|^velora\.ikelene\.net$/.test(host);
   if (!ours) return null;
-  if (!(u.pathname === '/' || u.pathname === '/chat' || u.pathname === '/chat/')) return null;
-  const parts = u.hash.split('/');
+  // (the clean form, ember.nookara.cc/app/<host>/<server>/<channel>: routePaths.js)
+  const clean = u.hash ? null : pathToRoute(u.pathname);
+  if (!clean && !(u.pathname === '/' || u.pathname === '/chat' || u.pathname === '/chat/' || u.pathname === '/app' || u.pathname === '/app/')) return null;
+  const hash = clean || u.hash;
+  const parts = hash.split('/');
   let inst = NOOKARA, rest = parts.slice(1);
   if (rest[0] === 'i') {
     try { inst = decodeURIComponent(rest[1] || ''); } catch { return null; }
@@ -115,9 +119,9 @@ export function parseEmberLink(href) {
     const srv = st.servers.find(same) || Object.values(st.detail).map(d => d?.server).find(same);
     if (!srv?.sid || !/^c[0-9a-f]{10}$/.test(cid || '') || (mid && !/^\d{1,20}$/.test(mid))) return null;
     const io = instOf(srv.sid);
-    return { inst: io, sid: srv.sid, cid: K(io, cid), mid: mid || null, hash: u.hash };
+    return { inst: io, sid: srv.sid, cid: K(io, cid), mid: mid || null, hash };
   }
   if (a !== 's' || !/^s[0-9a-f]{10}$/.test(sid || '') || !/^c[0-9a-f]{10}$/.test(cid || '')) return null;
   if (mid && !/^\d{1,20}$/.test(mid)) return null;
-  return { inst, sid: K(inst, sid), cid: K(inst, cid), mid: mid || null, hash: u.hash };
+  return { inst, sid: K(inst, sid), cid: K(inst, cid), mid: mid || null, hash };
 }

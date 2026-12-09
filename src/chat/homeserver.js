@@ -4,6 +4,7 @@
 // gets back for tokens. Sessions are kept per homeserver origin in localStorage.
 // Pure: everything it touches from the browser goes through `env` (the node tests swap those out).
 import { ROTUR_DOMAIN, isRotur, sameRotur } from './rotur.js';
+import { APP, pathToRoute } from './routePaths.js';
 
 export const CLIENT_ID = 'ember';
 export const DEFAULT_HOMESERVER = 'nookara.cc';
@@ -507,7 +508,7 @@ export function checkCallback(ev, pending, emberOrigin) {
   return { code: d.code };
 }
 export const popupRedirectUri = () => new URL(`${env.base}auth/callback.html`, location.href).href.split(/[?#]/)[0];
-export const pageRedirectUri = () => `${location.origin}${location.pathname}#/auth/callback`;
+export const pageRedirectUri = () => `${location.origin}${location.hostname === 'ember.nookara.cc' ? APP : location.pathname}#/auth/callback`; // (ember.nookara.cc: always /app, the address bar may be any clean path)
 const slim = hs => ({ domain: hs.domain, origin: hs.origin, name: hs.name, icon_url: hs.icon_url, authorize_url: hs.authorize_url, token_url: hs.token_url });
 
 // Open the homeserver's login page and wait for it: resolves to the stored session. Call it straight from a click (the
@@ -522,7 +523,7 @@ export async function startLogin(hs, { hint = '', method = '', back = {} } = {})
   try { challenge = await pkceChallenge(verifier); } catch (e) { try { win?.close(); } catch { /* fine */ } throw fail('failed', e?.message); }
   if (!win) {
     const redirect_uri = pageRedirectUri();
-    writeJson(env.session, PENDING_KEY, { hs: slim(hs), verifier, state, redirect_uri, back: { hash: location.hash, ...back } });
+    writeJson(env.session, PENDING_KEY, { hs: slim(hs), verifier, state, redirect_uri, back: { hash: location.hash || (location.hostname === 'ember.nookara.cc' && pathToRoute(location.pathname)) || '', ...back } });
     location.assign(authorizeUrl(hs, { redirect_uri, state, challenge, hint, method }));
     return new Promise(() => {}); // (the page is leaving)
   }

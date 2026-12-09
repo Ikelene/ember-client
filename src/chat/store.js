@@ -1,6 +1,7 @@
 // Ember's state + its connection (one Nookara socket when signed in with Nookara, the /chat, /im and /groups APIs, and one socket per server instance).
 // Components read it with useChat(selector) and change it through the actions below.
-import { shareLink, clientUrl, notifLinkUrl, EMBER_ORIGIN, NOOKARA_ORIGIN } from './hosts.js';
+import { shareLink, clientUrl, notifLinkUrl, EMBER_ORIGIN, NOOKARA_ORIGIN, routeHash, setChannelNamer } from './hosts.js';
+import { channelFromRoute, channelNameFor, isChannelId } from './routePaths.js';
 import { serverUnreadCount } from './unread.js';
 import { shortLinkFor } from './shortLinks.js';
 import { loadPersonalEmojis, setStickers } from './personal.js';
@@ -2793,6 +2794,8 @@ function sidOfAddress(address) {
   for (const [sid, c] of Object.entries(readServerCache())) if (same(c?.server?.address)) return sid;
   return null;
 }
+// the clean address shows a channel by its name when only one channel there has it (hosts.js clientUrl)
+setChannelNamer((origin, sid, cid) => { try { return channelNameFor(detailOrCached(K(origin, sid))?.channels, K(origin, cid)); } catch { return null; } });
 export function hashFor(v) {
   const at = k => { const p = parseK(k); return p.inst === NOOKARA ? '' : `#/i/${encodeURIComponent(p.inst)}`; };
   const mid = v.kind === 'channel' && v.mid ? `/${v.mid}` : ''; // a message link: #/s/<sid>/<cid>/<message id>
@@ -2827,29 +2830,35 @@ export function inviteLinkFor(sid, code, url) {
 }
 export function go(v, { replace = false } = {}) {
   const hash = hashFor(v);
-  if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', clientUrl(hash));
+  const url = clientUrl(hash);
+  if (location.pathname + routeHash() !== url && routeHash() !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', url);
   open(v);
 }
 export function readHash() {
   // #/invite?u=<invite link>: the homeserver's invite page sends people here
-  if (location.hash.startsWith('#/invite?')) {
-    const l = inviteRouteLink(location.hash), a = l ? anyInvite(l) : null;
+  if (routeHash().startsWith('#/invite?')) {
+    const l = inviteRouteLink(routeHash()), a = l ? anyInvite(l) : null;
     if (!a) return { kind: 'home' };
     return a.link ? { kind: 'address', code: a.code, origin: a.origin, link: a.link, slug: a.slug } : { kind: 'address', slug: a.slug, domain: a.domain, origin: a.origin, code: a.code };
   }
   // #/open?u=web+ember:invite?address=slug@domain&code=X: a link the browser handed over (Settings > Advanced registers Ember for them)
-  if (location.hash.startsWith('#/open?')) { const a = parseProtocolLink(openRouteLink(location.hash)); return !a ? { kind: 'home' } : a.link ? { kind: 'address', code: a.code, origin: a.origin, link: a.link, slug: a.slug } : { kind: 'address', slug: a.slug, domain: a.domain, origin: a.origin, code: a.code }; }
-  const parts = location.hash.split('/');
+  if (routeHash().startsWith('#/open?')) { const a = parseProtocolLink(openRouteLink(routeHash())); return !a ? { kind: 'home' } : a.link ? { kind: 'address', code: a.code, origin: a.origin, link: a.link, slug: a.slug } : { kind: 'address', slug: a.slug, domain: a.domain, origin: a.origin, code: a.code }; }
+  const parts = routeHash().split('/');
   if (parts[1] === 'i' && parts[2]) {
     let inst = null;
     try { inst = decodeURIComponent(parts[2]); } catch { /* bad */ }
     // #/i/<slug>@<domain>/<code>: a server by its address (addresses.js), not an instance origin
-    if (inst && inst.includes('@') && !/^https?:/i.test(inst)) { const a = parts.length <= 5 ? parseAddress(location.hash) : null; return a ? { kind: 'address', slug: a.slug, domain: a.domain, code: a.code } : { kind: 'home' }; }
+    if (inst && inst.includes('@') && !/^https?:/i.test(inst)) { const a = parts.length <= 5 ? parseAddress(routeHash()) : null; return a ? { kind: 'address', slug: a.slug, domain: a.domain, code: a.code } : { kind: 'home' }; }
     const [, , , a, b, c, d] = parts;
     inst = normOrigin(inst); // only a proper, normalised origin is an instance
     if (!inst || inst.includes('|')) return { kind: 'home' };
     // a server Nookara used to host (e-<slug>.nookara.cc) that isn't one of mine: it may live on a homeserver now (moved.js)
     if (hostedSlug(inst) && !state.instances?.some(i => i.origin === inst)) return { kind: 'moved', old: inst, slug: hostedSlug(inst), ...(a === 'invite' && b ? { code: b } : {}) };
+    if (a === 's' && b && c && !isChannelId(c)) { // a channel by its name (the clean address, routePaths.js), or a server whose ids aren't c<hex>
+      const sid = K(inst, b), found = channelFromRoute(c, detailOrCached(sid)?.channels, x => K(inst, x));
+      if (!found) return { kind: 'server', sid, channelName: c }; // (not known on this device yet: open() looks once the server is in)
+      return { kind: 'channel', sid, cid: found, ...(/^\d{1,20}$/.test(d || '') ? { mid: d } : {}) };
+    }
     if (a === 's' && b) return { kind: c ? 'channel' : 'server', sid: K(inst, b), cid: c ? K(inst, c) : undefined, ...(c && /^\d{1,20}$/.test(d || '') ? { mid: d } : {}) };
     if (a === 'invite' && b) return { kind: 'invite', code: b, inst };
     return a ? { kind: 'home' } : { kind: 'instance', inst };
@@ -2936,7 +2945,7 @@ export async function open(v) {
     // not connected (yet): the sidebar and channels stay out of it until the instance's socket is up and signed in
     if (v.kind === 'instance' || (c.status !== 'open' && !(passing && detailOrCached(v.sid)))) {
       set({ view: v.kind === 'instance' ? v : { kind: 'instance', inst: io, then: v } });
-      try { localStorage.setItem('nookara_chat_last', location.hash); } catch { /* fine */ }
+      try { localStorage.setItem('nookara_chat_last', routeHash()); } catch { /* fine */ }
       resumeInstanceView(io);
       return;
     }
@@ -2997,7 +3006,8 @@ export async function open(v) {
     let d = detailOrCached(v.sid) || await refreshServer(v.sid);
     if (!d) { go({ kind: 'home' }, { replace: true }); return; }
     const last = lastChannelOf(v.sid);
-    const cid = last && d.channels.some(c => c.cid === last) ? last : topChannel(d)?.cid;
+    const named = v.channelName ? channelFromRoute(v.channelName, d.channels, x => K(instOf(v.sid), x)) : null; // /app/<host>/<server>/<channel name>
+    const cid = named || (last && d.channels.some(c => c.cid === last) ? last : topChannel(d)?.cid);
     if (cid) go({ kind: 'channel', sid: v.sid, cid }, { replace: true });
     return;
   }
@@ -3005,8 +3015,10 @@ export async function open(v) {
   set(s => ({ view: v, unread: { ...s.unread, [keyOf(v)]: false }, lastCid: v.kind === 'channel' ? { ...s.lastCid, [v.sid]: v.cid } : s.lastCid }));
   if (v.kind === 'channel') rememberChannel(v.sid, v.cid);
   // opened by the old #/i/<origin>/s/<sid>/<cid> form: the address bar gets the #/s/<slug@domain>/<channel> one
-  if (v.kind === 'channel' && location.hash.startsWith('#/i/')) { const h = hashFor(v); if (h.startsWith('#/s/') && h !== location.hash) history.replaceState(history.state, '', clientUrl(h)); }
-  try { localStorage.setItem('nookara_chat_last', location.hash); } catch { /* fine */ }
+  if (v.kind === 'channel' && routeHash().startsWith('#/i/')) { const h = hashFor(v); if (h.startsWith('#/s/') && h !== routeHash()) history.replaceState(history.state, '', clientUrl(h)); }
+  try { localStorage.setItem('nookara_chat_last', routeHash()); } catch { /* fine */ }
+  // the clean address (ember.nookara.cc) shows the channel's name once it's known: /app/<host>/<server>/<name>
+  if (v.kind === 'channel' && !location.hash && location.pathname.startsWith('/app/')) { const u = clientUrl(hashFor(v)); if (u !== location.pathname && !u.includes('#')) history.replaceState(history.state, '', u); }
   if (v.kind === 'channel') {
     const have = detailOrCached(v.sid);
     if (!have) await refreshServer(v.sid);

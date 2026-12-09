@@ -1,7 +1,7 @@
 // Ember on the web signs in with Nookara the way the apps do (PROTOCOL.md §2.5): the "approve this app" screen, then a token
 // of its own (localStorage['ember_token']). The website's own session (velora_token) is never read or written here.
 // The desktop / Android shells keep their own sign-in (store.js loginAgain); none of this runs for them.
-import { clientPath, clientUrl, onEmberHost, AUTH_POPUP_URL, AUTH_ORIGINS } from './hosts.js';
+import { clientPath, clientUrl, routeHash, onEmberHost, AUTH_POPUP_URL, AUTH_ORIGINS } from './hosts.js';
 import { getToken, isWebEmber } from '../api.js';
 import { dropNookaraSessions } from './instances.js';
 import { toast, stopKeepingMessages, getState } from './store.js';
@@ -46,7 +46,7 @@ function onTokenStorage(ev) {
 }
 function popupSignIn(back) {
   if (!popupListener) { popupListener = true; addEventListener('message', onAuthMessage); }
-  try { sessionStorage.setItem(BACK, JSON.stringify({ hash: location.hash, ...back })); } catch { /* fine */ }
+  try { sessionStorage.setItem(BACK, JSON.stringify({ hash: routeHash(), ...back })); } catch { /* fine */ }
   try { localStorage.setItem(POPUP_PENDING, String(Date.now())); } catch { /* private mode: the tab return can't work, the pop-up still can */ }
   if (!popupStorageWatch && !getToken()) { popupStorageWatch = true; addEventListener('storage', onTokenStorage); }
   const w = 480, h = 640;
@@ -106,8 +106,8 @@ export const homeLoginText = (code, domain) => (code === 'declined' ? 'Sign-in w
 // -> null | { ok, session, back } | { error, back }
 let homeFinishing = null;
 export const finishHomeLogin = () => (homeFinishing ||= (async () => {
-  if (!isCallbackHash(location.hash)) return null;
-  const run = handleCallback({ hash: location.hash, search: location.search });
+  if (!isCallbackHash(routeHash())) return null;
+  const run = handleCallback({ hash: routeHash(), search: location.search });
   history.replaceState(null, '', clientUrl('#/home')); // the code leaves the address bar straight away
   const r = await run;
   if (r?.back?.hash && !isCallbackHash(r.back.hash) && !r.back.hash.startsWith('#/signin')) history.replaceState(null, '', clientUrl(r.back.hash));
@@ -132,15 +132,15 @@ function startNookaraSignIn(back = {}) {
   if (onEmberHost()) { popupSignIn(back); return; }
   if (!isWebEmber()) { location.href = `/login?next=${encodeURIComponent(clientPath())}`; return; }
   const state = rand();
-  try { sessionStorage.setItem(STATE, state); sessionStorage.setItem(BACK, JSON.stringify({ hash: location.hash, ...back })); } catch { /* private mode: the state check will fail and say so */ }
+  try { sessionStorage.setItem(STATE, state); sessionStorage.setItem(BACK, JSON.stringify({ hash: routeHash(), ...back })); } catch { /* private mode: the state check will fail and say so */ }
   location.href = `${EMBER_API}/app-login?client=web&state=${state}`;
 }
 // page load: /chat#/signin?code=..&state=.. (or ?error=declined) -> null (not a sign-in return) | { ok, error, back }
 let finishing = null; // (one run per page load, even if the page effect runs twice)
 export const finishSignIn = () => (finishing ||= finish());
 async function finish() {
-  if (!isWebEmber() || !/^#\/signin(\?|$)/.test(location.hash)) return null;
-  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  if (!isWebEmber() || !/^#\/signin(\?|$)/.test(routeHash())) return null;
+  const q = new URLSearchParams(routeHash().split('?')[1] || '');
   let want = null, back = {};
   try { want = sessionStorage.getItem(STATE); back = JSON.parse(sessionStorage.getItem(BACK) || '{}') || {}; sessionStorage.removeItem(STATE); sessionStorage.removeItem(BACK); } catch { /* none */ }
   history.replaceState(null, '', clientUrl(back.hash && !back.hash.startsWith('#/signin') ? back.hash : '#/home'));

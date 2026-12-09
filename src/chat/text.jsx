@@ -1,5 +1,6 @@
 // Message text: a little markdown (**bold**, *italic*, __underline__, ~~strike~~, `code`,
 // ```blocks```, ||spoilers||), links, @mentions, #channels, and picture links shown as pictures.
+import { pathToRoute } from './routePaths.js';
 import { tilde } from './social.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Hash, MessageSquare, ChevronRight } from 'lucide-react';
@@ -419,7 +420,8 @@ export function inAppLink(href, ctx, el) {
   const inv = parseOcInvite(href); // (an invite to an originChats server)
   if (inv) { joinAndOpen(inv.origin, inv.invite, undefined, { oc: true }); return true; }
   if (u.host !== location.host) return false;
-  if (u.pathname === '/chat' || u.pathname === '/chat/' || (onEmberHost() && u.pathname === '/')) { ctx?.onLink?.(u.hash || '#/home'); return true; }
+  if (u.pathname === '/chat' || u.pathname === '/chat/' || (onEmberHost() && u.pathname === '/' && u.hash.startsWith('#/'))) { ctx?.onLink?.(u.hash || '#/home'); return true; }
+  if (onEmberHost() && pathToRoute(u.pathname) !== null) { ctx?.onLink?.(u.hash || pathToRoute(u.pathname) || '#/home'); return true; } // ember.nookara.cc/app/...: the clean address
   const prof = /^\/u\/([^/]+)\/?$/.exec(u.pathname);
   if (prof && ctx?.onUser) { ctx.onUser(decodeURIComponent(prof[1]), el); return true; }
   return false;
