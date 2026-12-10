@@ -3247,8 +3247,8 @@ html.vc-sa-fallback { --sa-t: 28px; --sa-b: 48px; }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root { --app-h: calc(100dvh - var(--sa-t) - var(--sa-b)); }
   html { background: #0b0b0d; }
-  html body { position: fixed; top: var(--sa-t); right: var(--sa-r); bottom: var(--sa-b); left: var(--sa-l); margin: 0; overflow: hidden; transform: translateZ(0); }
-  html:root:root .vc { height: 100%; }
+  html:root:root body { position: fixed; inset: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); width: auto; height: auto; min-height: 0; margin: 0; overflow: hidden; transform: translateZ(0); } /* (:root:root: over html.vc-page body, which pins it to the whole screen on phones) */
+  html:root:root #root, html:root:root .vc { height: 100%; min-height: 0; }
   .bf-pp-pop, .vc-stag-card { max-height: calc(var(--app-h) - 16px); }
   .vc-rv { max-height: min(520px, calc(var(--app-h) - 40px)); }
   html .bf-sd { height: min(840px, calc(var(--app-h) - 48px)); }
