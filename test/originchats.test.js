@@ -16,7 +16,7 @@ const MIST = { id: 'abc', username: 'mist', roles: ['owner'] };
 const CHANNELS = [{ name: 'general', type: 'text', permissions: { view: ['user'], send: ['user'] } }, { name: 'lounge', type: 'voice' }, { name: 'help', type: 'forum', permissions: { view: ['user'], send: ['user'] }, threads: [{ id: 't1', name: 'First post' }] }];
 
 // a server that answers like originChats does
-function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's1' }), slash = [] } = {}) {
+function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's1' }), slash = [], slashWait } = {}) {
   const sent = [], frames = [], asked = [], sessions = [];
   let sock = null;
   class WS {
@@ -30,7 +30,7 @@ function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: C
       if (back) queueMicrotask(() => this.say({ ...back(), listener: m.listener }));
     }
   }
-  const c = new OcClient(ORIGIN, { WebSocket: WS, validator: async k => { asked.push(k); return 'v'; }, onSession: t => sessions.push(t) });
+  const c = new OcClient(ORIGIN, { WebSocket: WS, validator: async k => { asked.push(k); return 'v'; }, onSession: t => sessions.push(t), slashWait });
   const go = (session = FRESH) => { const s = c.socket(); s.onopen = () => s.send(JSON.stringify({ type: 'auth', session })); s.onmessage = e => frames.push(JSON.parse(e.data)); s.onclose = e => frames.push({ type: 'closed', ...e }); return s; };
   return { c, go, sent, frames, asked, sessions, say: m => sock.say(m) };
 }
@@ -426,4 +426,23 @@ test('slash commands on a connection: listed at sign-in, kept up to date, run as
   assert.equal((await (await bad).json()).error, 'oc:Missing required argument: user');
   assert.equal((await r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: 'oc:gone', values: {} }) })).status, 404);
   assert.deepEqual(await (await r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 4, channel: general, command: view.commands[0].id }) })).json(), { choices: [] });
+});
+
+test("a bot that never answers a command says so, instead of the command just vanishing", async () => {
+  const r = rig({ hs: hello({ capabilities: [...FEDERATION_COMMANDS, 'slash_list', 'slash_call'] }), slash: [{ ...QUOTE, name: 'balance', options: [], registeredBy: 'roturBOT' }, MUTE], slashWait: 60 }); r.go(); await r.c.whenReady();
+  const view = await (await r.c.request(`/chat/servers/${r.c.sid}/commands`)).json(), general = r.c.channels.find(c => c.channel === 'general').cid;
+  const run = r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: view.commands[0].id, values: {} }) });
+  await tick();
+  const call = r.sent.find(x => x.cmd === 'slash_call');
+  r.say({ cmd: 'slash_call', listener: call.listener, id: 'x1', val: true }); // (the server sent it on to the bot, which then says nothing)
+  const res = await run;
+  assert.equal(res.status, 504);
+  assert.match((await res.json()).error, /^oc:roturBOT didn't answer \/balance\. Some bots only answer Rotur accounts/);
+  // a bot that answers with a plain message counts as an answer
+  const run2 = r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: view.commands[0].id, values: {} }) });
+  await tick();
+  const call2 = r.sent.filter(x => x.cmd === 'slash_call')[1];
+  r.say({ cmd: 'slash_call', listener: call2.listener, id: 'x2', val: true });
+  r.say({ cmd: 'message_new', channel: 'general', message: { id: 'u-b', user: 'roturBOT', author_id: 'rb', content: 'you have 5 credits', timestamp: 1796400009 } });
+  assert.equal((await run2).status, 200);
 });

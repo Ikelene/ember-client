@@ -12,7 +12,7 @@ import { callFor, commandsView, dedupe, interactionIn, removeFrom } from './slas
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
-const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
+const SLASH_WAIT = 12000, ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
 // the events this understands (the server sends the older names without it)
 const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
   'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1',
@@ -47,7 +47,7 @@ export class OcClient {
     this.timers = new Map();
     this.password = env.load?.('password') || null; this.invite = null; this.application = null; // what to say at the door
     this.status = null; // my status as it should be there ({ status, text }, index.js), null = leave it alone
-    this.slash = []; // its slash commands (slash.js), as it lists them
+    this.slash = []; this.slashWaits = new Set(); // its slash commands (slash.js), as it lists them / commands I ran that wait for their answer
   }
   get info() { return this.hs ? infoFrom(this.hs, this.origin) : null; }
   can(what) { return !!this.hs?.capabilities?.includes?.(what); }
@@ -187,7 +187,21 @@ export class OcClient {
     const p = this.#place(data.channel), nameOf = id => { const u = [...this.users.values()].find(x => this.view(x).id === id); return u?.username || null; };
     const call = callFor(this.slash, String(data.command || ''), data.values || {}, { nameOf });
     if (!call) throw new OcError('unknown_command', 404);
-    await this.ask('slash_call', { ...this.#at(p), ...call }, 6000, true).catch(e => { if (e.status !== 0 || e.message !== 'instance_unreachable') throw e; });
+    // its answer: a message that says I ran it, or anything from that bot in that channel (some answer with a plain message).
+    // Waited for here, so a bot that never answers says so instead of the command just vanishing
+    const who = call.username || 'originChats', mine = i => i && (i.user_id === this.me?.id || String(i.username || '').toLowerCase() === String(this.me?.username || '').toLowerCase());
+    let done;
+    const answered = new Promise((yes, no) => {
+      const t = setTimeout(() => { this.slashWaits.delete(done); no(new OcError(said(`${splitHost(who).id || who} didn't answer /${call.command}.${who === 'originChats' ? '' : " Some bots only answer Rotur accounts, and you're on this server with your Nookara account."}`), 504)); }, this.env.slashWait || SLASH_WAIT);
+      done = raw => {
+        const hit = (raw.interaction?.command === call.command && mine(raw.interaction)) || (String(raw.user || '').toLowerCase() === who.toLowerCase() && raw.channel === p.channel);
+        if (hit) { clearTimeout(t); this.slashWaits.delete(done); yes(); }
+      };
+      this.slashWaits.add(done);
+    });
+    answered.catch(() => {});
+    const sent = this.ask('slash_call', { ...this.#at(p), ...call }, this.env.slashWait || SLASH_WAIT, true).catch(e => { if (e.status !== 0 || e.message !== 'instance_unreachable') { this.slashWaits.delete(done); throw e; } });
+    await Promise.race([answered, sent.then(() => answered)]);
     return { id: null };
   }
   async #loadRoles() { const r = await this.ask('roles_list'); this.roles = rolesFrom(r.val || r.roles); }
@@ -569,6 +583,7 @@ export class OcClient {
         if (!m.message?.id) return;
         if (!at) { if (m.thread_id) this.#refreshChannels(); return; } // (an old post somebody wrote in again: it's back on the list)
         this.#newest(at, m.message);
+        for (const w of [...this.slashWaits]) w({ ...m.message, channel: m.message.channel || m.channel });
         this.emit({ type: 'chat_message', message: this.message(m.message, at.cid) });
         return;
       case 'message_edit': {
