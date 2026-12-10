@@ -12,6 +12,7 @@ import { EMBER_API } from './compat.js';
 // Apps), and asking again from the page never shows a prompt there
 export function blockedHint() {
   const installed = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+  if (installed && /SamsungBrowser/.test(navigator.userAgent)) return 'Notifications are off for Ember on this phone. Turn them on in Settings > Apps > Ember > Notifications, then in Samsung Internet open ' + location.hostname + ', tap the lock by the address > Permissions > Notifications > Allow, and reopen Ember.';
   if (installed && /Android/.test(navigator.userAgent)) return 'Notifications are off for Ember on this phone. Open Settings > Apps > Ember > Notifications, turn them on, then reopen Ember.';
   return 'Notifications are blocked for Nookara in your browser settings.';
 }
