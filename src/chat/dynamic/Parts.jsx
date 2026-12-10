@@ -5,7 +5,7 @@ import { ask, errorText, toast } from '../store.js';
 import { viewPicture } from '../mediaViewer.js';
 import { viaProxy } from '../mediaProxy.js';
 import { PluginIcon } from './icons.jsx';
-import { bestUnit, enterButton, fromInput, inputsFor, inputsOf, isMulti, keepTyped, problem, timeText, toInput, UNIT_SECONDS, valueOf } from './core.js';
+import { bestUnit, enterButton, fromInput, inputsFor, inputsOf, isMulti, keepTyped, clockParts, problem, timeText, toInput, UNIT_SECONDS, valueOf } from './core.js';
 import { Chart, Sparkline, Stat } from './Chart.jsx';
 import './dynamic.css';
 
@@ -296,7 +296,18 @@ function Notice({ n }) {
 }
 function Time({ n }) {
   const now = useNow(n.style === 'duration' || n.style === 'countdown' ? 1 : n.style === 'relative' ? 20 : 0);
-  return <span className="dy-time" title={new Date(n.at).toLocaleString()}><PluginIcon name={n.icon} size={14} />{n.label && <span>{n.label}</span>}<b>{timeText(n, now)}</b></span>;
+  if (n.size === 'large') {
+    const parts = clockParts(n, now);
+    return (
+      <div className="dy-time dy-clock" role="timer" aria-label={[n.label, timeText(n, now)].filter(Boolean).join(' ')} title={new Date(n.at).toLocaleString()}>
+        {(n.label || n.icon) && <span className="dy-clock-head"><PluginIcon name={n.icon} size={15} />{n.label && <span>{n.label}</span>}</span>}
+        {parts
+          ? <span className="dy-clock-tiles" aria-hidden="true">{parts.map(p => <span key={p.u}><b>{p.v}</b><small>{p.u}</small></span>)}</span>
+          : <b className="dy-clock-text">{timeText(n, now)}</b>}
+      </div>
+    );
+  }
+  return <span className={`dy-time${n.size === 'small' ? ' s-small' : ''}`} title={new Date(n.at).toLocaleString()}><PluginIcon name={n.icon} size={14} />{n.label && <span>{n.label}</span>}<b>{timeText(n, now)}</b></span>;
 }
 function Progress({ n }) {
   const pc = n.max > 0 ? Math.min(100, (n.value / n.max) * 100) : 0;

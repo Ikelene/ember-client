@@ -83,6 +83,15 @@
 .dy-fields dd { margin: 1px 0 0; font-variant-numeric: tabular-nums; }
 .dy-time { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13.5px; }
 .dy-time b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dy-time.s-small { font-size: 12.5px; }
+.dy-clock { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.dy-clock-head { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13.5px; }
+.dy-clock-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.dy-clock-tiles > span { display: flex; flex-direction: column; align-items: center; min-width: 62px; padding: 7px 10px 6px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.dy-clock-tiles b { font-size: 30px; line-height: 1.1; font-weight: 700; }
+.dy-clock-tiles small { margin-top: 2px; color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.dy-clock-text { font-size: 26px; line-height: 1.2; font-weight: 700; }
+@media (max-width: 520px) { .dy-clock-tiles > span { min-width: 50px; padding: 6px 7px 5px; } .dy-clock-tiles b { font-size: 24px; } }
 .dy-progress > span { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: 13.5px; }
 .dy-progress > span b { font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
 .dy-progress > div { height: 7px; background: var(--surface-3); overflow: hidden; }
@@ -186,7 +195,7 @@ button.dy-item:disabled { opacity: .55; cursor: default; }
   .dy-audit > div { grid-template-columns: 1fr max-content; }
   .dy-audit .what, .dy-audit .out { grid-column: 1 / -1; }
 }
-html.vc-rounded :is(.dy-card, .dy-notice, .dy-log, .dy-plugin, .dy-offline) { border-radius: var(--r-md); }
+html.vc-rounded :is(.dy-card, .dy-notice, .dy-log, .dy-plugin, .dy-offline, .dy-clock-tiles > span) { border-radius: var(--r-md); }
 html.vc-rounded :is(.dy-item, .dy-option, .dy-code code, .dy-img, .dy-card-pic, .dy-log-down, .dy-log-older) { border-radius: var(--r-sm); }
 html.vc-rounded :is(.dy-badge, .dy-face, .dy-item-pic, .dy-option i.box, .dy-progress > div) { border-radius: var(--r-xs); }
 @media (prefers-reduced-motion: reduce) { .dy-progress i, .dy-spin { transition: none; animation: none; } }

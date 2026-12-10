@@ -81,3 +81,14 @@ test('chart maths: nice ticks, number text, stacking', () => {
   assert.equal(extent([{ values: [5, 9] }], 2).hi, 9);
   assert.equal(labelStep(10, 500, 40), 1); assert.equal(labelStep(100, 500, 40), 8);
 });
+
+test('large countdown: clock tiles with seconds, days only when there are any', async () => {
+  const { clockParts } = await import('../src/chat/dynamic/core.js');
+  const now = 1_800_000_000_000;
+  const at = now + ((2 * 24 + 4) * 3600 + 12 * 60 + 9) * 1000;
+  assert.deepEqual(clockParts({ style: 'countdown', at }, now), [{ v: '2', u: 'days' }, { v: '04', u: 'hours' }, { v: '12', u: 'min' }, { v: '09', u: 'sec' }]);
+  assert.deepEqual(clockParts({ style: 'countdown', at: now + 65_000 }, now).map(p => p.v), ['00', '01', '05']);
+  assert.equal(clockParts({ style: 'countdown', at: now - 1 }, now), null);
+  assert.equal(clockParts({ style: 'relative', at }, now), null);
+  assert.equal(clockParts({ style: 'duration', at: now - 86_400_000 }, now)[0].u, 'day');
+});

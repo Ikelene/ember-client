@@ -103,6 +103,14 @@ export function span(ms) { // "3d 4h 12m", "4m 05s"
   const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
   return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : m ? `${m}m ${two(s % 60)}s` : `${s}s`;
 }
+// a `size: large` countdown / duration as clock tiles: [{ v: '04', u: 'hours' }, ...], days only when there are any, always seconds
+export function clockParts(n, now) {
+  if (n.style !== 'countdown' && n.style !== 'duration') return null;
+  const ms = n.style === 'countdown' ? n.at - now : now - n.at;
+  if (n.style === 'countdown' && ms <= 0) return null;
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
+  return [...(d ? [{ v: String(d), u: d === 1 ? 'day' : 'days' }] : []), { v: two(Math.floor(s / 3600) % 24), u: 'hours' }, { v: two(Math.floor(s / 60) % 60), u: 'min' }, { v: two(s % 60), u: 'sec' }];
+}
 export function relative(at, now) {
   const past = now >= at, s = Math.abs(now - at) / 1000;
   if (s < 45) return past ? 'just now' : 'in a moment';
