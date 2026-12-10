@@ -48,7 +48,8 @@
 .vc-cmd-ghost { width: 1px; min-width: 1px; padding: 0; opacity: 0; position: absolute; }
 .vc-cmd-sug { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; min-width: 200px; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; background: var(--flat-box, #151517); border: 1px solid var(--border-2); box-shadow: 0 -12px 30px rgba(0, 0, 0, .5); }
 .vc-cmd-sug button { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; white-space: nowrap; }
-.vc-cmd-sug button.on { background: var(--flat-hover, #222226); }
+.vc-cmd-sug button.on { background: var(--accent-dim, rgba(255, 255, 255, .14)); box-shadow: inset 3px 0 0 var(--accent, #fff); color: #fff; } /* (the highlighted pick: clearly lit, not just a shade lighter) */
+.vc-cmd-sug button.on small { color: var(--text); }
 .vc-cmd-more { position: relative; display: inline-flex; }
 .vc-cmd-add { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: none; border: 1px dashed var(--border-2); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .vc-cmd-add:hover, .vc-cmd-add.on { color: var(--text); border-color: var(--dim); }

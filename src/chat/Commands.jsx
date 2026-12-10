@@ -198,7 +198,7 @@ function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit
 }
 
 // the box after the fields: type part of an optional field's name, Enter / Tab puts that field in and the cursor in it
-function OptionTail({ spare, innerRef, onAdd, onPrev, onSubmit, onOpen, ready }) {
+function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, ready }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(0);
@@ -224,7 +224,7 @@ function OptionTail({ spare, innerRef, onAdd, onPrev, onSubmit, onOpen, ready })
           setText(v); setOpen(true); setSel(0);
         }}
         onKeyDown={e => {
-          if (e.key === 'Backspace' && !text) { e.preventDefault(); onPrev(); return; }
+          if (e.key === 'Backspace' && !text) { e.preventDefault(); onBack(); return; } // (no field before it: Backspace clears the command)
           if ((e.key === 'ArrowLeft' && atStart(e.target)) || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); onPrev(); return; }
           if (shown && e.key === 'ArrowDown') { e.preventDefault(); setMoved(true); setSel(x => (x + 1) % list.length); return; }
           if (shown && e.key === 'ArrowUp') { e.preventDefault(); setMoved(true); setSel(x => (x - 1 + list.length) % list.length); return; }
@@ -361,7 +361,7 @@ export function CommandBar({ view, entry, onCancel, onSent, submitRef, onReady }
       ))}
       {spare.length > 0 && (
         <span className={`vc-cmd-more${active === TAIL ? ' on' : ''}`} onFocus={() => setActive(TAIL)} onBlur={() => setActive(a => (a === TAIL ? null : a))}>
-          <OptionTail spare={spare} ready={ready} innerRef={el => { refs.current[TAIL] = el; }} onAdd={add} onPrev={() => step(TAIL, -1)} onSubmit={submit} onOpen={setListOpen} />
+          <OptionTail spare={spare} ready={ready} innerRef={el => { refs.current[TAIL] = el; }} onAdd={add} onPrev={() => step(TAIL, -1)} onBack={() => { if (order.length > 1) step(TAIL, -1); else onCancel(); }} onSubmit={submit} onOpen={setListOpen} />
         </span>
       )}
       {!opts.length && !spare.length && <input ref={ghost} className="vc-cmd-ghost" aria-label={`Run /${entry.label}`} enterKeyHint="send" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } if (e.key === 'Backspace') { e.preventDefault(); onCancel(); } }} />}
