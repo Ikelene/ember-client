@@ -276,7 +276,9 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-atts.n1 .vc-att img { width: auto; height: auto; max-width: 100%; max-height: 360px; object-fit: contain; }
 /* a GIF playing as its .mp4 (gifVideo.js): sized like the picture it stands for */
 .vc-att.gif video { display: block; width: 100%; height: 160px; object-fit: cover; }
-.vc-atts.n1 .vc-att.gif video { width: auto; height: auto; max-width: min(100%, 420px); max-height: 360px; object-fit: contain; }
+/* (the 420px cap sits on the box: on the video alone the box sized itself to the GIF's full width and left a dark gap beside it) */
+.vc-atts.n1 .vc-att.gif { max-width: min(100%, 420px); }
+.vc-atts.n1 .vc-att.gif video { width: auto; height: auto; max-width: 100%; max-height: 360px; object-fit: contain; }
 .vc-gif-wait { display: block; width: 220px; max-width: 100%; height: 160px; background: #151518; }
 .vc-atts.n1 .vc-gif-wait[style] { height: auto; max-height: 360px; }
 .vc-att:hover img { transform: scale(1.02); }
