@@ -22,6 +22,7 @@ import { findPending, dropSettled, wireText, settle } from './pending.js';
 import { mergePoll } from './pollsCore.js';
 import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey, nsChannel } from './ids.js';
 import { cleanBridges, applyFrame } from './bridgedMembers.js';
+import { botCustomOf, withBotNotice } from './botStatus.js';
 import { parseAddress, addressHash, inviteUrl, inviteBase, parseProtocolLink, openRouteLink, serverOfInst, routeAddress, createErrorText, newInviteUrl, inviteRouteLink, inviteRoute, anyInvite } from './addresses.js';
 import { setInviteHomes } from './inviteLink.js';
 import { myIdOn } from './tokens.js';
@@ -847,7 +848,7 @@ function onEvent(m, inst = NOOKARA) {
     case 'chat_presence': // someone on an Ember server (a bot, or a person on servers with member_presence) connected / left it. Matched by server (instance-namespaced) + principal id
       if (inst === NOOKARA || (m.presence !== 'online' && m.presence !== 'offline') || m.user_id == null) break;
       set(s => ({
-        members: upd(s.members, m.server, list => (list ? list.map(x => (String(x.id) === String(m.user_id) ? { ...x, presence: m.presence, ...('there' in m ? { there: m.there } : {}) } : x)) : list)),
+        members: upd(s.members, m.server, list => (list ? list.map(x => (String(x.id) === String(m.user_id) ? { ...x, presence: m.presence, ...('there' in m ? { there: m.there } : {}) } : x)).map(x => (String(x.id) === String(m.user_id) ? withBotNotice(x, m) : x)) : list)), // (a bot's custom status comes with every one of its notices)
         commands: s.commands[m.server] ? { ...s.commands, [m.server]: { ...s.commands[m.server], bots: s.commands[m.server].bots.map(b => (String(b.id) === String(m.user_id) ? { ...b, online: m.presence === 'online' } : b)) } } : s.commands,
       }));
       break;
@@ -2628,6 +2629,7 @@ export const closeInteractionModal = () => set({ interactionModal: null });
 // online / idle / dnd / offline for a member list row; null = this account has no presence (an instance's own accounts and bots, or signed out of Nookara)
 // an instance bot's presence ('online' | 'offline', set by the instance from its bot gateway connections); null when the instance doesn't say
 export const botPresenceOf = m => (m?.kind === 'bot' && (m.presence === 'online' || m.presence === 'offline') ? m.presence : null);
+export { botCustomOf };
 // on an Ember server that says who is connected to it (member `presence` 'online' / 'offline' for people, features.member_presence):
 // online only while they're connected there. A Nookara account then shows its Nookara status (idle, dnd, invisible = offline)
 // (an originChats server also says which status: member `there`, oc/map.js statusIn. For a Nookara account the Nookara one comes first)
@@ -2647,7 +2649,7 @@ export function statusOf(sid, m, s = state) {
 }
 export const presenceFor = (sid, m, s = state) => {
   if (!isInst(sid)) return s.presence[m.username] || m.presence;
-  if (m.kind === 'bot') return botPresenceOf(m) ? { status: botPresenceOf(m) } : null;
+  if (m.kind === 'bot') return botPresenceOf(m) ? { status: botPresenceOf(m), ...(botCustomOf(m) ? { custom: botCustomOf(m) } : {}) } : null;
   const here = hereConnected(m);
   if (here === false) return { status: 'offline' };
   const mine = connections.get(instOf(sid))?.user;

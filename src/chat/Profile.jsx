@@ -9,7 +9,7 @@ import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2
 import { apiFetch, getToken } from '../api.js';
 import { BotTag, AddBotButton, TrustedIn } from './Bots.jsx';
 import { sendMessage } from './store.js';
-import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, memberRef, faceOf, botPresenceOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
+import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, memberRef, faceOf, botPresenceOf, botCustomOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
 import { isInst, NOOKARA } from './ids.js';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -330,6 +330,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const color = (!plain || p?.server_profile) && isHex(p?.color) ? p.color : '';
   const botSt = plain && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null; // an instance bot: its presence comes with the member row
   const there = plain ? member?.there || null : null; // somebody on an originChats server: the status that server says
+  const botCustom = plain && who?.kind === 'bot' ? botCustomOf(member) || botCustomOf(who) : null; // an instance bot's custom status
   const status = botSt || presence?.status || 'offline';
   const sub = subtitle(presence);
   const subShown = typeof sub === 'string' && !!presence?.custom && sub === presence.custom ? '' : sub; // (the bubble by the avatar already says it)
@@ -377,6 +378,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           </div>
           <div className="vc-av-side">
           {there?.custom && <span className="vc-bubble-wrap vc-pc-thought"><div className="vc-bubble" title={there.custom}>{there.custom}</div></span>}
+          {!there?.custom && botCustom && <span className="vc-bubble-wrap vc-pc-thought"><div className="vc-bubble" title={botCustom}>{botCustom}</div></span>}
           {!plain && presence?.custom && !isMe && (
             <span className="vc-bubble-wrap vc-pc-thought">
               <div className="vc-bubble" title={presence.custom}>{presence.custom}</div>
@@ -617,6 +619,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   const color = isHex(p?.color) ? p.color : '';
   const botSt = who?.inst && who?.kind === 'bot' ? botPresenceOf(member) || botPresenceOf(who) : null;
   const status = botSt || presence?.status || 'offline';
+  const bigCustom = presence?.custom || (who?.inst && who?.kind === 'bot' ? botCustomOf(member) || botCustomOf(who) : null); // (an instance bot's comes with its member row)
   const close = () => { setClosing(true); setTimeout(onClose, 200); };
 
   useLayoutEffect(() => {
@@ -711,10 +714,10 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
             <div className="vc-big-body" key={tab}>
               {tab === 'about' && (
                 <div className="vc-about">
-                  {presence?.custom && (
+                  {bigCustom && (
                     <span className="vc-bubble-wrap big">
-                      <div className="vc-bubble big">{presence.custom}</div>
-                      {!isMe && !extra?.bot && <StatusReply username={username} custom={presence.custom} onOpenDm={close} />}
+                      <div className="vc-bubble big">{bigCustom}</div>
+                      {!isMe && !extra?.bot && who?.kind !== 'bot' && <StatusReply username={username} custom={bigCustom} onOpenDm={close} />}
                     </span>
                   )}
                   <div className="vc-sec-t">About me</div>
