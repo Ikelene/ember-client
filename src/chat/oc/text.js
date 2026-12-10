@@ -31,7 +31,7 @@ export const OC_LIMITS = [
   ['Direct messages', "You can't message people there privately yet."],
   ['Voice', "Voice channels don't show. Their calls can't be joined from Ember."],
   ['Signed messages and encryption', "Messages can't be signed or verified there."],
-  ['Server tools', "Settings, roles, paid roles, polls, slash commands, nicknames, and renaming, locking or deleting forum posts don't work from Ember."],
+  ['Server tools', "Settings, roles, paid roles, polls, nicknames, and renaming, locking or deleting forum posts don't work from Ember."],
   ['Search', 'Searching the whole server looks through the 20 channels used last.'],
 ];
 

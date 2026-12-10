@@ -8,6 +8,7 @@ import {
   personOf, reactionIn, rolesFrom, sidOf, splitHost, statusIn, textIn, textOut,
 } from './map.js';
 import { asNumber, emberEmoji } from './emojiLinks.js';
+import { callFor, commandsView, dedupe, interactionIn, removeFrom } from './slash.js';
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
@@ -15,7 +16,7 @@ const ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS
 // the events this understands (the server sends the older names without it)
 const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
   'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1',
-  'server_side_embeds']; // (a link's preview is made after the message went out and comes as an edit, only to apps that say this)
+  'server_side_embeds', 'slash_list', 'slash_add', 'slash_remove']; // (a link's preview is made after the message went out and comes as an edit, only to apps that say this)
 // answers to my own commands that are news as well (the rest only answer the question)
 const NEWS = /^(message_(edit|delete|pin|unpin)|reaction_(add|remove)|unreads_ack)$/;
 
@@ -46,6 +47,7 @@ export class OcClient {
     this.timers = new Map();
     this.password = env.load?.('password') || null; this.invite = null; this.application = null; // what to say at the door
     this.status = null; // my status as it should be there ({ status, text }, index.js), null = leave it alone
+    this.slash = []; // its slash commands (slash.js), as it lists them
   }
   get info() { return this.hs ? infoFrom(this.hs, this.origin) : null; }
   can(what) { return !!this.hs?.capabilities?.includes?.(what); }
@@ -88,11 +90,12 @@ export class OcClient {
   emit(m) { const s = this.sock; if (s?.readyState === 1) s.onmessage?.({ data: JSON.stringify(m) }); }
   #put(m) { if (this.ws?.readyState !== 1) throw new OcError('offline', 0); this.ws.send(JSON.stringify(m)); }
   // a command and its answer (the server copies `listener` onto every reply, errors included)
-  ask(cmd, args = {}, timeout = ASK_TIMEOUT) {
+  // news: its answer is news as well (a slash command's answer is the bot's message, with my listener on it)
+  ask(cmd, args = {}, timeout = ASK_TIMEOUT, news = false) {
     return new Promise((yes, no) => {
       const listener = `e${++this.n}`;
       const t = setTimeout(() => { this.asks.delete(listener); no(new OcError('instance_unreachable', 0)); }, timeout);
-      this.asks.set(listener, { yes, no, t });
+      this.asks.set(listener, { yes, no, t, news });
       try { this.#put({ cmd, ...args, listener }); } catch (e) { clearTimeout(t); this.asks.delete(listener); no(e); }
     });
   }
@@ -131,7 +134,7 @@ export class OcClient {
     this.me = m.user; this.unreads = m.unreads || {};
     this.#put({ cmd: 'capabilities', val: CAPABILITIES });
     this.#sendStatus(); // (first: it remembers the one from last time, and I may be invisible now)
-    await Promise.all([this.#withThreads(m.channels).then(l => this.#setChannels(l)), this.#loadUsers(), this.#loadRoles(), this.#loadEmojis()].map(p => p.catch(() => {})));
+    await Promise.all([this.#withThreads(m.channels).then(l => this.#setChannels(l)), this.#loadUsers(), this.#loadRoles(), this.#loadEmojis(), this.#loadSlash()].map(p => p.catch(() => {})));
     if (this.ws !== ws) return;
     if (!this.users.has(m.user?.id)) this.#user(m.user);
     this.ready = true;
@@ -174,6 +177,18 @@ export class OcClient {
     if (!Array.isArray(list)) return;
     this.users.clear(); this.byName.clear(); this.byEmber.clear();
     for (const u of list) this.#user(u);
+  }
+  async #loadSlash() { if (this.can('slash_list')) this.slash = dedupe((await this.ask('slash_list')).commands); }
+  #slashChanged(list) { this.slash = dedupe(list); this.emit({ type: 'chat_commands_update', server: this.sid }); }
+  #slashView() { return commandsView(this.slash, { roles: this.myRoles, botOf: name => { const u = this.named(name); return u ? { ...this.view(u), online: isOn(u) } : null; } }); }
+  // Ember's / menu ran one: slash_call. An originChats server answers a bot's command "sent on", and one of its own with the
+  // answer itself (my listener on it); neither may come quickly, so no answer in time is no error
+  async #slashCall(data) {
+    const p = this.#place(data.channel), nameOf = id => { const u = [...this.users.values()].find(x => this.view(x).id === id); return u?.username || null; };
+    const call = callFor(this.slash, String(data.command || ''), data.values || {}, { nameOf });
+    if (!call) throw new OcError('unknown_command', 404);
+    await this.ask('slash_call', { ...this.#at(p), ...call }, 6000, true).catch(e => { if (e.status !== 0 || e.message !== 'instance_unreachable') throw e; });
+    return { id: null };
   }
   async #loadRoles() { const r = await this.ask('roles_list'); this.roles = rolesFrom(r.val || r.roles); }
   async #loadEmojis() {
@@ -339,6 +354,8 @@ export class OcClient {
       created_at: ms(raw.timestamp), edited_at: raw.edited ? ms(raw.edited_at) || ms(raw.timestamp) : null,
       ...(reactions.length ? { reactions } : {}), ...(s ? { sticker: { tid: this.#stickerId(s.host, s.id), name: this.stickers.find(k => k.oid === s.id)?.name || 'sticker', url: this.#sticker(s.host, s.id), animated: false } } : {}),
       suppress_embeds: this.makesPreviews, verified: null, // (link previews are the server's own embeds there; one that makes none: Ember's)
+      interaction: interactionIn(raw.interaction, (oid, name) => this.person(oid, name)), // ("X used /cmd")
+      ...(raw.ephemeral ? { ephemeral: true, interaction_id: id } : {}), // (a private answer: only I got it, it's never stored there)
     };
   }
   // a page for the app, oldest first. Replies to messages that aren't here are asked for too, so the reply can be jumped to
@@ -519,7 +536,7 @@ export class OcClient {
       clearTimeout(a.t); this.asks.delete(m.listener);
       if (m.cmd === 'error') a.no(new OcError(said(m.val)));
       else if (m.cmd === 'rate_limit') a.no(new OcError(said(`${m.reason || 'Slow down'}${m.length > 0 ? ` (try again in ${Math.ceil(m.length / 1000)} s)` : ''}`), 429));
-      else { if (NEWS.test(m.cmd)) this.#event(m); a.yes(m); }
+      else { if (NEWS.test(m.cmd) || (a.news && m.cmd === 'message_new')) this.#event(m); a.yes(m); }
       return;
     }
     if (this.ready) this.#event(m);
@@ -642,6 +659,9 @@ export class OcClient {
         return;
       }
       case 'channels_get': this.#refreshChannels(); return;
+      case 'slash_list': this.#slashChanged(m.commands); return;
+      case 'slash_add': this.#slashChanged([...this.slash, ...(m.commands || (m.command ? [m.command] : []))]); return;
+      case 'slash_remove': this.#slashChanged(removeFrom(this.slash, [...(m.commands || []), ...(m.command ? [m.command] : [])])); return;
       case 'thread_delete': this.extra.delete(String(m.thread_id || m.id)); this.#refreshChannels(); return;
       case 'thread_update': if (m.thread?.id && this.extra.has(String(m.thread.id))) this.extra.set(String(m.thread.id), { ...this.extra.get(String(m.thread.id)), ...m.thread }); this.#refreshChannels(); return;
       default:
@@ -695,7 +715,13 @@ export class OcClient {
       if (get && c === 'search') return this.#search(this.channels.filter(x => x.type === 'text'), q.get('q'));
       if (get && c === 'members' && !d) return { members: [...this.users.values()].map(x => this.memberView(x)) };
       if (get && c === 'stickers') return { stickers: this.stickerViews(), max: this.stickers.length };
-      if (get && c === 'commands') return { commands: [], bots: [] };
+      if (get && c === 'commands' && !d) return this.#slashView();
+      if (c === 'interactions' && method === 'POST' && !d) {
+        if (Number(data.type) === 4) return { choices: [] }; // (no suggestions as you type over there)
+        if (Number(data.type) === 2) return this.#slashCall(data);
+        throw new OcError('oc_unsupported', 404); // (no buttons, menus or forms in originChats messages)
+      }
+      if (c === 'interactions' && d === 'messages' && method === 'DELETE') return { ok: true }; // (a private answer: Ember already took it off the screen)
       if (get && c === 'bridged-members') return { bridges: [] };
       if (get && c === 'roles' && !d) return { roles: this.roleViews() };
       if (get && c === 'channels' && e === 'permissions') { const p = this.#place(d); return { names: bitNames(channelBits(p.permissions, this.myRoles, p)), owner: false, administrator: false }; }

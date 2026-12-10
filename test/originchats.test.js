@@ -3,6 +3,7 @@ import { SIDE_MAX, listPosts, sidePosts } from '../src/chat/oc/posts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcClient, FRESH, REFUSED, readHandshake } from '../src/chat/oc/client.js';
+import { commandsView, callFor, dedupe, removeFrom, interactionIn } from '../src/chat/oc/slash.js';
 import { keyIsFor, federates, infoFrom, layout, personOf, FEDERATION_COMMANDS, statusIn, statusOut } from '../src/chat/oc/map.js';
 import { ocText, ocAsks, parseOcInvite, ocInviteLink } from '../src/chat/oc/text.js';
 import { iconOfName, ocPlaceLink, parseOcLink } from '../src/chat/oc/links.js';
@@ -15,7 +16,7 @@ const MIST = { id: 'abc', username: 'mist', roles: ['owner'] };
 const CHANNELS = [{ name: 'general', type: 'text', permissions: { view: ['user'], send: ['user'] } }, { name: 'lounge', type: 'voice' }, { name: 'help', type: 'forum', permissions: { view: ['user'], send: ['user'] }, threads: [{ id: 't1', name: 'First post' }] }];
 
 // a server that answers like originChats does
-function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's1' }) } = {}) {
+function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: CHANNELS, unreads: {}, session_token: 's1' }), slash = [] } = {}) {
   const sent = [], frames = [], asked = [], sessions = [];
   let sock = null;
   class WS {
@@ -24,7 +25,7 @@ function rig({ hs = hello(), auth = () => ({ cmd: 'ready', user: ME, channels: C
     close() { this.readyState = 3; }
     send(t) {
       const m = JSON.parse(t); sent.push(m);
-      const back = { auth: () => auth(m), users_list: () => ({ cmd: 'users_list', users: [ME, MIST] }), roles_list: () => ({ cmd: 'roles_list', val: {} }), emoji_list: () => ({ cmd: 'emoji_list', emojis: {} }), sticker_list: () => ({ cmd: 'sticker_list', stickers: {} }), unreads_get: () => ({ cmd: 'unreads_get', unreads: {} }), threads_get: () => ({ cmd: 'threads_get', val: [{ id: 't1', name: 'First post' }, { id: 't2', name: 'Not mine' }] }),
+      const back = { auth: () => auth(m), users_list: () => ({ cmd: 'users_list', users: [ME, MIST] }), roles_list: () => ({ cmd: 'roles_list', val: {} }), emoji_list: () => ({ cmd: 'emoji_list', emojis: {} }), sticker_list: () => ({ cmd: 'sticker_list', stickers: {} }), unreads_get: () => ({ cmd: 'unreads_get', unreads: {} }), threads_get: () => ({ cmd: 'threads_get', val: [{ id: 't1', name: 'First post' }, { id: 't2', name: 'Not mine' }] }), slash_list: () => ({ cmd: 'slash_list', commands: slash }),
         message_new: () => ({ cmd: 'message_new', channel: m.channel, message: { id: 'u-mine', author_id: ME.id, user: ME.username, content: m.content, attachments: m.attachments, timestamp: 1796400001 } }) }[m.cmd];
       if (back) queueMicrotask(() => this.say({ ...back(), listener: m.listener }));
     }
@@ -368,4 +369,61 @@ test("the Inbox's mentions come from the server's own pings when it has them (re
   assert.ok(s.sent.some(x => x.cmd === 'messages_search')); assert.equal(s.sent.some(x => x.cmd === 'pings_get'), false);
   r.c.request(`/chat/servers/${r.c.sid}/search?q=${encodeURIComponent('mentions:me hello')}`); await tick();
   assert.equal(r.sent.filter(x => x.cmd === 'pings_get').length, 1);
+});
+
+const QUOTE = { name: 'quote', description: 'Make a quote', registeredBy: 'mist', ephemeral: false, whitelistRoles: null, blacklistRoles: null, options: [
+  { name: 'user', description: 'Who', type: 'user', required: true, choices: null }, { name: 'n', description: 'How many', type: 'int', required: false, choices: null },
+  { name: 'style', description: 'Style', type: 'enum', required: false, choices: ['dark', 'light'] }, { name: 'loud', description: 'Loud', type: 'bool', required: false, choices: null }] };
+const MUTE = { name: 'mute', description: 'Mute someone', registeredBy: 'originChats', options: [{ name: 'user', description: 'Who', type: 'user', required: true, choices: null }], whitelistRoles: ['owner'], blacklistRoles: null, ephemeral: true };
+
+test("an originChats server's slash commands are Ember's / menu: the list, its bots, and what a call sends", () => {
+  const v = commandsView([QUOTE, MUTE, { ...QUOTE, description: 'newer' }], { roles: ['user'], botOf: n => (n === 'mist' ? { id: 'oc:abc', username: 'mist', online: false } : null) });
+  assert.deepEqual(v.commands.map(c => [c.name, c.description, c.bot]), [['quote', 'newer', 'oc:abc']]); // (mute needs the owner role; the later /quote wins)
+  assert.deepEqual(v.commands[0].options.map(o => [o.name, o.type, o.required]), [['user', 6, true], ['n', 4, false], ['style', 3, false], ['loud', 5, false]]);
+  assert.deepEqual(v.commands[0].options[2].choices, [{ name: 'dark', value: 'dark' }, { name: 'light', value: 'light' }]);
+  assert.deepEqual(v.bots, [{ id: 'oc:abc', username: 'mist', online: false, bot: true }]);
+  const own = commandsView([MUTE], { roles: ['owner'] });
+  assert.equal(own.bots[0].builtin, true); assert.equal(own.bots[0].username, 'originChats');
+  const call = callFor([QUOTE], v.commands[0].id, { user: 'v:7', n: '3', style: 'dark', loud: 'true', extra: 'x' }, { nameOf: id => (id === 'v:7' ? 'fox~nookara.cc' : null) });
+  assert.deepEqual(call, { command: 'quote', username: 'mist', args: { user: 'fox~nookara.cc', n: 3, style: 'dark', loud: true } });
+  assert.equal(callFor([QUOTE], 'oc:nope', {}), null);
+  assert.deepEqual(removeFrom(dedupe([QUOTE, MUTE]), [{ name: 'quote', registeredBy: 'someone-else' }, 'mute']).map(c => c.name), ['quote']);
+  assert.deepEqual(removeFrom([QUOTE, MUTE], [{ name: 'quote', registeredBy: 'mist' }]).map(c => c.name), ['mute']);
+  assert.equal(interactionIn({ command: 'quote', username: 'fox', user_id: '7~nookara.cc' }, (id, n) => ({ id, username: n })).user.username, 'fox');
+  assert.equal(interactionIn(null, () => ({})), undefined);
+});
+
+test('slash commands on a connection: listed at sign-in, kept up to date, run as a slash_call, and the answer says who ran it', async () => {
+  const r = rig({ hs: hello({ capabilities: [...FEDERATION_COMMANDS, 'slash_list', 'slash_call'] }), slash: [QUOTE] }); r.go(); await r.c.whenReady();
+  const view = await (await r.c.request(`/chat/servers/${r.c.sid}/commands`)).json();
+  assert.deepEqual(view.commands.map(c => c.name), ['quote']); assert.equal(view.bots[0].id, r.c.view(MIST).id);
+  // a new command: Ember is told to load the list again
+  r.say({ cmd: 'slash_add', command: { ...QUOTE, name: 'hug' } }); await tick();
+  assert.ok(r.frames.some(f => f.type === 'chat_commands_update' && f.server === r.c.sid));
+  assert.deepEqual((await (await r.c.request(`/chat/servers/${r.c.sid}/commands`)).json()).commands.map(c => c.name), ['quote', 'hug']);
+  r.say({ cmd: 'slash_remove', commands: ['hug'] }); await tick();
+  assert.deepEqual((await (await r.c.request(`/chat/servers/${r.c.sid}/commands`)).json()).commands.map(c => c.name), ['quote']);
+  // running it: a slash_call in that channel, and the bot's answer (my listener on it) shows with "fox used /quote"
+  const general = r.c.channels.find(c => c.channel === 'general').cid;
+  const run = r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: view.commands[0].id, values: { user: r.c.view(MIST).id } }) });
+  await tick();
+  const call = r.sent.find(x => x.cmd === 'slash_call');
+  assert.deepEqual({ ...call, listener: undefined }, { cmd: 'slash_call', channel: 'general', command: 'quote', username: 'mist', args: { user: 'mist' }, listener: undefined });
+  r.say({ cmd: 'message_new', channel: 'general', listener: call.listener, message: { id: 'u-q', author_id: 'abc', user: 'mist', content: 'a quote', timestamp: 1796400005, interaction: { command: 'quote', username: ME.username, user_id: ME.id } } });
+  assert.equal((await run).status, 200);
+  const shown = r.frames.find(f => f.type === 'chat_message' && f.message.body === 'a quote').message;
+  assert.deepEqual([shown.interaction.name, shown.interaction.user.username, shown.interaction.user.id], ['quote', 'fox', 'v:7']);
+  // a private answer is marked so, and Dismiss is fine
+  r.say({ cmd: 'message_new', channel: 'general', message: { id: 'u-e', author_id: 'abc', user: 'mist', content: 'just you', ephemeral: true, timestamp: 1796400006, interaction: { command: 'quote', username: ME.username, user_id: ME.id } } }); await tick();
+  const eph = r.frames.find(f => f.type === 'chat_message' && f.message.body === 'just you').message;
+  assert.equal(eph.ephemeral, true); assert.ok(eph.interaction_id);
+  assert.equal((await r.c.request(`/chat/servers/${r.c.sid}/interactions/messages/${eph.id}`, { method: 'DELETE' })).status, 200);
+  // its refusal is shown as it says it; a command it doesn't have never goes out
+  const bad = r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: view.commands[0].id, values: {} }) });
+  await tick();
+  const call2 = r.sent.filter(x => x.cmd === 'slash_call')[1];
+  r.say({ cmd: 'error', listener: call2.listener, val: 'Missing required argument: user' });
+  assert.equal((await (await bad).json()).error, 'oc:Missing required argument: user');
+  assert.equal((await r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 2, channel: general, command: 'oc:gone', values: {} }) })).status, 404);
+  assert.deepEqual(await (await r.c.request(`/chat/servers/${r.c.sid}/interactions`, { method: 'POST', body: JSON.stringify({ type: 4, channel: general, command: view.commands[0].id }) })).json(), { choices: [] });
 });
