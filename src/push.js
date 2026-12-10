@@ -8,6 +8,13 @@ import { pushPlan } from './chat/social.js';
 import { isHomeHost, NOOKARA_ORIGIN } from './chat/hosts.js';
 import { EMBER_API } from './compat.js';
 
+// where to allow notifications when they're blocked: an installed app on Android is its own app to Android (Settings >
+// Apps), and asking again from the page never shows a prompt there
+export function blockedHint() {
+  const installed = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+  if (installed && /Android/.test(navigator.userAgent)) return 'Notifications are off for Ember on this phone. Open Settings > Apps > Ember > Notifications, turn them on, then reopen Ember.';
+  return 'Notifications are blocked for Nookara in your browser settings.';
+}
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 async function registration() {
@@ -30,7 +37,7 @@ export async function browserSubscribed() {
 export async function enablePush() {
   if (!pushSupported()) throw new Error("This browser can't do notifications.");
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked for Nookara in your browser settings.' : 'You need to allow notifications.');
+  if (perm !== 'granted') throw new Error(perm === 'denied' ? blockedHint() : 'You need to allow notifications.');
   const reg = await registration();
   const v2 = v2Session();
   const { publicKey } = v2 ? await gateway('/push/vapid') : await apiFetch('/push/vapid');

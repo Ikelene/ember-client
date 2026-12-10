@@ -3241,15 +3241,24 @@ html.vc-light ::selection { background: rgba(20, 20, 26, .82); color: #fff; }
    bar 48px: measured on Nat's S21 over ADB, 2026-12-09) */
 :root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
 html.vc-sa-fallback { --sa-t: 28px; --sa-b: 48px; }
+/* Installed app: the whole page (body) sits between the bars, and body is the containing block for everything fixed in it
+   (transform), so dialogs, Settings, menus, popouts and the phone drawer all stay clear too, not just .vc. Heights that
+   were 100dvh become the space between the bars (--app-h). Ikelene 2026-12-09 */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  /* (html:root:root: stronger than the Modern look's own .vc padding, which is 0 on phones; wider windows keep its gap on top) */
-  html:root:root .vc { box-sizing: border-box; padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); background: #0b0b0d; }
-  .vc .vc-picker-dock { padding-bottom: 0; } /* (.vc already keeps clear of the navigation bar) */
-  .vc-left { top: var(--sa-t) !important; bottom: var(--sa-b) !important; } /* (the phone drawer is fixed: same gap) */
-  .vc-mv { padding-top: var(--sa-t); padding-bottom: var(--sa-b); }
+  :root { --app-h: calc(100dvh - var(--sa-t) - var(--sa-b)); }
+  html { background: #0b0b0d; }
+  html body { position: fixed; top: var(--sa-t); right: var(--sa-r); bottom: var(--sa-b); left: var(--sa-l); margin: 0; overflow: hidden; transform: translateZ(0); }
+  html:root:root .vc { height: 100%; }
+  .bf-pp-pop, .vc-stag-card { max-height: calc(var(--app-h) - 16px); }
+  .vc-rv { max-height: min(520px, calc(var(--app-h) - 40px)); }
+  html .bf-sd { height: min(840px, calc(var(--app-h) - 48px)); }
+  .vc-big, .vc-dialog { max-height: calc(var(--app-h) - 40px); }
+  .vc-pop { max-height: calc(var(--app-h) - 20px); }
+  .vc-user-settings { max-height: calc(var(--app-h) - 28px); }
+  .vc-ctx { max-height: calc(var(--app-h) - 12px); }
 }
-@media (display-mode: standalone) and (min-width: 1001px), (display-mode: fullscreen) and (min-width: 1001px) {
-  html:root:root.vc-rounded .vc { padding: calc(var(--m-gap) + var(--sa-t)) calc(var(--m-gap) + var(--sa-r)) calc(var(--m-gap) + var(--sa-b)) var(--sa-l); }
+@media (display-mode: standalone) and (max-width: 700px), (display-mode: fullscreen) and (max-width: 700px) {
+  html .bf-sd { height: 100%; }
 }
 /* the big profile's badges: just the badge, big; hovering says what it is (data-tip-badge). Ikelene 2026-12-09 */
 .vc-big .vc-big-badges { gap: 8px; margin-top: 12px; }

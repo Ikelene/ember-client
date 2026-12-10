@@ -93,7 +93,7 @@ import { MenuHost } from '../chat/Menu.jsx';
 import { openMenu, copy } from '../chat/menus.js';
 import { InteractionModalHost } from '../chat/Commands.jsx';
 import { stampOf } from '../chat/text.jsx';
-import { pushSupported, browserSubscribed, enablePush } from '../push.js';
+import { pushSupported, browserSubscribed, enablePush, blockedHint } from '../push.js';
 import { BootScreen } from '../chat/Boot.jsx';
 import { applyDesign, clearDesign } from '../chat/design.js';
 import '../chat/chat.css';
@@ -217,7 +217,7 @@ function NotificationBanner() {
   if (!show) return null;
   const turnOn = async () => {
     if (unsupported) { setError(desktop ? `Desktop notifications are not supported by this installation or are disabled by ${macDesktop ? 'macOS' : 'Windows'}.` : "This browser doesn't support background push notifications. Try a current Chrome, Edge, Firefox, or Safari browser."); return; }
-    if (blocked) { setError('Notifications are blocked in this browser. Allow notifications for ' + location.hostname + ' in your browser settings, then reload Ember.'); return; }
+    if (blocked) { setError(/Android/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches ? blockedHint() : 'Notifications are blocked in this browser. Allow notifications for ' + location.hostname + ' in your browser settings, then reload Ember.'); return; }
     setBusy(true); setError('');
     try {
       if (desktop) await desktopBridge().enableNotifications();
@@ -230,7 +230,7 @@ function NotificationBanner() {
   return (
     <div className="vc-notify-banner" role="status">
       <Bell size={18} />
-      <span><b>{desktopUpdate ? 'Enable desktop notifications' : unsupported ? 'Notifications unavailable' : blocked ? 'Notifications are blocked' : desktop ? 'Enable desktop notifications' : 'Turn on notifications?'}</b> {desktopUpdate ? 'Update Ember, then restart it to receive DMs and incoming-call actions.' : unsupported ? (desktop ? `Enable ${macDesktop ? 'macOS' : 'Windows'} notifications for Ember, then restart the app.` : "This browser can't receive background push notifications.") : blocked ? 'Allow notifications for Nookara in your browser settings, then reload Ember.' : desktop ? 'Get DM reply boxes and incoming-call actions while Ember is inactive.' : 'Get DMs, calls and mentions even when Ember is closed.'}</span>
+      <span><b>{desktopUpdate ? 'Enable desktop notifications' : unsupported ? 'Notifications unavailable' : blocked ? 'Notifications are blocked' : desktop ? 'Enable desktop notifications' : 'Turn on notifications?'}</b> {desktopUpdate ? 'Update Ember, then restart it to receive DMs and incoming-call actions.' : unsupported ? (desktop ? `Enable ${macDesktop ? 'macOS' : 'Windows'} notifications for Ember, then restart the app.` : "This browser can't receive background push notifications.") : blocked ? (/Android/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches ? 'Turn them on in Settings > Apps > Ember > Notifications, then reopen Ember.' : 'Allow notifications for Nookara in your browser settings, then reload Ember.') : desktop ? 'Get DM reply boxes and incoming-call actions while Ember is inactive.' : 'Get DMs, calls and mentions even when Ember is closed.'}</span>
       {error && <small>{error}</small>}
       {!blocked && !unsupported && <button type="button" onClick={() => desktopUpdate ? desktopBridge()?.checkForUpdates?.() : turnOn()} disabled={busy}>{desktopUpdate ? 'Check for update' : busy ? 'Turning on…' : desktop ? 'Enable & test' : 'Turn on'}</button>}
       <button type="button" className="dismiss" title="Not now" onClick={() => { document.cookie = `${NOTIF_DISMISSED_COOKIE}=1; Max-Age=2592000; Path=/; SameSite=Lax`; setShow(false); }}><X size={15} /></button>
