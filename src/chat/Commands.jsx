@@ -187,7 +187,7 @@ function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit
         <span className="vc-cmd-sug" role="listbox" onMouseDown={e => e.preventDefault()}>
           <span className={`vc-cmd-sug-head${problem ? ' bad' : ''}`}><b>{o.name}</b>{problem || o.description}</span>
           {items.map((it, i) => (
-            <button type="button" role="option" aria-selected={i === sel} key={`${it.label}${i}`} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => pick(it)}>
+            <button type="button" role="option" aria-selected={!field.picked && i === sel} key={`${it.label}${i}`} className={!field.picked && i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => pick(it)}>
               {it.user && <Avatar user={it.user} size={18} />}<span>{it.label}</span>
             </button>
           ))}
@@ -210,6 +210,7 @@ function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, 
   useEffect(() => { onOpen(shown); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sel >= list.length) setSel(0); }, [list.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = o => { setText(''); setMoved(false); setOpen(false); onAdd(o); };
+  const live = !!text.trim() || moved; // (lit only when Enter would add it: with nothing typed and no arrowing, Enter runs the command)
   return (
     <span className="vc-cmd-field vc-cmd-tail">
       <input
@@ -239,7 +240,7 @@ function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, 
       {shown && (
         <span className="vc-cmd-sug vc-cmd-more-list" role="listbox" onMouseDown={e => e.preventDefault()}>
           <span className="vc-cmd-sug-head"><b>Optional</b>type to filter, Enter adds it</span>
-          {list.map((o, i) => <button type="button" role="option" aria-selected={i === sel} key={o.name} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => add(o)}><b>{o.name}</b>{o.description && <small>{o.description}</small>}</button>)}
+          {list.map((o, i) => <button type="button" role="option" aria-selected={live && i === sel} key={o.name} className={live && i === sel ? 'on' : ''} onMouseEnter={() => { setSel(i); setMoved(true); }} onClick={() => add(o)}><b>{o.name}</b>{o.description && <small>{o.description}</small>}</button>)}
         </span>
       )}
     </span>
