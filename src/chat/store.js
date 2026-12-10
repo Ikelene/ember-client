@@ -545,6 +545,8 @@ setInterval(() => send({ type: 'ping' }), 25000);
 
 // one event from the home socket (inst = nookara) or from an instance's (already in Ember's shapes, ids namespaced)
 // an instance may only say what PROTOCOL.md §7 lets it: nothing that is Nookara's own (DMs, kicks, presence, calls...)
+// a message was edited: the replies to it in the same list show the new text too (history already comes back fresh from the server)
+const freshReplies = (list, id, body) => list.map(x => (x.reply && !x.reply.deleted && String(x.reply.id) === String(id) ? { ...x, reply: { ...x.reply, body: String(body ?? '').slice(0, 200) } } : x));
 const INSTANCE_EVENTS = new Set(['chat_message', 'chat_read_sync', 'chat_message_pinned', 'chat_message_update', 'chat_message_delete', 'chat_reactions', 'chat_poll', 'chat_captcha', 'chat_typing', 'chat_pins_update', 'chat_server_update', 'chat_server_removed', 'chat_roles_update', 'chat_perms_changed', 'chat_channels_update', 'chat_member_update', 'chat_presence', 'chat_members_stale', 'chat_bridged_presence', 'chat_bridged_members_stale', 'chat_emojis_update', 'chat_stickers_update', 'chat_identity_update', 'chat_ack', 'chat_error', 'chat_ephemeral', 'chat_join_request', 'chat_join_result', 'chat_report', 'chat_timeout', 'chat_server_added', 'chat_starboard', 'chat_shop_update', 'chat_commands_update', 'chat_interaction_message', 'chat_interaction_modal', 'chat_forum_post', 'chat_forum_post_delete', 'dynamic_view', 'dynamic_log', 'dynamic_status', 'dynamic_refresh', 'plugin_linked', 'plugin_unlinked', 'game_status', 'game_console', 'game_linked', 'game_unlinked', 'voice_sound', 'voice_sound_failed', 'e2ee_keys_changed', 'e2ee_link_request', 'e2ee_link_done']);
 const INSTANCE_VOICE = /^(chat_rtc_|chat_voice_state$)/;
 const LOCKED_EVENTS = new Set(['auth_success', 'auth_error', 'restrictions', 'error', 'kicked', 'ember_update', OLD_EMBER_UPDATE]); // (what still matters while locked)
@@ -656,8 +658,8 @@ function onEvent(m, inst = NOOKARA) {
       break;
     }
     case 'chat_message_update':
-      if (m.message?.enc) { openSdm(m.message).then(o => set(s => ({ msgs: upd(s.msgs, `c:${o.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === o.id ? { ...o, reactions: o.reactions || x.reactions } : x)) }) }))); break; }
-      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions, ...(m.message.poll ? { poll: mergePoll(m.message.poll, x.poll) } : {}), ...(m.message.captcha ? { captcha: mergeCaptcha(m.message.captcha, x.captcha) } : {}) } : x)) }) }));
+      if (m.message?.enc) { openSdm(m.message).then(o => set(s => ({ msgs: upd(s.msgs, `c:${o.channel}`, b => b && { ...b, list: freshReplies(b.list.map(x => (x.id === o.id ? { ...o, reactions: o.reactions || x.reactions } : x)), o.id, o.body) }) }))); break; }
+      set(s => ({ msgs: upd(s.msgs, `c:${m.message.channel}`, b => b && { ...b, list: freshReplies(b.list.map(x => (x.id === m.message.id ? { ...m.message, reactions: m.message.reactions || x.reactions, ...(m.message.poll ? { poll: mergePoll(m.message.poll, x.poll) } : {}), ...(m.message.captcha ? { captcha: mergeCaptcha(m.message.captcha, x.captcha) } : {}) } : x)), m.message.id, m.message.body) }) }));
       watchSignature(m.message);
       break;
     case 'modmail': { // a moderator message to me
@@ -676,7 +678,7 @@ function onEvent(m, inst = NOOKARA) {
     }
     case 'im_edited': // a DM was edited (m.with = the other person)
       E2EE.openMessage({ id: m.id, from_id: m.from_id, to_id: m.to_id, from: m.with, body: m.body, enc: m.enc, edited_at: m.edited_at }).then(o => {
-        set(s => ({ msgs: upd(s.msgs, `d:${String(m.with).toLowerCase()}`, b => b && { ...b, list: b.list.map(x => (x.imId === m.id ? { ...x, body: o.body, sealed: o.sealed, attachments: sealedAtts(o), edited_at: m.edited_at } : x)) }) }));
+        set(s => ({ msgs: upd(s.msgs, `d:${String(m.with).toLowerCase()}`, b => b && { ...b, list: freshReplies(b.list.map(x => (x.imId === m.id ? { ...x, body: o.body, sealed: o.sealed, attachments: sealedAtts(o), edited_at: m.edited_at } : x)), `im${m.id}`, o.body) }) }));
         bumpPins(`d:${String(m.with).toLowerCase()}`);
       });
       break;
