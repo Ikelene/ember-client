@@ -735,17 +735,17 @@ html.vc-rounded.vc-light .bt-ok { color: #407853; }
 html.vc-rounded.vc-light .bt-err { background: #e1dfdf; }
 
 /* ── src/chat/Commands.css ── */
-html.vc-rounded.vc-light .vc-cmd-rail-btn:hover { background: var(--flat-hover, #eeeef1); }
-html.vc-rounded.vc-light .vc-cmd-rail-btn.on { background: var(--accent-dim, rgba(0, 0, 0, 0.072)); }
-html.vc-rounded.vc-light .vc-cmd-row.on { background: var(--flat-hover, #eeeef1); }
-html.vc-rounded.vc-light .vc-cmd-hint { background: var(--flat-box, #f3f3f6); }
-html.vc-rounded.vc-light .vc-cmd-opt { background: var(--flat-box, #f6f6f9); }
-html.vc-rounded.vc-light .vc-cmd-name { background: var(--flat-on, #ebebee); }
-html.vc-rounded.vc-light .vc-cmd-name em { color: #904242; }
-html.vc-rounded.vc-light .vc-cmd-sug { background: var(--flat-box, #f3f3f6); }
+html.vc-rounded.vc-light .vc-cmd-rail { background: rgba(0, 0, 0, .04); }
+html.vc-rounded.vc-light .vc-cmd-rail-btn:hover { background: rgba(0, 0, 0, .05); }
+html.vc-rounded.vc-light .vc-cmd-rail-btn.on { background: rgba(0, 0, 0, .09); }
+html.vc-rounded.vc-light .vc-cmd-row.on { background: rgba(0, 0, 0, .06); }
+html.vc-rounded.vc-light .vc-cmd-top i { background: rgba(0, 0, 0, .09); }
+html.vc-rounded.vc-light .vc-cmd-hint { background: #f0f0f3; border-bottom-color: rgba(0, 0, 0, .08); }
+html.vc-rounded.vc-light .vc-cmd-opt { background: rgba(0, 0, 0, .02); }
+html.vc-rounded.vc-light .vc-cmd-name { background: rgba(0, 0, 0, .07); }
+html.vc-rounded.vc-light .vc-cmd-sug { background: #f3f3f6; }
 html.vc-light .vc-cmd-sug button.on, html.vc-rounded.vc-light .vc-cmd-sug button.on { background: rgba(0, 0, 0, .1); box-shadow: inset 3px 0 0 var(--text); color: var(--text); }
 html.vc-rounded.vc-light .vc-cmd-bool button.on { background: var(--flat-on, #e6e6e9); }
-html.vc-rounded.vc-light .vc-cmd-x { background: var(--flat-on, #ebebee); }
 html.vc-rounded.vc-light .vc-cmd-x:hover { color: #16161b; }
 html.vc-rounded.vc-light .vc-eph-note button { color: #506890; }
 html.vc-rounded.vc-light .vc-cbtn { color: #16161b; }

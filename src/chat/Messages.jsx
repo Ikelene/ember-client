@@ -34,10 +34,10 @@ import { ChartBar } from 'lucide-react';
 import { Badge as PluginBadge } from './dynamic/Parts.jsx';
 import { PluginIcon } from './dynamic/icons.jsx';
 import { BotTag } from './Bots.jsx';
-import { systemFirst } from './botOrder.js';
 import { AliasMark } from './Alias.jsx';
 import { aliasOf, replyAliasOf, aliasKey, aliasFace, isUnmarked, aliasMemberOf } from './aliases.js';
 import { CommandPicker, CommandBar, MessageComponents, InteractionLine, Thinking, EphemeralNote } from './Commands.jsx';
+import { noteCommandUse, frequentEntries } from './cmdUses.js';
 import { slashEntries, matchEntries } from './commands.js';
 import { ViaBadge } from './ClientVia.jsx';
 import { usePronouns } from './pronouns.js';
@@ -1117,16 +1117,20 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   useEffect(() => { if (sid && isInst(sid)) loadCommands(sid, view.cid); }, [sid, view.cid]); // eslint-disable-line react-hooks/exhaustive-deps
   const centries = useMemo(() => [...BUILTIN_ENTRIES, ...slashEntries(cdata)], [cdata]); // (Ember's own, like /shrug, first: builtinCommands.js)
   const slashQ = !cmd && text.startsWith('/') && !/\n|^\/\s/.test(text) && !typingBuiltin(text) ? text.slice(1) : null;
-  // the bot rail on the left of the slash popup: null = every bot
-  const [cbot, setCbot] = useState(null);
-  const cbots = useMemo(() => [...new Map(centries.map(en => [en.bot.id, en.bot])).values()].sort((a, b) => systemFirst(a, b) || a.username.localeCompare(b.username)), [centries]);
-  const cbotOn = cbot && cbots.some(b => b.id === cbot) ? cbot : null;
-  useEffect(() => { if (slashQ == null && cbot) setCbot(null); }, [slashQ == null]); // eslint-disable-line react-hooks/exhaustive-deps
-  const citems = useMemo(() => (slashQ == null ? [] : matchEntries(cbotOn ? centries.filter(en => en.bot.id === cbotOn) : centries, slashQ)), [slashQ, centries, cbotOn]);
-  const cpicker = slashQ != null && (citems.length > 0 || (cbotOn && cbots.length > 1));
-  const pickBot = id => { setCbot(id); setCsel(0); };
-  const stepBot = d => { const ids = [null, ...cbots.map(b => b.id)]; pickBot(ids[(ids.indexOf(cbotOn) + d + ids.length) % ids.length]); };
+  // the slash popup: "Frequently Used" (nothing typed yet) then one section per bot; the rail on its left jumps to a section
+  const citems = useMemo(() => {
+    if (slashQ == null) return [];
+    const found = matchEntries(centries, slashQ);
+    const freq = slashQ === '' ? frequentEntries(sid, centries).map(en => ({ ...en, freq: true })) : [];
+    return [...freq, ...found];
+  }, [slashQ, centries, sid]);
+  const cbots = useMemo(() => [...new Map(citems.filter(it => !it.freq).map(it => [it.bot.id, it.bot])).values()], [citems]);
+  const cbotOn = citems[csel] ? (citems[csel].freq ? 'freq' : citems[csel].bot.id) : null;
+  const cpicker = slashQ != null && citems.length > 0;
+  const pickBot = id => { const i = citems.findIndex(it => (id === 'freq' ? it.freq : !it.freq && it.bot.id === id)); if (i >= 0) setCsel(i); };
+  const stepBot = d => { const ids = [...(citems[0]?.freq ? ['freq'] : []), ...cbots.map(b => b.id)]; pickBot(ids[(ids.indexOf(cbotOn) + d + ids.length) % ids.length]); };
   function startCommand(entry) {
+    noteCommandUse(sid, entry?.key);
     if (entry?.builtin) { // /shrug: it's typed, then sent like any message (the text is changed as it goes, store.js sendMessage)
       const t = `/${entry.label} `;
       if (ta.current) {
@@ -1573,8 +1577,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
           <button type="button" onClick={voice.clearError} title="Dismiss"><X size={14} /></button>
         </div>
       )}
-      <div className={`vc-composer${replyTo || srActive ? ' replying' : ''}${voice.active ? ' recording' : ''}${sendOff ? ' connecting' : ''}`} aria-disabled={sendOff || undefined}>
-        {(view.kind !== 'channel' || canAttach || (canPoll && !sendOff && !locked)) && view.username !== 'System' && !voice.active && (
+      <div className={`vc-composer${cmd ? ' has-cmd' : ''}${replyTo || srActive ? ' replying' : ''}${voice.active ? ' recording' : ''}${sendOff ? ' connecting' : ''}`} aria-disabled={sendOff || undefined}>
+        {(view.kind !== 'channel' || canAttach || (canPoll && !sendOff && !locked)) && view.username !== 'System' && !voice.active && !cmd && (
           <button type="button" className="vc-ico-btn" title={canPoll ? 'Upload a file or make a poll' : 'Upload a file'} onClick={uploadMenu}><Plus size={18} /></button>
         )}
         {mq && <MentionPicker items={mitems} sel={msel} setSel={setMsel} onPick={pickMention} sid={view.sid} />}

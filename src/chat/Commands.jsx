@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { X, ExternalLink, Check, ChevronDown, Paperclip, EyeOff, Loader, LayoutGrid } from 'lucide-react';
+import { CircleX, ExternalLink, Check, ChevronDown, Paperclip, EyeOff, Loader, Clock } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useChat, toast, errorText, sendInteraction, dismissEphemeral, closeInteractionModal, uploadAttachment } from './store.js';
-import { NameText, displayNameOf } from './displayNames.js';
+import { NameText, displayNameOf, personName } from './displayNames.js';
 import { bare } from './ids.js';
 import { Avatar } from './Profile.jsx';
 import { Dialog } from './Dialogs.jsx';
@@ -12,29 +13,39 @@ import './Commands.css';
 
 const fail = e => toast(interactionError(e) || errorText(e.message));
 
+// the slash popup: a rail of bots on the left (the clock = "Frequently Used") that jumps to each bot's section,
+// then rows of avatar, /name + the required options as pills, the description under it, the bot's name on the right
 export function CommandPicker({ items, sel, setSel, onPick, bots = [], bot = null, onBot }) {
   useEffect(() => { if (sel >= items.length) setSel(0); }, [items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const on = useRef(null);
   const railOn = useRef(null);
+  const heads = useRef({});
   useEffect(() => { on.current?.scrollIntoView({ block: 'nearest' }); }, [sel]);
   useEffect(() => { railOn.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [bot]);
-  const rail = bots.length > 1 && onBot;
-  if (!items.length && !rail) return null;
-  const only = bot ? bots.find(b => b.id === bot) : null;
+  if (!items.length) return null;
+  const freq = !!items[0]?.freq;
+  const rail = onBot && (bots.length > 1 || (freq && bots.length > 0));
+  // a jump from the rail puts the section's header at the top (arrowing just keeps the row in view)
+  const jump = id => { heads.current[id]?.scrollIntoView({ block: 'start' }); onBot(id); };
   let last = null;
   const list = (
-    <div className="vc-cmd-list">
-      {!items.length && <div className="vc-cmd-none">No commands from {only?.username || 'this bot'} match that.</div>}
+    <div className="vc-cmd-list" role="listbox" aria-label="Commands">
       {items.map((it, i) => {
-        const head = it.bot.id !== last ? it.bot : null;
-        last = it.bot.id;
+        const id = it.freq ? 'freq' : it.bot.id;
+        const head = id !== last;
+        last = id;
         return (
-          <div key={it.key}>
-            {head && <div className="vc-mentions-head vc-cmd-bot"><Avatar user={head} size={16} />{head.username}{!head.builtin && <BotTag small verified={!!head.verified} system={!!head.system} />}{!head.online && <small>offline</small>}</div>}
-            <button type="button" ref={i === sel ? on : null} className={`vc-mention-row vc-cmd-row${i === sel ? ' on' : ''}${it.bot.online ? '' : ' off'}`} onMouseEnter={() => setSel(i)} onClick={() => onPick(it)}>
-              <b>/{it.label}</b>
-              <span className="vc-cmd-sig">{it.options.map(o => <i key={o.name} className={o.required ? 'req' : ''}>{o.name}</i>)}</span>
-              <small>{it.description}</small>
+          <div key={`${it.freq ? 'f:' : ''}${it.key}`} className="vc-cmd-item">
+            {head && (it.freq
+              ? <div className="vc-cmd-bot" ref={el => { heads.current.freq = el; }}><Clock size={16} />Frequently Used</div>
+              : <div className="vc-cmd-bot" ref={el => { heads.current[it.bot.id] = el; }}><Avatar user={it.bot} size={16} /><span>{it.bot.username}</span>{!it.bot.builtin && <BotTag small verified={!!it.bot.verified} system={!!it.bot.system} />}{!it.bot.online && <small>offline</small>}</div>)}
+            <button type="button" role="option" aria-selected={i === sel} ref={i === sel ? on : null} className={`vc-cmd-row${i === sel ? ' on' : ''}${it.bot.online || it.bot.builtin ? '' : ' off'}`} onMouseEnter={() => setSel(i)} onClick={() => onPick(it)}>
+              <Avatar user={it.bot} size={32} />
+              <span className="vc-cmd-main">
+                <span className="vc-cmd-top"><b>/{it.label}</b>{it.options.filter(o => o.required).map(o => <i key={o.name}>{o.name}</i>)}</span>
+                {it.description && <small>{it.description}</small>}
+              </span>
+              <span className="vc-cmd-from">{it.bot.username}</span>
             </button>
           </div>
         );
@@ -44,12 +55,11 @@ export function CommandPicker({ items, sel, setSel, onPick, bots = [], bot = nul
   if (!rail) return <div className="vc-mentions vc-cmd-picker" onMouseDown={e => e.preventDefault()}>{list}</div>;
   return (
     <div className="vc-mentions vc-cmd-picker has-rail" onMouseDown={e => e.preventDefault()}>
-      <div className="vc-cmd-rail" role="tablist" aria-label="Filter commands by bot (Alt + Up/Down)">
-        <button type="button" role="tab" aria-selected={!bot} ref={!bot ? railOn : null} className={`vc-cmd-rail-btn all${!bot ? ' on' : ''}`} title="All bots (Alt + Up/Down to switch)" aria-label="All bots" onClick={() => onBot(null)}><LayoutGrid size={18} /></button>
-        <span className="vc-cmd-rail-sep" />
+      <div className="vc-cmd-rail" role="tablist" aria-label="Jump to a bot's commands (Alt + Up/Down)">
+        {freq && <button type="button" role="tab" aria-selected={bot === 'freq'} ref={bot === 'freq' ? railOn : null} className={`vc-cmd-rail-btn freq${bot === 'freq' ? ' on' : ''}`} title="Frequently Used" aria-label="Frequently Used" onClick={() => jump('freq')}><Clock size={20} /></button>}
         {bots.map(b => (
-          <button type="button" role="tab" key={b.id} aria-selected={bot === b.id} ref={bot === b.id ? railOn : null} className={`vc-cmd-rail-btn${bot === b.id ? ' on' : ''}${b.online ? '' : ' off'}`} title={b.online ? b.username : `${b.username} (offline)`} aria-label={b.username} onClick={() => onBot(bot === b.id ? null : b.id)}>
-            <Avatar user={b} size={28} />
+          <button type="button" role="tab" key={b.id} aria-selected={bot === b.id} ref={bot === b.id ? railOn : null} className={`vc-cmd-rail-btn${bot === b.id ? ' on' : ''}${b.online || b.builtin ? '' : ' off'}`} title={b.online || b.builtin ? b.username : `${b.username} (offline)`} aria-label={b.username} onClick={() => jump(b.id)}>
+            <Avatar user={b} size={32} />
           </button>
         ))}
       </div>
@@ -93,13 +103,14 @@ function useChoices(o, sid, view, entry, vals, text) {
     const q = strip(text);
     const has = s => !q || String(s).toLowerCase().includes(q);
     const starts = s => String(s).toLowerCase().startsWith(q);
-    const people = () => (members || []).filter(m => has(m.username)).sort((a, b) => starts(b.username) - starts(a.username)).slice(0, 8)
-      .map(m => ({ label: `@${m.username}`, text: m.username, value: m.id, user: m }));
-    const roles = () => (detail?.roles || []).filter(r => !r.is_default && has(r.name)).slice(0, 8).map(r => ({ label: `@${r.name}`, text: r.name, value: r.rid }));
+    const people = () => (members || []).map(m => ({ m, name: personName(m, displayNameOf(m.username)) || m.username }))
+      .filter(({ m, name }) => has(m.username) || has(name)).sort((a, b) => (starts(b.m.username) || starts(b.name)) - (starts(a.m.username) || starts(a.name))).slice(0, 8)
+      .map(({ m, name }) => ({ label: name, sub: m.username, text: `@${name}`, value: m.id, user: m }));
+    const roles = () => (detail?.roles || []).filter(r => !r.is_default && has(r.name)).slice(0, 8).map(r => ({ label: `@${r.name}`, sub: 'role', text: `@${r.name}`, value: r.rid }));
     if (o.type === T.USER) return people();
     if (o.type === T.ROLE) return roles();
     if (o.type === T.MENTIONABLE) return [...people(), ...roles()].slice(0, 10);
-    if (o.type === T.CHANNEL) return (detail?.channels || []).filter(c => (o.channel_types?.length ? o.channel_types.includes(c.type === 'voice' ? 2 : 0) : c.type !== 'voice') && has(c.name)).slice(0, 10).map(c => ({ label: `#${c.name}`, text: c.name, value: c.cid }));
+    if (o.type === T.CHANNEL) return (detail?.channels || []).filter(c => (o.channel_types?.length ? o.channel_types.includes(c.type === 'voice' ? 2 : 0) : c.type !== 'voice') && has(c.name)).slice(0, 10).map(c => ({ label: `#${c.name}`, text: `#${c.name}`, value: c.cid }));
     if (o.choices?.length) return o.choices.filter(c => has(c.name)).map(c => ({ label: c.name, text: c.name, value: c.value }));
     if (o.autocomplete) return auto.map(c => ({ ...c, text: c.label }));
     return [];
@@ -110,7 +121,9 @@ function useChoices(o, sid, view, entry, vals, text) {
 const atEnd = el => el?.selectionStart == null || (el.selectionStart === el.selectionEnd && el.selectionEnd === String(el.value ?? '').length);
 const atStart = el => el?.selectionStart == null || (el.selectionStart === 0 && el.selectionEnd === 0);
 
-function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit, onBack, onNext, onPrev, onOpen, hasNext, ready, problem }) {
+const LIST_TITLE = { [T.USER]: 'Members', [T.ROLE]: 'Roles', [T.MENTIONABLE]: 'Members and roles', [T.CHANNEL]: 'Channels' };
+
+function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit, onBack, onNext, onPrev, onOpen, hasNext, ready, slot }) {
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(0);
   const picks = PICK_TYPES.includes(o.type) || o.choices?.length || o.autocomplete;
@@ -165,7 +178,7 @@ function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit
   return (
     <span className="vc-cmd-field">
       <input
-        ref={innerRef} value={field.text} placeholder={o.description} size={Math.max(6, Math.min(24, (field.text || o.description || '').length + 1))}
+        ref={innerRef} value={field.text} placeholder={o.description} className={field.picked && PICK_TYPES.includes(o.type) ? 'tok' : undefined} size={Math.max(6, Math.min(24, (field.text || o.description || '').length + 1))}
         inputMode={o.type === T.INTEGER || o.type === T.NUMBER ? 'decimal' : 'text'} enterKeyHint={ready ? 'send' : 'next'}
         maxLength={o.max_length || 6000} spellCheck={o.type === T.STRING && !picks} autoComplete="off" autoCapitalize="off"
         role={picks ? 'combobox' : undefined} aria-expanded={picks ? shown : undefined} aria-label={o.name}
@@ -173,6 +186,8 @@ function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit
         onChange={e => { type(e.target.value); setOpen(true); setSel(0); }}
         onKeyDown={e => {
           if (e.key === 'Backspace' && !e.target.value) { e.preventDefault(); onBack(); return; }
+          // a picked person / role / channel is one token: Backspace takes it out whole
+          if (e.key === 'Backspace' && field.picked && PICK_TYPES.includes(o.type) && atEnd(e.target)) { e.preventDefault(); setField({ text: '', value: '' }); setOpen(true); setSel(0); return; }
           if (shown) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setSel(x => (x + 1) % items.length); return; }
             if (e.key === 'ArrowUp') { e.preventDefault(); setSel(x => (x - 1 + items.length) % items.length); return; }
@@ -183,22 +198,21 @@ function OptionField({ o, field, setField, view, entry, vals, innerRef, onSubmit
           if (walk(e, e.target)) return;
           if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
         }} />
-      {shown && (
-        <span className="vc-cmd-sug" role="listbox" onMouseDown={e => e.preventDefault()}>
-          <span className={`vc-cmd-sug-head${problem ? ' bad' : ''}`}><b>{o.name}</b>{problem || o.description}</span>
+      {shown && slot && createPortal(
+        <div className="vc-cmd-sug" role="listbox" aria-label={o.name} onMouseDown={e => e.preventDefault()}>
+          <div className="vc-cmd-sug-head">{LIST_TITLE[o.type] || o.name}</div>
           {items.map((it, i) => (
             <button type="button" role="option" aria-selected={!field.picked && i === sel} key={`${it.label}${i}`} className={!field.picked && i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => pick(it)}>
-              {it.user && <Avatar user={it.user} size={18} />}<span>{it.label}</span>
+              {it.user && <Avatar user={it.user} size={24} />}<span>{it.label}</span>{it.sub && <small>{it.sub}</small>}
             </button>
           ))}
-        </span>
-      )}
+        </div>, slot)}
     </span>
   );
 }
 
 // the box after the fields: type part of an optional field's name, Enter / Tab puts that field in and the cursor in it
-function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, ready }) {
+function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, ready, slot }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(0);
@@ -214,7 +228,7 @@ function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, 
   return (
     <span className="vc-cmd-field vc-cmd-tail">
       <input
-        ref={innerRef} value={text} placeholder="+ option" aria-label="Add an optional field" size={Math.max(8, text.length + 1)}
+        ref={innerRef} value={text} placeholder={`+${spare.length} option${spare.length === 1 ? '' : 's'}`} aria-label="Add an optional field" size={Math.max(9, text.length + 1)}
         role="combobox" aria-expanded={shown} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint={ready ? 'send' : 'next'}
         onFocus={() => { setOpen(true); setSel(0); }} onBlur={() => setTimeout(() => { setOpen(false); setText(''); setMoved(false); }, 120)}
         onChange={e => {
@@ -237,12 +251,11 @@ function OptionTail({ spare, innerRef, onAdd, onPrev, onBack, onSubmit, onOpen, 
             if ((text.trim() || moved) && list[sel]) add(list[sel]); else onSubmit();
           }
         }} />
-      {shown && (
-        <span className="vc-cmd-sug vc-cmd-more-list" role="listbox" onMouseDown={e => e.preventDefault()}>
-          <span className="vc-cmd-sug-head"><b>Optional</b>type to filter, Enter adds it</span>
-          {list.map((o, i) => <button type="button" role="option" aria-selected={live && i === sel} key={o.name} className={live && i === sel ? 'on' : ''} onMouseEnter={() => { setSel(i); setMoved(true); }} onClick={() => add(o)}><b>{o.name}</b>{o.description && <small>{o.description}</small>}</button>)}
-        </span>
-      )}
+      {shown && slot && createPortal(
+        <div className="vc-cmd-sug vc-cmd-more-list" role="listbox" aria-label="Options" onMouseDown={e => e.preventDefault()}>
+          <div className="vc-cmd-sug-head">Options</div>
+          {list.map((o, i) => <button type="button" role="option" aria-selected={live && i === sel} key={o.name} className={live && i === sel ? 'on' : ''} onMouseEnter={() => { setSel(i); setMoved(true); }} onClick={() => add(o)}><span>{o.name}</span>{o.description && <small>{o.description}</small>}</button>)}
+        </div>, slot)}
     </span>
   );
 }
@@ -254,7 +267,8 @@ export function CommandBar({ view, entry, onCancel, onSent, submitRef, onReady }
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState(null);
   const [missing, setMissing] = useState(null); // the required field Enter / Send stopped at
-  const [listOpen, setListOpen] = useState(false);
+  const [, setListOpen] = useState(false);
+  const [slot, setSlot] = useState(null); // where the open suggestion list is drawn: a panel above the header strip
   const members = useChat(s => s.members[view.sid]);
   const detail = useChat(s => s.detail[view.sid]);
   const refs = useRef({});
@@ -339,34 +353,38 @@ export function CommandBar({ view, entry, onCancel, onSent, submitRef, onReady }
   if (submitRef) submitRef.current = submit;
   const cur = opts.find(o => o.name === active);
   const miss = opts.find(o => o.name === missing);
+  // the strip above the bar: the field being filled in (or the command) and what it's for, with the clear button
   const hint = miss
-    ? <div className="vc-cmd-hint bad" role="alert"><b>{miss.name}</b> {valueOf(miss)?.bad || `is required${miss.description ? `: ${miss.description}` : '.'}`}</div>
-    : listOpen ? null
-      : cur ? <div className="vc-cmd-hint"><b>{cur.name}</b> {cur.description}{!cur.required && <small> (optional)</small>}</div>
-        : active === TAIL ? null
-          : !opts.length && !spare.length ? <div className="vc-cmd-hint"><b>/{entry.label}</b> {entry.description} - press Enter to run it.</div> : null;
+    ? <span className="vc-cmd-hint-text" role="alert"><b>{miss.name}</b><span>{valueOf(miss)?.bad || `is required${miss.description ? `: ${miss.description}` : '.'}`}</span></span>
+    : cur ? <span className="vc-cmd-hint-text"><b>{cur.name}</b><span>{cur.description}{!cur.required && <small> (optional)</small>}</span></span>
+      : <span className="vc-cmd-hint-text"><b>/{entry.label}</b><span>{entry.description}{!opts.length && !spare.length && ' - press Enter to run it.'}</span></span>;
   return (
     <div className="vc-cmdbar" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } }}>
-      {hint}
-      <span className="vc-cmd-chip" title={`${entry.bot.username}: /${entry.label}`}><Avatar user={entry.bot} size={16} />/{entry.label}</span>
+      <div className="vc-cmd-above">
+        <div className="vc-cmd-slot" ref={setSlot} />
+        <div className={`vc-cmd-hint${miss ? ' bad' : ''}`}>
+          {hint}
+          <button type="button" className="vc-cmd-x" title="Clear this command (Esc)" aria-label="Clear this command" onMouseDown={e => e.preventDefault()} onClick={onCancel}><CircleX size={18} /></button>
+        </div>
+      </div>
+      <Avatar user={entry.bot} size={24} className="vc-cmd-ava" />
+      <span className="vc-cmd-chip" title={`${entry.bot.username}: /${entry.label}`}>/{entry.label}</span>
       {opts.map(o => (
         <label key={o.name} className={`vc-cmd-opt${active === o.name ? ' on' : ''}${missing === o.name ? ' missing' : ''}${o.required ? ' req' : ''}`} onFocus={() => setActive(o.name)} onBlur={() => setActive(a => (a === o.name ? null : a))}>
-          <span className="vc-cmd-name">{o.name}{o.required && <em aria-label="required">*</em>}</span>
+          <span className="vc-cmd-name">{o.name}{o.required && <span className="vc-cmd-sr"> (required)</span>}</span>
           <OptionField
             o={o} field={field(o)} view={view} entry={entry} vals={vals} ready={ready}
             setField={f => { setVals(v => ({ ...v, [o.name]: f })); if (missing === o.name) setMissing(null); }}
             innerRef={el => { refs.current[o.name] = el; }} onSubmit={submit} onBack={() => back(o)}
-            onNext={() => step(o.name, 1)} onPrev={() => step(o.name, -1)} hasNext={order.indexOf(o.name) < order.length - 1} onOpen={setListOpen}
-            problem={missing === o.name ? valueOf(o)?.bad || 'is required - pick one to run the command' : null} />
+            onNext={() => step(o.name, 1)} onPrev={() => step(o.name, -1)} hasNext={order.indexOf(o.name) < order.length - 1} onOpen={setListOpen} slot={slot} />
         </label>
       ))}
       {spare.length > 0 && (
         <span className={`vc-cmd-more${active === TAIL ? ' on' : ''}`} onFocus={() => setActive(TAIL)} onBlur={() => setActive(a => (a === TAIL ? null : a))}>
-          <OptionTail spare={spare} ready={ready} innerRef={el => { refs.current[TAIL] = el; }} onAdd={add} onPrev={() => step(TAIL, -1)} onBack={() => { if (order.length > 1) step(TAIL, -1); else onCancel(); }} onSubmit={submit} onOpen={setListOpen} />
+          <OptionTail spare={spare} ready={ready} innerRef={el => { refs.current[TAIL] = el; }} onAdd={add} onPrev={() => step(TAIL, -1)} onBack={() => { if (order.length > 1) step(TAIL, -1); else onCancel(); }} onSubmit={submit} onOpen={setListOpen} slot={slot} />
         </span>
       )}
       {!opts.length && !spare.length && <input ref={ghost} className="vc-cmd-ghost" aria-label={`Run /${entry.label}`} enterKeyHint="send" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } if (e.key === 'Backspace') { e.preventDefault(); onCancel(); } }} />}
-      <button type="button" className="vc-cmd-x" title="Clear this command (Esc)" aria-label="Clear this command" onClick={onCancel}><X size={15} strokeWidth={2.5} /><span>Clear</span></button>
     </div>
   );
 }
