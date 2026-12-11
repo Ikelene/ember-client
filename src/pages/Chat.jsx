@@ -705,9 +705,9 @@ function ChatPage() {
           <VoicePanel />
           <VoiceQuotaNote />
           <OutdatedNote />
-
-          <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} />
         </div>
+        {/* (under both the rail and the channel list, like Fluxer: .vc-left is a grid, chat.css) */}
+        <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} />
       </div>
       <div className="vc-scrim" onClick={closeDrawer} />
 

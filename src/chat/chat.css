@@ -23,7 +23,10 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 @media (max-width: 700px) { .vc-sign-banner { flex-wrap: wrap; } .vc-sign-banner > span { flex-basis: calc(100% - 30px); } }
 
 /* ── server rail ── */
-.vc-left { display: flex; flex: none; min-height: 0; }
+.vc-left { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; flex: none; min-height: 0; }
+.vc-left > .vc-rail { grid-row: 1; grid-column: 1; min-height: 0; }
+.vc-left > .vc-side-col { grid-row: 1; grid-column: 2; min-height: 0; }
+.vc-left > .vc-me { grid-row: 2; grid-column: 1 / -1; min-width: 0; } /* your name and status reach under the server rail too */
 .vc-rail { width: 72px; flex: none; background: #0a0a0c; border-right: 1px solid var(--border); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; }
 .vc-rail::-webkit-scrollbar { display: none; }
 .vc-rail-item { position: relative; width: 72px; display: flex; justify-content: center; flex: none; animation: vc-rail-in .55s cubic-bezier(.22, 1.2, .36, 1) both; animation-delay: calc(80ms + var(--i, 0) * 60ms); }
@@ -3270,3 +3273,19 @@ html.vc-sa-fallback { --sa-t: 28px; --sa-b: 48px; }
 .vc-big .vc-big-badge, html.vc-rounded .vc-big .vc-big-badge { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: default; }
 html.vc-light .vc-big .vc-big-badge, html.vc-rounded.vc-light .vc-big .vc-big-badge { background: none; }
 .vc-big .vc-big-badge img { width: 34px; height: 34px; }
+
+/* the rail's action buttons (create, discover, get the app): a dashed outline instead of a filled tile */
+.vc-rail-item > button:has(> .vc-srv-ico.act) { background: transparent; border: 2px dashed color-mix(in srgb, var(--dim) 60%, transparent); color: var(--dim); }
+.vc-rail-item > button:has(> .vc-srv-ico.act):hover { background: transparent; border-style: solid; border-color: var(--text); color: var(--text); }
+.vc-rail-item > button:has(> .vc-srv-ico.act) .vc-srv-ico.act { color: inherit; }
+html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act), html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act):hover { border-radius: 50%; background: transparent; }
+
+/* every other loader is the hexagon ring too (Nat 2026-12-11): the ring spinners (servers connecting, Discover, keys, a message
+   being sent), the spinning icons in busy buttons and players, and the box a GIF or picture sits in while it loads */
+html .vc-ring, html .vc .vc-ring, html .vc.still .vc-ring { border: 0 !important; border-radius: 0 !important; background: var(--vc-hex) center / contain no-repeat !important; animation: none !important; }
+.vc-ring:not(.vc-gate-ring):not(.vc-rail-ring):not(.e2-ring) { width: 16px; height: 16px; }
+.vc-queued .vc-ring { width: 13px; height: 13px; }
+.vc-rail-ring { width: 26px; height: 26px; margin: -13px 0 0 -13px; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .8)); }
+html svg.vc-spin, html svg.spin { animation: none !important; background: var(--vc-hex) center / contain no-repeat; }
+html svg.vc-spin > *, html svg.spin > * { display: none; }
+.vc-gif-wait, .vc-att-loading { background-image: var(--vc-hex) !important; background-position: center !important; background-repeat: no-repeat !important; background-size: 34px 34px !important; }
