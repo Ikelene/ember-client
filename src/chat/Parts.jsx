@@ -33,7 +33,7 @@ import { ChannelIcon, NameDecor } from './roles.jsx';
 import { P, has, useNameStyle, colorFrom } from './perms.js';
 import { LookName } from './nameLook.jsx';
 import { ServerTagChip } from './ServerTag.jsx';
-import { useNameLook } from './useLook.js';
+import { useNameLook, useLookSource } from './useLook.js';
 import { serverMenu, instanceMenu, channelMenu, userMenu, openMenu, copy } from './menus.js';
 import { apiFetch, getToken } from '../api.js';
 import { NOOKARA, instOf, isInst, normOrigin, bare } from './ids.js';
@@ -85,6 +85,8 @@ function TypingMark({ names, people, sid, cid }) {
 // Every server is one plain icon: Nookara-hosted ones (only while signed in with Nookara) first, then the servers on instances in
 // the order of the instance list. Each group is dragged within itself. An instance icon's tooltip names the server and its homeserver.
 const localRailOrder = () => { try { const v = JSON.parse(localStorage.getItem('bf_rail_order') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+// Ember opened as an installed web app (the PWA): standalone, fullscreen or minimal-ui, or iOS's home screen flag
+const installedWebApp = () => typeof matchMedia === 'function' && (['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true);
 export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }) {
 
   const servers = useChat(s => s.servers);
@@ -313,7 +315,7 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
       <RailItem title="Create a server" onClick={onCreate}><span className="vc-srv-ico act"><Plus size={22} /></span></RailItem>
       <RailItem title="Discover" active={discoverOn} onClick={onDiscover}><span className="vc-srv-ico act"><Compass size={20} /></span></RailItem>
 
-      {!isDesktopApp() && !mobileBridge() && (
+      {!isDesktopApp() && !mobileBridge() && !installedWebApp() && ( // (already installed as an app: nothing to get)
         <RailItem title="Get the Ember app" onClick={() => dialog('app-download')}><span className="vc-srv-ico act" data-app-download><Download size={20} /></span></RailItem>
       )}
     </nav>
@@ -540,7 +542,8 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
       <div className="vc-side-list" ref={listRef} onContextMenu={e => { if (canChannels && e.target === e.currentTarget) openMenu(e, [{ label: 'Create channel', icon: Plus, onClick: () => onChannel(null) }, { label: 'Create category', icon: FolderPlus, onClick: newCategory }]); }}>
         {oc && <OcStrip origin={instOf(sid)} />}
         {d.server.description && <p className="vc-side-desc">{d.server.description}</p>}
-        {groups.map(g => (g.name ? (g.list.length || canChannels || instAdmin) : (g.list.length || drag?.kind === 'channel')) && (
+        {/* a category with no channel you can see stays hidden; only people who can make channels there see it empty (Nat 2026-12-11) */}
+        {groups.map(g => (g.name ? (g.list.length || canChannels) : (g.list.length || drag?.kind === 'channel')) && (
           <div key={g.name || '-'} className={`vc-cat${drag?.kind === 'category' && drag.id === g.name ? ' dragging' : ''}`}>
             {g.name ? (
               <button type="button" className={`vc-cat-name${dropAt === `cat:${g.name}` ? ' drop-line' : ''}`} onClick={() => toggle(g.name)} onContextMenu={e => catMenu(e, g.name)}
@@ -620,6 +623,14 @@ export function NookaraConnNote({ className = '' }) {
   );
 }
 
+// a DM's name in the list as it looks in chat: their name colour, font, gradient and animation (nameLook.jsx)
+function DmName({ username }) {
+  const shown = useName({ username }) || username;
+  const color = useChat(s => { const c = s.people[username]?.color; return c && !/^#?(fff|ffffff)$/i.test(c) ? c : undefined; });
+  const who = useMemo(() => ({ username }), [username]);
+  const look = useLookSource(who);
+  return <span className="vc-dm-nm" style={color ? { color } : undefined}>{look ? <LookName user={look} color={color} hostSel=".vc-dm">{shown}</LookName> : shown}</span>;
+}
 export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
   const homeRequests = useChat(s => s.homeRequests || 0); // friend + message requests waiting, also counted on the Home rail icon
   const typing = useChat(s => s.typing);
@@ -704,7 +715,7 @@ export function HomeSidebar({ onNewDM, onNewGroup, onQuick }) {
         onContextMenu={e => (sys ? openMenu(e, [{ label: 'Open', onClick: () => go({ kind: 'dm', username: c.username }) }, 'sep', ...pinMenuItems(k)]) : userMenu(e, c.username, { onProfile: () => dispatchEvent(new CustomEvent('vc-open-big', { detail: { username: c.username, dm: true } })), extra: ['sep', ...pinMenuItems(k)] }))}
         onClick={() => go({ kind: 'dm', username: c.username })}>
         {sys ? <span className="vc-av vc-sys-av" style={{ width: 32, height: 32 }}><Logo size={18} /></span> : <Avatar user={{ username: c.username, pfp: c.pfp || people[c.username]?.pfp }} size={32} status={p?.status || 'offline'} />}
-        <span className="vc-dm-txt"><b title={sys ? undefined : tilde(fullHandle(c.username))}>{sys ? 'Nookara' : <NameText u={{ username: c.username }} fallback={c.username} />}{c.bot && <BotTag small />}</b>{!sys && subtitle(p) && <small>{subtitle(p)}</small>}</span>
+        <span className="vc-dm-txt"><b title={sys ? undefined : tilde(fullHandle(c.username))}>{sys ? 'Nookara' : <DmName username={c.username} />}{c.bot && <BotTag small />}</b>{!sys && subtitle(p) && <small>{subtitle(p)}</small>}</span>
         {!on && <TypingMark names={typersOf(typing, k)} people={people} />}
         {(c.unread > 0) && !on && <span className="vc-count">{c.unread > 99 ? '99+' : c.unread}</span>}
       </button>

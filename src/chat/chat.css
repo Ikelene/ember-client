@@ -3278,7 +3278,8 @@ html.vc-light .vc-big .vc-big-badge, html.vc-rounded.vc-light .vc-big .vc-big-ba
 .vc-rail-item > button:has(> .vc-srv-ico.act) { background: transparent; border: 2px dashed color-mix(in srgb, var(--dim) 60%, transparent); color: var(--dim); }
 .vc-rail-item > button:has(> .vc-srv-ico.act):hover { background: transparent; border-style: solid; border-color: var(--text); color: var(--text); }
 .vc-rail-item > button:has(> .vc-srv-ico.act) .vc-srv-ico.act { color: inherit; }
-html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act), html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act):hover { border-radius: 50%; background: transparent; }
+html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act) { border-radius: 50%; background: transparent; transition: border-radius .2s cubic-bezier(.2, .8, .2, 1), border-color .15s, color .15s; }
+html.vc-rounded .vc-rail-item > button:has(> .vc-srv-ico.act):hover { border-radius: calc(12px * var(--rk, 1)); background: transparent; } /* (a rounded square on hover, like the server icons) */
 
 /* every other loader is the hexagon ring too (Nat 2026-12-11): the ring spinners (servers connecting, Discover, keys, a message
    being sent), the spinning icons in busy buttons and players, and the box a GIF or picture sits in while it loads */

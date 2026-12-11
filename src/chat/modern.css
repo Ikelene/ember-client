@@ -469,3 +469,7 @@ html.vc-rounded .vc-dm-tabs > button { height: 32px; border-radius: calc(8px * v
 html.vc-rounded .vc-dm-tabs > button:hover { background: var(--m-hover); }
 html.vc-rounded .vc-dm-tabs > button[aria-selected="true"] { background: var(--m-on); color: var(--text); }
 html.vc-rounded.vc-light .vc-dm-tabs > button[aria-selected="true"] { color: #16161b; }
+
+/* rail icons are circles that turn into rounded squares when hovered or selected (Nat 2026-12-11, like Discord) */
+html.vc-rounded .vc-rail-item > button { border-radius: 50%; }
+html.vc-rounded .vc-rail-item > button:hover, html.vc-rounded .vc-rail-item.active > button { border-radius: calc(12px * var(--rk, 1)); }
