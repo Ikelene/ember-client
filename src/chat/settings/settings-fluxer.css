@@ -27,9 +27,11 @@ html.vc-rounded .bf-sd-secs > button.on::before { left: -10px; border-radius: 0;
 html.vc-rounded .bf-sd-content { padding-top: 34px; }
 html.vc-rounded .bf-sd-content > * { max-width: 880px; }
 /* a card = a section: its title is a heading above a bordered box */
-html.vc-rounded .bf-sd-content .card { background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 22px; }
+html.vc-rounded .bf-sd-content .card { position: relative; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; margin: 0 0 22px; }
 html.vc-rounded .bf-sd-content .card:has(> .card-header) ~ .card:has(> .card-header),
-html.vc-rounded .bf-sd-content .card:not(:has(> .card-header)) + .card:has(> .card-header) { margin-top: 34px; padding-top: 34px; border-top: 1px solid var(--m-line, var(--border)); }
+html.vc-rounded .bf-sd-content .card:not(:has(> .card-header)) + .card:has(> .card-header) { margin-top: 34px; padding-top: 34px; }
+html.vc-rounded .bf-sd-content .card:has(> .card-header) ~ .card:has(> .card-header)::before,
+html.vc-rounded .bf-sd-content .card:not(:has(> .card-header)) + .card:has(> .card-header)::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--m-line, var(--border)); }
 html.vc-rounded .bf-sd-content .card > .card-header { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 0 0 14px; background: none; border: 0; }
 html.vc-rounded .bf-sd-content .card > .card-header .card-title { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-size: 21px; font-weight: 700; letter-spacing: -.01em; text-transform: none; }
 html.vc-rounded .bf-sd-content .card > .card-header .card-title svg { width: 19px; height: 19px; color: var(--dim); }
