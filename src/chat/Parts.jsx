@@ -561,7 +561,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
             ) : null}
             <div className={`dd-body${closed.has(g.name) && drag?.kind !== 'channel' ? '' : ' open'}`}><div className="dd-inner">
               {g.list.map((c, i) => {
-                const on = view.cid === c.cid;
+                const on = view.cid === c.cid && !membersOn; // (the Members page covers the channel: nothing else lit)
                 const muted = effectiveNotify(c.cid, sid).muted;
                 const un = !on && !muted && (c.unread || unread[`c:${c.cid}`] || hidden[c.cid]?.unread);
                 const pings = on ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0) + (hidden[c.cid]?.pings || 0);

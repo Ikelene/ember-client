@@ -59,7 +59,8 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   const fold = id => setShut(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); shutSecs = [...n]; return n; });
   // your personal emojis (personal.js): in the composer's picker only (an Ember server only takes its own emojis as reactions)
   const personalAll = useChat(s => s.personalEmojis?.list);
-  const personal = reactionSid === undefined ? personalAll || [] : [];
+  // (reactions on an Ember server take every emoji too since 2026-12-11: other servers' and personal ones need Use external emojis)
+  const personal = personalAll || [];
   const stickers = useChat(s => (stickerSid ? s.stickers?.[stickerSid]?.list : null));
   useEffect(() => { if (!getState().personalEmojis) loadPersonalEmojis(); }, []);
   useEffect(() => { if (stickerSid) loadStickers(stickerSid); }, [stickerSid]);
@@ -68,7 +69,8 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   const stickerTab = !!(stickerSid || onPersonalSticker);
   const [hover, setHover] = useState(null);
   const allCustom = useChat(s => s.emojis);
-  const custom = useMemo(() => (personalOnly ? [] : reactionSid === undefined ? allCustom : (allCustom || []).filter(s => s.sid === reactionSid)), [allCustom, reactionSid, personalOnly]);
+  // (on an Ember server its own emojis come first)
+  const custom = useMemo(() => (personalOnly ? [] : reactionSid === undefined ? allCustom : [...(allCustom || []).filter(s => s.sid === reactionSid), ...(allCustom || []).filter(s => s.sid !== reactionSid)]), [allCustom, reactionSid, personalOnly]);
   const box = useRef(null);
   const scroller = useRef(null);
   useEffect(() => { if (!data) loadData().then(setData); if (!getState().emojis) loadEmojis(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,7 +99,7 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
     if (!allCustom || !personalAll) return null;
     return new Set([...personalAll.map(e => e.eid), ...allCustom.flatMap(s => s.emojis.map(e => e.eid))]);
   }, [allCustom, personalAll]);
-  const rec = recents().filter(r => !r.c || (personalOnly ? personal.some(e => e.eid === r.c.eid) : (!known || known.has(r.c.eid)) && (reactionSid === undefined || (custom || []).some(s => s.emojis.some(e => e.eid === r.c.eid)))));
+  const rec = recents().filter(r => !r.c || (personalOnly ? personal.some(e => e.eid === r.c.eid) : (!known || known.has(r.c.eid)) && (reactionSid === undefined || personal.some(e => e.eid === r.c.eid) || (custom || []).some(s => s.emojis.some(e => e.eid === r.c.eid)))));
   const cell = (e, c) => (c
     ? <button type="button" key={e.eid} className="vc-em" onClick={() => pickCustom(e)} onContextMenu={ev => { const items = emojiMenuItems(e); if (items.length) openMenu(ev, items); else ev.preventDefault(); }} onMouseEnter={() => setHover({ name: `:${e.name}:`, img: e.url, sub: e.server })}><img src={e.url} alt={e.name} loading="lazy" /></button>
     : <button type="button" key={e[0]} className="vc-em" onClick={() => pickUni(e)} onMouseEnter={() => setHover({ name: `:${shortName(e)}:`, char: e[0] })}><Twemoji char={e[0]} className="vc-em-tw" lazy /></button>);

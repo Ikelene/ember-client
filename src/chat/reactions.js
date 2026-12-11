@@ -28,7 +28,21 @@ export function customInfo(emoji, sid, groups = getState().emojis) {
   return (groups || []).filter(s => any || s.sid === sid).flatMap(s => s.emojis).find(e => e.eid === eid) || (any ? getState().personalEmojis?.list?.find(e => e.eid === eid) : undefined);
 }
 
-const ERR = { too_many_reactions: 'That message has as many different reactions as it can (20).', unknown_emoji: "That emoji can't be used as a reaction." };
+const ERR = { too_many_reactions: 'That message has as many different reactions as it can (20).', unknown_emoji: "That emoji can't be used as a reaction.", no_external_emojis: "You can't use emojis from other servers here." };
+
+// a custom emoji's name and picture, sent along with a reaction so an Ember server can show another server's (or a personal)
+// emoji it doesn't have itself (ember-server foreignReaction). Its own emojis ignore it.
+function emojiCard(emoji) {
+  const eid = customId(emoji);
+  if (!eid) return undefined;
+  const st = getState();
+  const e = (st.emojis || []).flatMap(s => s.emojis || []).find(x => x.eid === eid) || st.personalEmojis?.list?.find(x => x.eid === eid);
+  const raw = e?.url || st.emojiUrls?.[eid];
+  if (!raw) return undefined;
+  let url; try { url = new URL(raw, 'https://nookara.cc').href; } catch { return undefined; }
+  const name = e?.name || CUSTOM.exec(emoji)?.[2];
+  return name ? { name, url, animated: !!(e?.animated ?? CUSTOM.exec(emoji)?.[1]) } : undefined;
+}
 
 export async function setReaction(id, emoji, on, inst) {
   const account = accountOf(inst);
@@ -39,7 +53,8 @@ export async function setReaction(id, emoji, on, inst) {
   const out = on && inst && timedOutIn((v => (v && instOf(v) === inst ? v : serverOfInst(getState().servers, inst, { communitySid: getState().instances.find(i => i.origin === inst)?.community?.sid })?.sid))(getState().view.sid)); // (the server on screen, when the homeserver has several)
   if (out) { toast(`You're timed out until ${untilText(out)} - no reactions until then.`); return; }
   try {
-    await apiFetch(`${base}/reactions/${encodeURIComponent(inst ? stableKey(emoji) : c && !nookaraOnly ? c[3] : emoji)}`, { method: on ? 'PUT' : 'DELETE', inst });
+    const card = on && inst && !isOc(inst) ? emojiCard(emoji) : undefined;
+    await apiFetch(`${base}/reactions/${encodeURIComponent(inst ? stableKey(emoji) : c && !nookaraOnly ? c[3] : emoji)}`, { method: on ? 'PUT' : 'DELETE', inst, ...(card ? { body: JSON.stringify(card) } : {}) });
     if (on) recordReaction(account, inst ? stableKey(emoji) : emoji);
     return true;
   } catch (e) { toast(ERR[e.message] || errorText(e.message)); return false; }
