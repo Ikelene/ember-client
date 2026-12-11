@@ -3867,6 +3867,19 @@ export async function loadNotify() {
   const d = await apiFetch('/chat/notify').catch(() => null);
   if (d) set(s => ({ notify: { ...Object.fromEntries(Object.entries(s.notify).filter(([k]) => isInst(k))), ...d.notify } }));
 }
+// Mutes and notification settings live on your account (Nookara, or the homeserver), but an open Ember only read them when it
+// started: muting on your phone left the desktop unmuted until a reload (Nat 2026-12-10). Coming back to Ember reads them again.
+let notifyAt = 0;
+async function refreshNotify() {
+  if (document.visibilityState !== 'visible' || Date.now() - notifyAt < 15000) return;
+  notifyAt = Date.now();
+  if (state.signedIn) loadNotify();
+  for (const i of state.instances || []) {
+    if (i.status !== 'open') continue;
+    apiFetch('/chat/notify', { inst: i.origin }).then(d => { if (d?.notify) set(s => ({ notify: { ...s.notify, ...d.notify } })); }, () => {});
+  }
+}
+if (typeof window !== 'undefined') { addEventListener('focus', refreshNotify); document.addEventListener('visibilitychange', refreshNotify); }
 export function notifyOf(target) { return state.notify[target] || { level: null, muted_until: null, push: true }; }
 export async function setNotify(target, patch) {
   try {

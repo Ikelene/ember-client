@@ -16,7 +16,7 @@ import {
 
 import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
-import { inviteLinkFor, fullHandle, nookaraDomain } from './store.js';
+import { inviteLinkFor, fullHandle, nookaraDomain, setMenu as setCtxMenu } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
 import { nameClashes } from './memberHomes.js';
 import { OcChip, OcIcon } from './oc/OcMark.jsx';
@@ -187,6 +187,11 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
         if (!far) return;
         p.active = true; dragId.current = p.id;
       }
+      if (p.touch && !p.moved) {
+        // the hold already opened the server's menu: a finger that then really moves (not just jitter) drags instead
+        if (Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) <= 12) { e.preventDefault(); return; }
+        setCtxMenu(null);
+      }
       p.moved = true;
       e.preventDefault();
       // a copy of the icon follows the pointer; the list makes room for it as it goes (the real item is the gap)
@@ -215,8 +220,8 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
       p.ghost?.remove();
       if (!p.active) return;
       swallowClick.current = true; setTimeout(() => { swallowClick.current = false; }, 0);
-      // a finger held but never moved: that was a long-press, so open the server's menu as it would have
-      if (p.touch && !p.moved) { dragId.current = null; setDrag(null); p.el?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y })); return; }
+      // a finger held but never moved: the menu the hold opened stays open
+      if (p.touch && !p.moved) { dragId.current = null; setDrag(null); return; }
       const t = e.type === 'pointerup' ? p.last : null; // where the gap was last shown
       if (t && t.over !== p.id) { dragId.current = p.id; dropRef.current(t.over, t.after); } else { dragId.current = null; setDrag(null); }
     };
@@ -245,11 +250,12 @@ export function Rail({ onDiscover, onAddInstance, onCreate, discoverOn = false }
       if (e.button !== 0) return;
       const touch = e.pointerType !== 'mouse';
       const p = { id, x: e.clientX, y: e.clientY, pointer: e.pointerId, touch, active: false, el: e.currentTarget };
-      if (touch) p.timer = setTimeout(() => { if (press.current === p) { p.active = true; dragId.current = id; setDrag({ id }); navigator.vibrate?.(15); } }, 350);
+      // a finger held still: the server's menu opens right away (as on Discord); moving the finger from there drags the server
+      if (touch) p.timer = setTimeout(() => { if (press.current === p) { p.active = true; dragId.current = id; navigator.vibrate?.(15); p.el?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y })); } }, 400);
       press.current = p;
     },
     onClickCapture: e => { if (swallowClick.current) { e.stopPropagation(); e.preventDefault(); } },
-    onContextMenuCapture: e => { if (press.current?.touch && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, // (the long-press menu opens on release instead, unless it became a drag)
+    onContextMenuCapture: e => { if (press.current?.touch && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, // (the browser's own long-press: the hold above opens the menu itself)
 
     onDragStart: e => e.preventDefault(), // (no native drag of the icon image)
     cls: drag?.id === id ? ' dragging' : '',
