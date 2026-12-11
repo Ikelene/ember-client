@@ -25,6 +25,8 @@ import { isHiddenInviteLine } from './inviteLink.js';
 import { highlight } from './codeColors.js';
 import { VID, AUD, VUP, OUT_VID, OUT_AUD, NOOKARA_FILE, TEMP_FILE, inLinks } from './uploadLinks.js'; // account uploads also live on cdn.nookara.cc (/uploads/ only)
 import { TEMP_HOST } from '../compat.js';
+import { themeRef } from './themeShare.js';
+import { Palette as ThemeIcon } from 'lucide-react';
 
 const IMG = /^https:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?(#\S*)?$/i;
 // Files sent in DMs live on Nookara: temporary storage (/t/<id>/<name>, or cdn.nookara.cc/temp/<id>/<name>, the name is in the path) or account storage
@@ -241,7 +243,7 @@ const RULES = [
   )],
   // <link>: without its brackets when it's a pill (originChats writes them like that)
   [/<(https?:\/\/[^\s<>]+)>/, (m, ctx, k) => { const link = ctx?.bio ? null : parseEmberLink(m[1]); return link ? <EmberLinkPill key={k} href={m[1]} link={link} ctx={ctx} /> : <span key={k}>&lt;{format(m[1], ctx, k)}&gt;</span>; }],
-  [URL_RE, (m, ctx, k) => (ctx?.bio ? null : parseEmberLink(m[0])) ? <EmberLinkPill key={k} href={m[0]} link={parseEmberLink(m[0])} ctx={ctx} /> : <a key={k} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" onClick={e => { if (inAppLink(m[0], ctx, e.currentTarget)) e.preventDefault(); }}>{m[0]}</a>],
+  [URL_RE, (m, ctx, k) => themeRef(m[0]) ? <a key={k} href={m[0]} className="vc-theme-link" title="A shared Ember theme" onClick={e => { e.preventDefault(); dispatchEvent(new CustomEvent('vc-theme-open', { detail: { code: themeRef(m[0]), by: '' } })); }}><ThemeIcon size={13} />Ember theme</a> : (ctx?.bio ? null : parseEmberLink(m[0])) ? <EmberLinkPill key={k} href={m[0]} link={parseEmberLink(m[0])} ctx={ctx} /> : <a key={k} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" onClick={e => { if (inAppLink(m[0], ctx, e.currentTarget)) e.preventDefault(); }}>{m[0]}</a>],
   // plain @name / #name: only in messages from before tokens (and bios); anywhere else it's just text. The lines that say who joined
   // have @name@home for somebody from another homeserver: one mention, shown as @name~home
   [LEGACY_MENTION, (m, ctx, k) => {
@@ -419,6 +421,7 @@ export function elapsed(since) {
 // links to Ember / profiles open right here instead of a new page
 export function inAppLink(href, ctx, el) {
   let u;
+  if (themeRef(href)) { dispatchEvent(new CustomEvent('vc-theme-open', { detail: { code: themeRef(href), by: '' } })); return true; } // a shared theme (ThemeShare.jsx)
   try { u = new URL(href, location.href); } catch { return false; }
   const oc = parseEmberLink(href);
   if (oc?.oc) { openOcPlace(oc); return true; }

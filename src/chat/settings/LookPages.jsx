@@ -1,10 +1,14 @@
 // Settings pages for how Ember looks (Modern only: Theme, Text & layout) and two that work in both looks (Blocking, and the
 // per-server notification levels shown on the Notifications page). Appearance lives in look.js (per device).
 import { useEffect, useRef, useState } from 'react';
-import { Palette, Type, ShieldOff, Bell, Trash2, Upload, MessageCircle, Server, Check, RotateCcw, UserX } from 'lucide-react';
+import { Palette, Type, ShieldOff, Bell, Trash2, Upload, MessageCircle, Server, Check, RotateCcw, UserX, Link2, Copy, Code2, Share2 } from 'lucide-react';
 import { SettingsPage, SCard, SRow, OptionCards, Switch, ResetButton, PreviewArea } from './ui.jsx';
 import { usePv } from './usePv.js';
-import { setLook, resetLook, THEMES, FONTS, setCustomFont, hasCustomFont, DEFAULT_LOOK } from '../look.js';
+import { setLook, resetLook, THEMES, FONTS, setCustomFont, hasCustomFont, DEFAULT_LOOK, getImports, setImportOn, removeImport, subscribeLook } from '../look.js';
+import { useSyncExternalStore } from 'react';
+import { packTheme, encodeTheme, themeLink, colorsFromPixels, wallOk, CSS_MAX } from '../themeShare.js';
+import { ThemePreview } from '../ThemeShare.jsx';
+import { uploadMedia, errorText } from '../store.js';
 import { useChat, setNotify, notifyOf, toggleBlock, toast, ask, saveSettings } from '../store.js';
 import { ServerIcon } from '../ServerIcon.jsx';
 import { Avatar } from '../Profile.jsx';
@@ -52,9 +56,11 @@ function ColorField({ label, value, fallback, onChange }) {
 export function ThemePage() {
   const L = useLook();
   const t = THEMES[L.theme] || THEMES.dark;
+  const imp = useSyncExternalStore(subscribeLook, getImports).find(x => x.on);
   return (
-    <SettingsPage icon={Palette} title="Theme" sub="Colours and corners. Saved on this device, Modern look only.">
+    <SettingsPage icon={Palette} title="Theme" sub="Colours, corners, a background and your own CSS. Saved on this device, Modern look only.">
       <MiniChat />
+      {imp && <p className="cs-note">The imported theme <b>{imp.t.name}</b> is on, so it's what you see. Your own settings below come back when you switch it off (Imported themes, further down).</p>}
       <SCard title="Choose a theme" target="theme">
         <div className="lp-themes">
           {Object.entries(THEMES).map(([k, th]) => (
@@ -93,8 +99,157 @@ export function ThemePage() {
       <SCard title="Mention highlight colour" sub="The colour of messages that mention you. Leave it empty for the default red." target="mention">
         <ColorField label="Highlight" value={L.mention} fallback="#b3202a" onChange={v => setLook({ mention: v })} />
       </SCard>
-      <ResetButton onClick={() => { resetLook(['theme', 'bg', 'panel', 'text', 'accent', 'radius', 'mention']); }} />
+      <BackgroundCard L={L} />
+      <QuickCss L={L} />
+      <ShareTheme L={L} />
+      <ImportedThemes />
+      <ResetButton onClick={() => { resetLook(['theme', 'bg', 'panel', 'text', 'accent', 'radius', 'mention', 'wall', 'wallBlur', 'wallFade', 'wallPick', 'wallColors', 'css']); }} />
     </SettingsPage>
+  );
+}
+
+// ── Background picture, Quick CSS, sharing and imported themes (Ikelene 2026-12-11; themeShare.js, look.js) ──
+// a picture's colours: drawn small, then colorsFromPixels. src: a File/Blob, or a link (only works where the site allows it)
+async function pictureColors(src) {
+  try {
+    let bmp;
+    if (src instanceof Blob) bmp = await createImageBitmap(src);
+    else {
+      const img = new Image(); img.crossOrigin = 'anonymous'; img.src = src;
+      await img.decode(); bmp = img;
+    }
+    const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0, 48, 48);
+    return colorsFromPixels(g.getImageData(0, 0, 48, 48).data);
+  } catch { return null; }
+}
+
+function Slider({ label, value, min, max, unit, onChange }) {
+  return (
+    <label className="lp-slider"><span>{label}</span>
+      <input type="range" min={min} max={max} value={value} onChange={e => onChange(Number(e.target.value))} />
+      <output>{value}{unit}</output>
+    </label>
+  );
+}
+
+function BackgroundCard({ L }) {
+  const file = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [url, setUrl] = useState('');
+  async function upload(f) {
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Pick a picture (PNG, JPG, WebP or GIF).'); return; }
+    if (f.size > 25 * 1024 * 1024) { toast('That picture is over 25 MB.'); return; }
+    setBusy(true);
+    try {
+      const [att, colors] = await Promise.all([uploadMedia(f), pictureColors(f)]);
+      if (!att?.url) throw new Error('upload_failed');
+      setLook({ wall: att.url, wallColors: colors });
+      toast('Background set. It was saved to your Saved Media.');
+    } catch (e) { toast(errorText(e.message)); } finally { setBusy(false); if (file.current) file.current.value = ''; }
+  }
+  async function useLink() {
+    const u = url.trim();
+    if (!wallOk(u, { own: true })) { toast('Paste an https:// link to a picture.'); return; }
+    setBusy(true);
+    const colors = await pictureColors(u);
+    setLook({ wall: u, wallColors: colors });
+    setUrl(''); setBusy(false);
+    if (!colors && L.wallPick) toast("That site doesn't let Ember read the picture's colours. Upload it instead to use them.");
+  }
+  const c = L.wallColors;
+  return (
+    <SCard title="Background" sub="A picture behind Ember, in both chat styles. Blur it and fade Ember's own colours over it so text stays easy to read." target="bg">
+      <div className="lp-wall">
+        <div className="lp-wall-pic">{L.wall ? <img src={L.wall} alt="" style={{ filter: `blur(${Math.round((L.wallBlur || 0) / 3)}px)` }} /> : <span>No background</span>}</div>
+        <div>
+          <div className="lp-wall-btns">
+            <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} />
+            <button type="button" className="btn btn-surface btn-sm" disabled={busy} onClick={() => file.current?.click()}><Upload size={14} /> {busy ? 'Working...' : L.wall ? 'Change picture' : 'Upload a picture'}</button>
+            {L.wall && <button type="button" className="btn btn-surface btn-sm" onClick={() => setLook({ wall: '', wallColors: null, wallPick: false })}><Trash2 size={14} /> Remove</button>}
+          </div>
+          <div className="lp-wall-url">
+            <input className="form-input" placeholder="or paste a picture link (https://...)" value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') useLink(); }} />
+            <button type="button" className="btn btn-surface btn-sm" disabled={busy || !url.trim()} onClick={useLink}><Link2 size={14} /> Use</button>
+          </div>
+          {L.wall && <>
+            <Slider label="Blur" value={L.wallBlur ?? 8} min={0} max={40} unit="px" onChange={v => setLook({ wallBlur: v })} />
+            <Slider label="Fade" value={L.wallFade ?? 70} min={0} max={100} unit="%" onChange={v => setLook({ wallFade: v })} />
+          </>}
+        </div>
+      </div>
+      {L.wall && (
+        <SRow title="Colours from the picture" sub={c ? "Ember's background, panels, text and accent are picked from it (your custom colours above still win)." : "Couldn't read this picture's colours (its site doesn't allow it). Upload the picture to use them."}>
+          <Switch on={!!L.wallPick && !!c} label="Colours from the picture" onChange={v => setLook({ wallPick: v && !!c })} />
+        </SRow>
+      )}
+      {L.wall && L.wallPick && c && <div className="lp-picked">Picked: {[c.app, c.raised, c.accent].map(x => <i key={x} style={{ background: x }} title={x} />)}</div>}
+    </SCard>
+  );
+}
+
+function QuickCss({ L }) {
+  const [css, setCss] = useState(L.css || '');
+  useEffect(() => { setCss(L.css || ''); }, [L.css]);
+  useEffect(() => {
+    if (css === (L.css || '')) return undefined;
+    const t = setTimeout(() => setLook({ css }), 350);
+    return () => clearTimeout(t);
+  }, [css]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <SCard title="Quick CSS" sub="Your own CSS, put on top of Ember as you type. Saved on this device and shared with your theme. If something breaks, clear it here." target="css">
+      <textarea className="lp-css" spellCheck={false} value={css} maxLength={CSS_MAX} placeholder={'/* for example */\n.vc-msg-name { letter-spacing: .02em; }\n.vc-chan-head { backdrop-filter: blur(12px); }'}
+        onChange={e => setCss(e.target.value)} onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); const el = e.currentTarget; const a = el.selectionStart; const v = `${css.slice(0, a)}  ${css.slice(el.selectionEnd)}`; setCss(v); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = a + 2; }); } }} aria-label="Quick CSS" />
+      <div className="lp-css-foot"><span><Code2 size={12} /> {css.length} / {CSS_MAX}</span>{css && <button type="button" className="btn btn-surface btn-sm" onClick={() => { setCss(''); setLook({ css: '' }); }}>Clear</button>}</div>
+    </SCard>
+  );
+}
+
+function ShareTheme({ L }) {
+  const [name, setName] = useState('My theme');
+  const [link, setLink] = useState('');
+  useEffect(() => { setLink(''); }, [L]);
+  const t = packTheme(L, name);
+  const outside = L.wall && !wallOk(L.wall);
+  async function make() {
+    const l = themeLink(await encodeTheme(t));
+    setLink(l);
+    try { await navigator.clipboard.writeText(l); toast('Theme link copied. Send it to someone in Ember and it shows as a theme card.'); } catch { /* the box below has it */ }
+  }
+  return (
+    <SCard title="Share your theme" sub="Makes a link with your theme in it: colours, corners, background, blur, fade and Quick CSS. In Ember it shows as a card with an Import button." target="theme">
+      <ThemePreview t={t} />
+      <div className="lp-share">
+        <input className="form-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} aria-label="Theme name" placeholder="Theme name" />
+        <button type="button" className="btn btn-primary btn-sm" onClick={make}><Share2 size={14} /> Make a link</button>
+      </div>
+      {outside && <p className="cs-note">Your background is a link to another site, so people who import this get the theme without it. Upload the picture instead to share it.</p>}
+      {link && <div className="lp-share" style={{ marginTop: 8 }}>
+        <input className="form-input" readOnly value={link} onFocus={e => e.target.select()} aria-label="Theme link" />
+        <button type="button" className="btn btn-surface btn-sm" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Copied.')).catch(() => {})}><Copy size={14} /> Copy</button>
+      </div>}
+      {link.length > 3800 && <p className="cs-note">This link is long (mostly the Quick CSS), so it may be too long for one message.</p>}
+    </SCard>
+  );
+}
+
+function ImportedThemes() {
+  const list = useSyncExternalStore(subscribeLook, getImports);
+  if (!list.length) return null;
+  return (
+    <SCard title="Imported themes" sub="Themes from links. One can be on at a time: while it is, it stands in for your own theme above, which comes back as soon as you switch it off." target="theme">
+      <div className="lp-imports">
+        {list.map(x => (
+          <div className="lp-import" key={x.id}>
+            <div className="lp-import-txt"><b>{x.t.name}</b><span>{x.by ? `From ${x.by} · ` : ''}{new Date(x.at).toLocaleDateString()}{x.t.css ? ' · has CSS' : ''}{x.t.wall ? ' · background' : ''}</span></div>
+            <Switch on={x.on} label={`Use ${x.t.name}`} onChange={v => setImportOn(x.id, v)} />
+            <button type="button" className="btn btn-surface btn-sm" title="Remove this theme" aria-label={`Remove ${x.t.name}`} onClick={() => removeImport(x.id)}><Trash2 size={14} /></button>
+          </div>
+        ))}
+      </div>
+    </SCard>
   );
 }
 

@@ -64,7 +64,7 @@ export function lookProps(look, color) {
     style['--nk-glow'] = look.gradient.stops[0];
     style['--nk-glow2'] = look.gradient.stops[look.gradient.stops.length - 1];
     const s = look.gradient.stops;
-    style['--nk-slide'] = `linear-gradient(90deg, ${[...s, ...s, s[0]].join(', ')})`;
+    style['--nk-slide'] = `linear-gradient(90deg, ${[...s, ...s.slice(0, -1).reverse()].join(', ')})`; // there and back: loops without a jump
   }
   if (look.effect) cls.push(`nk-fx-${look.effect}`);
   return { className: cls.join(' '), style, 'data-font': look.font ? look.font.family : undefined };

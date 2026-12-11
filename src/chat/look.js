@@ -2,6 +2,7 @@
 // applyLook() writes them onto <html> (CSS variables + a few classes) while Modern is on, and clears them in Classic, which
 // always looks exactly as it did. A few behaviour settings (blocked messages, client icons) apply in both looks.
 import { syncAccentInk } from '../accentInk.js';
+import { THEME_KEYS } from './themeShare.js';
 const KEY = 'bf_look';
 const BG_KEY = 'bf_look_bg';     // background image (data URL), kept apart because it's big
 const FONT_KEY = 'bf_look_font'; // a custom .ttf (data URL)
@@ -44,7 +45,48 @@ export const DEFAULT_LOOK = {
   radius: 'small', textSize: 15.5, font: 'manrope', density: 'compact', emoji: 'default', hideScroll: false, // (small / compact since 2026-12-08, emoji back to Medium 2026-12-09)
   recentPosters: true, clientIcons: true, blocked: 'button',
   msgStyle: 'ember', // 'ember' (rows, as always) or 'bubbles' (chat bubbles, yours on the right): Settings > Design. Ikelene 2026-12-09
+  // Theme > Background (2026-12-11): a picture behind Ember (a Saved Media upload or any https link), how blurred (px) and how
+  // much of the app's own colour covers it (%), and wallPick: the UI colours come from the picture (wallColors, worked out once
+  // when it's picked, so a shared theme brings them along). css: Theme > Quick CSS, put on the page as it is
+  wall: '', wallBlur: 8, wallFade: 70, wallPick: false, wallColors: null, css: '',
 };
+
+// ── imported themes (themeShare.js): kept per device, at most one on at a time. While one is on, everything a theme
+// carries (THEME_KEYS) comes from it instead of your own settings, which stay as they were underneath ──
+const IMPORTS_KEY = 'bf_look_imports';
+let imports = null;
+export function getImports() {
+  if (imports) return imports;
+  try { imports = JSON.parse(localStorage.getItem(IMPORTS_KEY) || '[]'); } catch { imports = []; }
+  if (!Array.isArray(imports)) imports = [];
+  return imports;
+}
+function saveImports(list) {
+  imports = list;
+  try { localStorage.setItem(IMPORTS_KEY, JSON.stringify(list)); } catch { /* private mode */ }
+  applyLook();
+  subs.forEach(f => f(getLook()));
+}
+// t: a cleaned theme (cleanTheme); by: who shared it. The same theme again (same name and look) is switched on, not added twice
+export function addImport(t, by = '') {
+  const same = getImports().find(x => JSON.stringify(x.t) === JSON.stringify(t));
+  const id = same?.id || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const rest = getImports().filter(x => x.id !== id).map(x => ({ ...x, on: false }));
+  saveImports([{ id, t, by: String(by || '').slice(0, 64), at: same?.at || Date.now(), on: true }, ...rest].slice(0, 30));
+  return id;
+}
+export const setImportOn = (id, on) => saveImports(getImports().map(x => ({ ...x, on: x.id === id ? !!on : on ? false : x.on })));
+export const removeImport = id => saveImports(getImports().filter(x => x.id !== id));
+export const activeImport = () => getImports().find(x => x.on) || null;
+// what's on screen: your own look, or with an imported theme on, the theme's part from it (what it leaves out: the defaults)
+export function effectiveLook() {
+  const L = getLook();
+  const on = activeImport();
+  if (!on) return L;
+  const out = { ...L };
+  for (const k of THEME_KEYS) out[k] = on.t[k] !== undefined ? on.t[k] : DEFAULT_LOOK[k];
+  return out;
+}
 
 const subs = new Set();
 let cache = null;
@@ -102,7 +144,7 @@ function loadCustomFont() {
   loadedFont.load().then(f => document.fonts.add(f)).catch(() => { loadedFont = null; });
 }
 
-const VARS = ['--m-app', '--m-side', '--m-main', '--m-raised', '--m-hover', '--m-on', '--m-text-color', '--rk', '--m-text', '--m-emoji', '--m-jumbo', '--m-gap-msg', '--m-font', '--m-fw', '--m-mention', '--m-bgimg'];
+const VARS = ['--m-app', '--m-side', '--m-main', '--m-raised', '--m-hover', '--m-on', '--m-text-color', '--rk', '--m-text', '--m-emoji', '--m-jumbo', '--m-gap-msg', '--m-font', '--m-fw', '--m-mention', '--m-bgimg', '--m-wall', '--m-wall-blur'];
 const hexOk = v => /^#[0-9a-f]{6}$/i.test(v || '');
 const mix = (a, b, p) => `color-mix(in srgb, ${a} ${100 - p}%, ${b} ${p}%)`;
 export function applyLook() { writeLook(); syncAccentInk(); }
@@ -110,27 +152,33 @@ function writeLook() {
   const root = document.documentElement;
   const body = document.body;
   const modern = root.classList.contains('vc-rounded');
-  const L = getLook();
+  const L = effectiveLook();
+  // Quick CSS (your own, or an imported theme's, which was made safe when it came in): both looks
+  let userCss = document.getElementById('vc-user-css');
+  if (L.css && !userCss) { userCss = document.createElement('style'); userCss.id = 'vc-user-css'; document.head.appendChild(userCss); }
+  if (userCss && userCss.textContent !== (L.css || '')) userCss.textContent = L.css || '';
   // behaviour, both looks
   root.classList.toggle('vc-no-client-icons', !L.clientIcons);
   root.classList.toggle('vc-bubbles', L.msgStyle === 'bubbles');
   if (!modern) {
     VARS.forEach(v => root.style.removeProperty(v));
     body?.style.removeProperty('--accent'); body?.style.removeProperty('--accent-dim');
-    root.classList.remove('vc-hide-scroll', 'vc-recent-off', 'vc-has-bgimg', 'vc-light');
+    root.classList.remove('vc-hide-scroll', 'vc-recent-off', 'vc-has-bgimg', 'vc-light', 'vc-has-wall');
     return;
   }
   const t = THEMES[L.theme] || THEMES.dark;
-  const app = hexOk(L.bg) ? L.bg : t.app;
-  const panel = hexOk(L.panel) ? L.panel : t.raised;
+  // colours picked from the background picture stand in for the theme's own (your custom ones still win)
+  const wc = L.wall && L.wallPick && L.wallColors && hexOk(L.wallColors.app) ? L.wallColors : null;
+  const app = hexOk(L.bg) ? L.bg : wc ? wc.app : t.app;
+  const panel = hexOk(L.panel) ? L.panel : wc ? wc.raised : t.raised;
   const set = (k, v) => root.style.setProperty(k, v);
   set('--m-app', app);
-  set('--m-side', hexOk(L.bg) ? mix(app, '#ffffff', 4) : t.side);
-  set('--m-main', hexOk(L.bg) ? mix(app, '#ffffff', 6) : t.main);
+  set('--m-side', hexOk(L.bg) || wc ? mix(app, '#ffffff', 4) : t.side);
+  set('--m-main', hexOk(L.bg) || wc ? mix(app, '#ffffff', 6) : t.main);
   set('--m-raised', panel);
   set('--m-hover', hexOk(L.panel) ? mix(panel, '#ffffff', 3) : t.hover);
   set('--m-on', hexOk(L.panel) ? mix(panel, '#ffffff', 9) : t.on);
-  set('--m-text-color', hexOk(L.text) ? L.text : t.text);
+  set('--m-text-color', hexOk(L.text) ? L.text : wc && hexOk(wc.text) ? wc.text : t.text);
   set('--rk', String(RADIUS[L.radius] ?? 0.5));
   set('--m-text', `${Math.min(22, Math.max(12, Number(L.textSize) || 15.5))}px`);
   // emojis grow and shrink with the message text size too (Ikelene 2026-11-14), on top of their own small / default / large
@@ -144,7 +192,7 @@ function writeLook() {
   set('--m-fw', String(font.weight || 400));
   set('--m-mention', hexOk(L.mention) ? L.mention : 'var(--m-ping)');
   // white unless you pick one (or a theme brings its own); 'profile' = your Nookara profile colour, as it used to be (Ikelene 2026-12-08)
-  const accent = L.accent === 'profile' ? '' : hexOk(L.accent) ? L.accent : t.accent || '#ffffff';
+  const accent = L.accent === 'profile' ? '' : hexOk(L.accent) ? L.accent : wc ? wc.accent : t.accent || '#ffffff';
   if (accent && body) {
     const n = parseInt(accent.slice(1), 16);
     body.style.setProperty('--accent', accent);
@@ -154,6 +202,18 @@ function writeLook() {
   if (getBgImage()) setBgImage('');
   root.style.removeProperty('--m-bgimg');
   root.classList.remove('vc-has-bgimg');
+  // the background picture: behind everything (theme-wall.css), the app's own colours laid over it, see-through by wallFade
+  const wall = typeof L.wall === 'string' && /^https:\/\//i.test(L.wall) ? L.wall : '';
+  root.classList.toggle('vc-has-wall', !!wall);
+  if (wall) {
+    const fade = Math.min(100, Math.max(0, Number(L.wallFade ?? 70)));
+    const clear = c => `color-mix(in srgb, ${c} ${fade}%, transparent)`;
+    set('--m-wall', `url("${wall.replace(/["\\\n]/g, '')}")`);
+    set('--m-wall-blur', `${Math.min(40, Math.max(0, Number(L.wallBlur) || 0))}px`);
+    set('--m-app', clear(app));
+    set('--m-side', clear(hexOk(L.bg) || wc ? mix(app, '#ffffff', 4) : t.side));
+    set('--m-main', clear(hexOk(L.bg) || wc ? mix(app, '#ffffff', 6) : t.main));
+  } else { root.style.removeProperty('--m-wall'); root.style.removeProperty('--m-wall-blur'); }
   root.classList.toggle('vc-hide-scroll', !!L.hideScroll);
   root.classList.toggle('vc-recent-off', !L.recentPosters);
   root.classList.toggle('vc-light', !!t.light);

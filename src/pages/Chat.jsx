@@ -103,6 +103,8 @@ import '../chat/panel.css';
 import '../chat/inbox.css';
 import '../chat/light.css';
 import '../chat/bubbles.css';
+import '../chat/theme-wall.css';
+import { ThemeLinkHost } from '../chat/ThemeShare.jsx';
 import '../chat/boot.css';
 import '../chat/fluxer.css'; // (Fluxer-style pickers, mini profile, voice, audit log: last, so it wins)
 import { MaskIcon } from '../chat/Alias.jsx';
@@ -788,6 +790,7 @@ function ChatPage() {
 
       {error && <div className={`vc-toast${toastOk ? ' ok' : ''}`} key={error}>{error}</div>}
       <MenuHost />
+      <ThemeLinkHost />
       <InteractionModalHost />
       <TooltipHost />
       <MediaViewerHost />

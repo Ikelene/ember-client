@@ -58,7 +58,7 @@ const PAGES = [
   ]],
   ['Look & feel', [
     ['design', 'Design', LayoutTemplate, ['Design', 'Look', 'Classic', 'Modern', 'Rounded', 'Square', 'Layout', 'Messages', 'Bubbles', 'Chat bubbles']],
-    ['theme', 'Theme', Palette, ['Theme', 'Colours', 'Colors', 'Custom colours', 'Accent', 'Background', 'Corners', 'Roundness', 'Mention highlight', 'Dark', 'Midnight', 'AMOLED', 'Nord', 'Dracula'], 'modern'],
+    ['theme', 'Theme', Palette, ['Theme', 'Colours', 'Colors', 'Custom colours', 'Accent', 'Background', 'Corners', 'Roundness', 'Mention highlight', 'Wallpaper', 'Background picture', 'Blur', 'Fade', 'Quick CSS', 'Custom CSS', 'Share theme', 'Import theme', 'Imported themes', 'Dark', 'Midnight', 'AMOLED', 'Nord', 'Dracula'], 'modern'],
     ['text', 'Text & layout', Type, ['Font', 'Text size', 'Density', 'Compact', 'Emoji size', 'Scrollbars', 'Who posted recently', 'Client icons', 'Roboto']],
   ]],
   ['Chat & calls', [

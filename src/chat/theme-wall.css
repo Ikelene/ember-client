@@ -1,0 +1,68 @@
+/* Theme > Background (look.js: html.vc-has-wall, --m-wall, --m-wall-blur; the app's colours are made see-through by wallFade).
+   The picture sits behind everything on a fixed layer; blurring it pulls the edges in, so the layer reaches past the window. */
+html.vc-rounded.vc-has-wall { background: #000; }
+html.vc-rounded.vc-has-wall body { background: transparent; }
+html.vc-rounded.vc-has-wall body::before {
+  content: ''; position: fixed; inset: calc(var(--m-wall-blur, 0px) * -2 - 2px); z-index: -1; pointer-events: none;
+  background: var(--m-wall) center / cover no-repeat; filter: blur(var(--m-wall-blur, 0px));
+}
+/* (the old background-picture rule from before) */
+html.vc-rounded.vc-has-wall .vc { background-image: none; }
+
+/* the Theme page's picture preview and the shared-theme cards */
+.lp-wall { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: start; }
+.lp-wall-pic { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--m-app, #111113); border: 1px solid var(--border, #2a2a30); border-radius: calc(8px * var(--rk, 0)); }
+.lp-wall-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lp-wall-pic span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; text-align: center; padding: 8px; }
+.lp-wall-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.lp-wall-url { display: flex; gap: 8px; margin-bottom: 12px; }
+.lp-wall-url input { flex: 1; min-width: 0; }
+.lp-slider { display: grid; grid-template-columns: 110px minmax(0, 1fr) 46px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13.5px; }
+.lp-slider input { width: 100%; accent-color: var(--accent); }
+.lp-slider output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.lp-picked { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+.lp-picked i { width: 16px; height: 16px; border: 1px solid rgba(255, 255, 255, .15); border-radius: calc(4px * var(--rk, 0)); }
+@media (max-width: 640px) { .lp-wall { grid-template-columns: 1fr; } }
+
+.lp-css { width: 100%; min-height: 180px; resize: vertical; padding: 10px 12px; font: 13px/1.5 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace; tab-size: 2;
+  color: var(--text); background: var(--m-app, #0e0e10); border: 1px solid var(--border, #2a2a30); border-radius: calc(8px * var(--rk, 0)); }
+.lp-css-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+
+.lp-share { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lp-share input { flex: 1 1 240px; min-width: 0; }
+.lp-imports { display: grid; gap: 8px; }
+.lp-import { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--m-hover, #18181b); border: 1px solid var(--border, #2a2a30); border-radius: calc(8px * var(--rk, 0)); }
+.lp-import-txt { display: grid; flex: 1; min-width: 0; }
+.lp-import-txt b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-import-txt span { color: var(--muted); font-size: 12px; }
+
+/* a shared theme: the card under a message, and the same card in the import window */
+.th-card { width: min(380px, 100%); margin-top: 6px; overflow: hidden; background: var(--m-raised, #19191c); border: 1px solid var(--border, #2a2a30); border-radius: calc(12px * var(--rk, 0)); }
+.th-card-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.th-card-top svg { color: var(--accent); }
+.th-prev { position: relative; display: flex; gap: 6px; height: 118px; margin: 10px 12px; padding: 8px; overflow: hidden; background: var(--th-app); border-radius: calc(8px * var(--rk, 0)); }
+.th-prev-wall { position: absolute; inset: -12px; background-size: cover; background-position: center; }
+.th-prev-wall + .th-prev-cover { position: absolute; inset: 0; background: var(--th-app); }
+.th-prev-side, .th-prev-main { position: relative; border-radius: calc(5px * var(--rk, 0)); }
+.th-prev-side { width: 26%; background: color-mix(in srgb, var(--th-panel) 70%, transparent); }
+.th-prev-main { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 8px; background: color-mix(in srgb, var(--th-panel) 35%, transparent); }
+.th-prev-main i { display: block; height: 8px; border-radius: calc(3px * var(--rk, 0)); background: color-mix(in srgb, var(--th-text) 75%, transparent); }
+.th-prev-main i:nth-child(1) { width: 62%; }
+.th-prev-main i:nth-child(2) { width: 44%; background: var(--th-accent); }
+.th-prev-main i:nth-child(3) { width: 78%; height: 14px; margin-top: 4px; background: color-mix(in srgb, var(--th-panel) 90%, transparent); border: 1px solid color-mix(in srgb, var(--th-text) 15%, transparent); }
+.th-card-body { display: flex; align-items: center; gap: 10px; padding: 0 12px 12px; }
+.th-card-name { flex: 1; min-width: 0; }
+.th-card-name b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-swatches { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
+.th-swatches i { width: 14px; height: 14px; border: 1px solid rgba(255, 255, 255, .15); border-radius: calc(3px * var(--rk, 0)); }
+.th-swatches small { margin-left: 4px; color: var(--muted); font-size: 11.5px; }
+.th-card .btn { flex: none; }
+.th-bad { padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.th-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .6); }
+.th-modal-box { width: min(420px, 100%); padding: 18px; background: var(--m-raised, #19191c); border: 1px solid var(--border, #2a2a30); border-radius: calc(14px * var(--rk, 0)); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.th-modal-box h3 { margin: 0 0 4px; font-size: 18px; }
+.th-modal-box p { margin: 0 0 6px; color: var(--muted); font-size: 13.5px; }
+.th-modal-box .th-card { width: 100%; }
+.th-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+a.vc-theme-link { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; background: var(--accent-dim, rgba(255, 255, 255, .08)); color: var(--accent); font-weight: 600; text-decoration: none; border-radius: calc(4px * var(--rk, 0)); cursor: pointer; }
+a.vc-theme-link:hover { text-decoration: underline; }

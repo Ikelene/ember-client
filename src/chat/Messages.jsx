@@ -59,6 +59,7 @@ import { viaProxy } from './mediaProxy.js';
 import { Ellipsis, Languages } from 'lucide-react';
 import { saveRef, savedIdOf, saveMessage, unsaveMessage, translate, langName } from './inbox.js';
 import { getLook, subscribeLook } from './look.js';
+import { ThemeLinks } from './ThemeShare.jsx';
 import { Smile, File as FileIcon, Coins, MessageSquareQuote, Forward } from 'lucide-react';
 import { messageCaps, reactionId, pinPath } from './msg-actions.js';
 
@@ -687,6 +688,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         {m.captcha && <MessageCaptcha m={m} />}
         <GameInvites invites={invites} />
         <Embeds list={embeds} ctx={ctx} />
+        <ThemeLinks urls={links} mine={mine} by={name} />
         {ocInvites && <OcInviteCards urls={links} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} look={linkPreviews && !view.dm && (!m.suppress_embeds || isOcOrigin(m.inst))} />}
         {m.sealed?.v === 2 ? <SealedPreview p={m.sealed.preview} /> : !view.dm && !m.pending && (own || (!m.embeds?.length && !m.suppress_embeds)) && ( /* (suppress_embeds: the author can't embed links there) */linkPreviews ? <LinkEmbeds urls={previews} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} /> : <PreviewOnAsk urls={previews} inst={previewInst} priv={view.kind === 'dm' || view.kind === 'group' || view.kind === 'notes'} />)}
         <E2eeMessageNote m={m} view={view} />
@@ -705,8 +707,8 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
           </div>
         )}
         {m.queued && !m.failed && <div className="vc-queued"><span className="vc-ring" aria-hidden="true" /> {m.inflight ? 'Sending...' : "Waiting to send - it goes as soon as you're back online"}</div>}
+        <span className="vc-bb-time" title={new Date(m.created_at).toLocaleString()}>{stampOf(m.created_at)}{m.edited_at ? ' · edited' : ''}</span>
       </div>
-      <span className="vc-bb-time" title={new Date(m.created_at).toLocaleString()}>{stampOf(m.created_at)}{m.edited_at ? ' · edited' : ''}</span>
       {hovered && toolsEl && (m.failed || (m.queued && !m.inflight)) && !m.uploads && createPortal(
         <div className="vc-tools vc-tools-quick" key={`${m.id}-out`}>
           <button type="button" title={m.failed ? 'Try sending it again' : 'Try sending it now'} onClick={() => retryFailed(view, m)}><RotateCw size={16} /><span>Retry</span></button>
@@ -1022,13 +1024,10 @@ function TypingBubbles({ view }) {
   const shown = names.slice(0, 3);
   return (
     <div className="vc-tb-list" aria-live="polite" aria-label={names.length === 1 ? `${names[0]} is typing` : `${names.length} people are typing`}>
-      {shown.map(n => (
-        <div className="vc-tb" key={n} title={`${face(n).username} is typing`}>
-          <span className="vc-tb-av"><Avatar user={face(n)} size={40} /></span>
-          <span className="vc-tb-bubble"><span className="vc-dots"><i /><i /><i /></span></span>
-        </div>
-      ))}
-      {names.length > 3 && <div className="vc-tb vc-tb-more"><span className="vc-tb-bubble">+{names.length - 3} more typing</span></div>}
+      <div className="vc-tb" title={`${names.map(n => face(n).username).join(', ')} ${names.length === 1 ? 'is' : 'are'} typing`}>
+        <span className={`vc-tb-avs n${shown.length}`}>{shown.map(n => <span className="vc-tb-av" key={n}><Avatar user={face(n)} size={shown.length > 1 ? 28 : 40} /></span>)}</span>
+        <span className="vc-tb-bubble"><span className="vc-dots"><i /><i /><i /></span>{names.length > 3 && <small>+{names.length - 3}</small>}</span>
+      </div>
     </div>
   );
 }

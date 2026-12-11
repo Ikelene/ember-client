@@ -15,6 +15,7 @@ import { K } from './ids.js';
 import { openFile as openSealedFile } from './e2ee/session.js';
 import { inviteRef, addressInviteRef, giftRef, paymentRef, glintRef, driveRef, forumRef, siteRef, loadSiteHosts, onSiteHosts } from './inviteLink.js';
 import { GiftEmbed } from './Gifts.jsx';
+import { themeRef } from './themeShare.js';
 import { GlintMark } from './glint.jsx';
 import { GLINT_DOWNLOAD, clipLikes, setClipLike, openOutside } from './glintApi.js';
 import { fmtSize, RISKY, KIND_OF } from './fileKinds.js';
@@ -57,7 +58,8 @@ function useSiteHosts() {
 export function LinkEmbeds({ urls, inst, priv }) {
   useSiteHosts();
   if (!urls?.length) return null;
-  return urls.slice(0, 3).map(u => (giftRef(u) ? <GiftEmbed key={u} code={giftRef(u).code} url={u} /> : addressInviteRef(u) ? <AddressInviteEmbed key={u} r={addressInviteRef(u)} /> : <OneEmbed key={u} url={u} inst={inst} priv={priv} />)); // (a Nookara Pro gift asks Nookara itself: Gifts.jsx)
+  // (theme links carry their theme inside: ThemeShare.jsx draws them, nothing is fetched)
+  return urls.filter(u => !themeRef(u)).slice(0, 3).map(u => (giftRef(u) ? <GiftEmbed key={u} code={giftRef(u).code} url={u} /> : addressInviteRef(u) ? <AddressInviteEmbed key={u} r={addressInviteRef(u)} /> : <OneEmbed key={u} url={u} inst={inst} priv={priv} />)); // (a Nookara Pro gift asks Nookara itself: Gifts.jsx)
 }
 // A link's card in a homeserver DM. Nothing is fetched for it: the sender's device made it and it came inside the sealed
 // message (e2ee/homedm.js). Its picture is a sealed upload, opened here like any other file of the message.
