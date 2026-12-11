@@ -96,3 +96,15 @@ html.vc-rounded .bf-sd:not(.m) .bf-sd-content > * { animation: bf-sd-page-in .26
 .bf-sd:not(.m) .bf-pe-bar.on { animation: bf-sd-bar-in .22s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes bf-sd-bar-in { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bf-sd-secs, .bf-sd-secs > button, .bf-sd-content > *, .bf-pe-bar { animation: none !important; } }
+
+/* sidebar like Fluxer's (Nat 2026-12-11): outlined search box, profile card with "Edit your profile", About / help links / Sign out at the bottom */
+html.vc-rounded .bf-sd-search { height: 40px; margin-bottom: 10px; background: transparent; border: 1px solid var(--border-2); border-radius: calc(10px * var(--rk, 1)); }
+html.vc-rounded .bf-sd-search:focus-within { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+html.vc-rounded .bf-sd-me { margin-bottom: 10px; padding: 10px 12px; }
+html.vc-rounded .bf-sd-me small { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--text-2, var(--muted)); }
+html.vc-rounded .bf-sd:not(.m) .bf-sd-me > .bf-sd-chev { display: none; }
+html.vc-rounded .bf-sd-foot { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+html.vc-rounded .bf-sd-foot > button .bf-sd-ext { margin-left: auto; }
+html.vc-rounded .bf-sd-group > button.bf-sd-signout { color: #f0545b; }
+html.vc-rounded .bf-sd-group > button.bf-sd-signout:hover { background: color-mix(in srgb, #f0545b 12%, transparent); color: #ff6b71; }
+html.vc-rounded.vc-light .bf-sd-group > button.bf-sd-signout { color: #d22f36; }

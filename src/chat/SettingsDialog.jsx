@@ -4,7 +4,7 @@
 // the profile editor.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser, AudioLines } from 'lucide-react';
+import { X, LogOut, Pencil, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser, AudioLines } from 'lucide-react';
 import { E2eeSettings } from './E2ee.jsx';
 import { PersonalExpressionsPage } from './PersonalPages.jsx';
 import { AccountsPage } from './settings/AccountsPages.jsx';
@@ -39,44 +39,39 @@ const rowText = title => (GROUPS.find(([t]) => t === title)?.[1] || []).flatMap(
 // what each page answers to in the search box (its title, its rows, and a few words for the pages that aren't simple rows)
 // (a 5th field: 'desktop' = only in the desktop app, 'modern' = only in the Modern look, 'home' = only with a homeserver (v2)
 // sign-in, 'hs' = only once this device uses a homeserver; 'signed' pages need a Nookara sign-in)
+// grouped like Fluxer (Nat 2026-12-11): Your account, Profile, App settings, Developer; About sits with the links at the bottom
 const PAGES = [
-  ['Account', [
+  ['Your account', [
     ['homeaccount', 'My account', AtSign, ['Homeserver account', 'Handle', 'Sign-in methods', 'Login methods', 'Link a login', 'Unlink', 'Password', 'Single sign-on', 'SSO', 'Google', 'GitHub', 'Manage this account'], 'home'],
-    ['accounts', 'Accounts', Users, ['Accounts', 'Sign out', 'Log out', 'Switch accounts', 'Other accounts', 'Signed in', 'Sign out of everything']],
     ['Account', 'Nookara account', CircleUser, ['Log out', 'Sign out', 'Account management', 'Email', 'Password', 'Security', 'Signing key', 'Message signing', 'Signed messages', 'Sign messages as you', 'Ed25519']],
+    ['Privacy', 'Privacy', Shield, rowText('Privacy')],
+    ['e2ee', 'Encrypted DMs', Lock, ['Encrypted DMs', 'End-to-end encryption', 'E2EE', 'Recovery code', 'New recovery code', 'Approve a device', 'Passphrase', 'Change passphrase', 'Linked apps', 'Keys'], 'home'],
+    ['blocking', 'Blocking', ShieldOff, ['Blocked', 'Block', 'Unblock', 'Blocked users', 'Hide messages']],
+    ['accounts', 'Accounts', Users, ['Accounts', 'Sign out', 'Log out', 'Switch accounts', 'Other accounts', 'Signed in', 'Sign out of everything']],
+    ['homeservers', 'Homeservers', Building2, ['Homeserver', 'Add homeserver', 'Sign in to another homeserver', 'Reconnect', 'Forget', 'Sign out', 'Connected', 'Admin', 'Accounts & sign-in', 'Registration', 'Sign-in methods', 'Login methods', 'OpenID Connect', 'OIDC', 'OAuth', 'Single sign-on', 'SSO', 'Callback address', 'Client secret', 'Who can create servers', 'Admins', 'Federation', 'Reports', 'Uploads', 'Upload limit', 'Biggest file', 'File size', 'Bridges', 'Bridge bot', 'Bridge bots', 'Discord bot', 'Discord token', 'Fluxer bot', 'Fluxer token', 'Matrix bot', 'Matrix token', 'Cloudflare', 'Realtime app', 'TURN', 'Backups', 'Restore a backup', 'Nookara registration', 'Payouts', 'Push relay', 'Directory', 'Server info', 'Server version', 'Server update', 'Update the server', 'Restart', 'Uptime', 'Public address'], 'hs'],
+  ]],
+  ['Profile', [
     ['profile', 'My profile', UserRound, ['Edit profile', 'Profile customization', 'Username', 'Change username', 'Avatar', 'Profile picture', 'Banner', 'Accent colour', 'Accent color', 'About me', 'Bio', 'Website', 'Country', 'Local time', 'Time zone', 'Profile visibility', 'Friends only', 'Badges']],
     ['fields', 'Profile fields', SquareUser, ['Custom fields', 'Custom profile fields', 'Profile fields', 'Add field', 'Custom client', 'Extra info']],
     ['expressions', 'Personal Expressions', SmilePlus, ['Emojis', 'Personal emoji', 'Personal emojis', 'My emojis', 'Custom emoji', 'Add emoji', 'Stickers', 'Personal sticker', 'Personal stickers', 'My stickers', 'Add sticker', 'Save sticker', 'Lock my emojis and stickers', 'Clone lock']],
   ]],
-  ['Homeservers', [
-    ['homeservers', 'Homeservers', Building2, ['Homeserver', 'Add homeserver', 'Sign in to another homeserver', 'Reconnect', 'Forget', 'Sign out', 'Connected', 'Admin', 'Accounts & sign-in', 'Registration', 'Sign-in methods', 'Login methods', 'OpenID Connect', 'OIDC', 'OAuth', 'Single sign-on', 'SSO', 'Callback address', 'Client secret', 'Who can create servers', 'Admins', 'Federation', 'Reports', 'Uploads', 'Upload limit', 'Biggest file', 'File size', 'Bridges', 'Bridge bot', 'Bridge bots', 'Discord bot', 'Discord token', 'Fluxer bot', 'Fluxer token', 'Matrix bot', 'Matrix token', 'Cloudflare', 'Realtime app', 'TURN', 'Backups', 'Restore a backup', 'Nookara registration', 'Payouts', 'Push relay', 'Directory', 'Server info', 'Server version', 'Server update', 'Update the server', 'Restart', 'Uptime', 'Public address'], 'hs'],
-  ]],
-  ['Privacy & safety', [
-    ['Privacy', 'Privacy', Shield, rowText('Privacy')],
-    ['e2ee', 'Encrypted DMs', Lock, ['Encrypted DMs', 'End-to-end encryption', 'E2EE', 'Recovery code', 'New recovery code', 'Approve a device', 'Passphrase', 'Change passphrase', 'Linked apps', 'Keys'], 'home'],
-    ['blocking', 'Blocking', ShieldOff, ['Blocked', 'Block', 'Unblock', 'Blocked users', 'Hide messages']],
-    ['Notifications', 'Notifications', Bell, [...rowText('Notifications'), 'Push notifications', 'Windows notifications', 'macOS notifications', 'Browser notifications', 'Server notifications', 'Mute server']],
-  ]],
-  ['Look & feel', [
+  ['App settings', [
     ['design', 'Design', LayoutTemplate, ['Design', 'Look', 'Classic', 'Modern', 'Rounded', 'Square', 'Layout', 'Messages', 'Bubbles', 'Chat bubbles']],
     ['theme', 'Theme', Palette, ['Theme', 'Colours', 'Colors', 'Custom colours', 'Accent', 'Background', 'Corners', 'Roundness', 'Mention highlight', 'Wallpaper', 'Background picture', 'Blur', 'Fade', 'Quick CSS', 'Custom CSS', 'Share theme', 'Import theme', 'Imported themes', 'Dark', 'Midnight', 'AMOLED', 'Nord', 'Dracula'], 'modern'],
     ['text', 'Text & layout', Type, ['Font', 'Text size', 'Density', 'Compact', 'Emoji size', 'Scrollbars', 'Who posted recently', 'Client icons', 'Roboto']],
-  ]],
-  ['Chat & calls', [
+    ['Notifications', 'Notifications', Bell, [...rowText('Notifications'), 'Push notifications', 'Windows notifications', 'macOS notifications', 'Browser notifications', 'Server notifications', 'Mute server']],
     ['Messages', 'Messages', MessageSquare, rowText('Messages')],
     ['sounds', 'Sounds', AudioLines, ['Sounds', 'Sound pack', 'Sound packs', 'Message sounds', 'Custom sounds', 'Notification sound', 'Ringtone', 'Send sound', 'Receive sound', 'Bot sound', 'Import pack', 'Export pack', 'ScratchCord V2', 'AOL', 'Playstation']],
     ['voice', 'Voice & video', Mic, ['Microphone', 'Mic', 'Input', 'Output', 'Speakers', 'Headphones', 'Camera', 'Video', 'Sensitivity', 'Noise suppression', 'Mic test', 'Volume', 'Soundboard']],
-  ]],
-  ['App settings', [
     ['Windows app', 'Windows app', Monitor, ['Desktop app', 'Start with Windows', 'Start minimized', 'Minimize to tray', 'Discord game status', 'RPC', 'Detect games I play'], 'desktop'],
     ['Extras', 'Extras', Sparkles, [...rowText('Extras'), 'Radio', 'Stream address', 'Volume']],
     ['Advanced', 'Advanced', SlidersHorizontal, [...rowText('Advanced'), 'Invite links', 'Open invite links', 'web+ember', 'Open links in this app']],
-    ['About', 'About', Info, ['Ember', 'Ikelene', 'Creator', 'Author', 'Version', 'Build', 'Copyright', 'License']],
   ]],
   ['Developer', [
     ['Bots', 'Bots', Bot, ['Bot accounts', 'Bot token', 'Bot API', 'Applications', 'Create a bot']],
   ]],
 ];
+const ABOUT = ['About', 'About', Info, ['Ember', 'Ikelene', 'Creator', 'Author', 'Version', 'Build', 'Copyright', 'License']];
 
 // the desktop app page on a Mac: its name and words (no Discord RPC there)
 const MAC_APP_WORDS = ['Desktop app', 'Mac', 'Open at login', 'Start hidden', 'Menu bar', 'Detect games I play'];
@@ -119,9 +114,11 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
   useEffect(() => subscribeDesign(() => setDesignState(effectiveDesign())), []);
   const groups = useMemo(() => PAGES.map(([g, items]) => [g, items.filter(it => (it[4] !== 'desktop' || desktop) && (it[4] !== 'modern' || design === 'rounded') && (it[4] !== 'home' || home) && (it[4] !== 'hs' || anyHome) && (signedIn || ['Account', 'About', 'theme', 'text', 'voice', 'accounts', 'homeaccount', 'homeservers', 'e2ee'].includes(it[0]) || (it[0] === 'profile' && serverAccount) || (it[0] === 'fields' && home) || (it[0] === 'Advanced' && canOpenLinks())))
     .map(it => (it[4] === 'desktop' && mac ? [it[0], desktopAppTitle(true), it[2], MAC_APP_WORDS, it[4]] : it))]).filter(([, items]) => items.length), [desktop, signedIn, mac, design, serverAccount, home, anyHome]);
-  const shown = useMemo(() => groups.map(([g, items]) => [g, items.filter(([, label, , words]) => matches(q, label, ...words))]).filter(([, items]) => items.length), [groups, q]);
+  // (My profile is the card at the top; it's only listed while searching)
+  const shown = useMemo(() => groups.map(([g, items]) => [g, items.filter(([id, label, , words]) => (id !== 'profile' || q.trim()) && matches(q, label, ...words))]).filter(([, items]) => items.length), [groups, q]);
+  const aboutShown = matches(q, ABOUT[1], ...ABOUT[3]);
   const help = useMemo(() => HELP.filter(([label, , , words]) => matches(q, label, ...words)), [q]);
-  const all = shown.flatMap(([, items]) => items);
+  const all = [...shown.flatMap(([, items]) => items), ...(aboutShown ? [ABOUT] : [])];
   // typing a search jumps to the first matching page if the open one doesn't match
   useEffect(() => { if (!narrow && q.trim() && all.length && !all.some(it => it[0] === page)) setPage(all[0][0]); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (content.current) content.current.scrollTop = 0; }, [page]);
@@ -187,7 +184,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
     if (desktopBridge()?.logout) await desktopBridge().logout();
     else location.assign('/login');
   };
-  const current = groups.flatMap(([, items]) => items).find(it => it[0] === page);
+  const current = [...groups.flatMap(([, items]) => items), ABOUT].find(it => it[0] === page);
   useEffect(() => { if (!current && groups.length) setPage(groups[0][1][0][0]); }, [current, groups]); // (a Modern-only page while switching to Classic)
   const Icon = current?.[2];
 
@@ -204,7 +201,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
           {me && (
             <button type="button" className={`bf-sd-me${page === 'profile' ? ' on' : ''}`} onClick={() => go('profile')} data-tip="Edit profile" data-tip-side="right">
               <Avatar user={me} size={34} status={getState().presence[me.username]?.status || 'online'} />
-              <span><b><NameText u={{ username: me.username }} fallback={me.username} /></b><small>Edit profile</small></span>
+              <span><b><NameText u={{ username: me.username }} fallback={me.username} /></b><small><Pencil size={12} /> Edit your profile</small></span>
               <ChevronRight className="bf-sd-chev" size={18} />
             </button>
           )}
@@ -219,17 +216,27 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
               ])}
             </div>
           ))}
-          {help.length > 0 && (
-            <div className="bf-sd-group" key="help">
-              <div className="bf-sd-group-t">Help</div>
+          {(aboutShown || help.length > 0 || (signedIn && !q.trim())) && (
+            <div className="bf-sd-group bf-sd-foot" key="help">
+              {aboutShown && [
+                <button type="button" key="About" className={page === 'About' ? 'on' : ''} aria-current={page === 'About' ? 'page' : undefined} onClick={() => go('About')}>
+                  <Info size={17} /> About<ChevronRight className="bf-sd-chev" size={18} />
+                </button>,
+                page === 'About' && !narrow && <SectionNav key="About-secs" page={page} />,
+              ]}
               {help.map(([label, ItemIcon, url]) => (
                 <button type="button" key={url} onClick={() => openOutside(url)}>
                   <ItemIcon size={17} /> {label}<ExternalLink className="bf-sd-ext" size={14} />
                 </button>
               ))}
+              {signedIn && !q.trim() && (
+                <button type="button" className="bf-sd-signout" onClick={async () => { if (await ask({ title: 'Sign out?', text: 'You can sign back in any time.', confirm: 'Sign out', danger: true })) logout(); }}>
+                  <LogOut size={17} /> Sign out
+                </button>
+              )}
             </div>
           )}
-          {!shown.length && !help.length && <div className="bf-sd-none">No settings match "{q.trim()}".</div>}
+          {!shown.length && !help.length && !aboutShown && <div className="bf-sd-none">No settings match "{q.trim()}".</div>}
           <a className="bf-sd-byline" href="https://nookara.cc" target="_blank" rel="noopener noreferrer"><EmberLogo size={18} /><b>Ember</b><span>by Nookara</span></a>
         </nav>
         <div className="bf-sd-main">
