@@ -12,11 +12,11 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from 'react-dom';
 import {
   Share2, Hash, Lock, Plus, Compass, ChevronDown, Settings, UserPlus, LogOut, House, Home,
-  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound, Search, SquarePen } from 'lucide-react';
+  Pencil, Trash2, Check, X, Circle, Moon, MinusCircle, EyeOff, Smile, UsersRound, Megaphone, FolderPlus, ShieldCheck, Download, Server, UserRound, Volume2, CircleArrowUp, NotebookPen, Unplug, Repeat, Shield, KeyRound, Search, SquarePen, Bell, CheckCheck, Users } from 'lucide-react';
 
 import { RetryIn } from './RetryIn.jsx';
 import { ServerIcon } from './ServerIcon.jsx';
-import { inviteLinkFor, fullHandle, nookaraDomain, setMenu as setCtxMenu } from './store.js';
+import { inviteLinkFor, fullHandle, nookaraDomain, setMenu as setCtxMenu, markServerRead } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
 import { nameClashes } from './memberHomes.js';
 import { OcChip, OcIcon } from './oc/OcMark.jsx';
@@ -34,7 +34,8 @@ import { P, has, useNameStyle, colorFrom } from './perms.js';
 import { LookName } from './nameLook.jsx';
 import { ServerTagChip } from './ServerTag.jsx';
 import { useNameLook, useLookSource } from './useLook.js';
-import { serverMenu, instanceMenu, channelMenu, userMenu, openMenu, copy } from './menus.js';
+import { serverMenu, instanceMenu, channelMenu, userMenu, openMenu, copy, notifyMenu, nickItem } from './menus.js';
+import { useMembersOpen, openMembers } from './MembersView.jsx';
 import { apiFetch, getToken } from '../api.js';
 import { NOOKARA, instOf, isInst, normOrigin, bare } from './ids.js';
 import { loudUnread, needsChannelCount } from './unread.js';
@@ -415,6 +416,9 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   if (!d) return <div className="vc-side"><div className="vc-loading"><i /><i /><i /></div></div>;
   const perms = d.server.perms || 0;
   const canChannels = has(perms, P.MANAGE_CHANNELS);
+  const canUsers = has(perms, P.MANAGE_USERS); // the Members page (MembersView.jsx)
+  const membersOn = useMembersOpen(sid);
+  const nick = nickItem(sid, isInst(sid) ? instances.find(i => i.origin === instOf(sid)) : null); // (change my nickname, Ember servers)
   const instAdmin = isInst(sid) && !!instances.find(i => i.origin === instOf(sid))?.isAdmin; // the instance's admins get its settings tabs
   const canSettings = has(perms, P.MANAGE_SERVER) || has(perms, P.MANAGE_ROLES) || instAdmin;
   // its homeserver has no owner who can sign in (it switched how people log in): whoever has the setup code claims it here
@@ -520,20 +524,18 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
         <button type="button" className="vc-side-title" onClick={() => setMenu(m => !m)}>
           <span className="vc-side-tname"><span>{d.server.name}</span>{oc ? <span className="oc-home"><OcChip /><HomeChip domain={home} title={`${d.server.name} runs on ${home}`} /></span> : <HomeChip domain={home} title={`${d.server.name} lives on the homeserver ${home}`} />}</span><ChevronDown size={16} className={menu ? 'flip' : ''} />
         </button>
-        {/* Modern: quick actions on the banner (Classic keeps just the menu) */}
-        <span className="vc-side-acts">
-          {d.server.invite && <button type="button" className="vc-ico-btn" data-tip="Share invite link" onClick={() => shareInvite(d.server, sid)}><Share2 size={17} /></button>}
-          <button type="button" className="vc-ico-btn" data-tip="Invite people" onClick={onInvite}><UserPlus size={17} /></button>
-          {canSettings && <button type="button" className="vc-ico-btn" data-tip="Server settings" onClick={onSettings}><Settings size={17} /></button>}
-        </span>
         {menu && (
-          <div className="vc-menu vc-srv-menu">
-            <button type="button" onClick={() => { setMenu(false); onInvite(); }}><UserPlus size={15} /> Invite people</button>
-            {canSettings && <button type="button" onClick={() => { setMenu(false); onSettings(); }}><Settings size={15} /> Server settings</button>}
-            {canChannels && <button type="button" onClick={() => { setMenu(false); onChannel(null); }}><Plus size={15} /> Create channel</button>}
-            {canChannels && <button type="button" onClick={() => { setMenu(false); newCategory(); }}><FolderPlus size={15} /> Create category</button>}
-            {unclaimed && <button type="button" onClick={() => { setMenu(false); dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'setup', origin: instOf(sid) } })); }}><KeyRound size={15} /> Claim this homeserver</button>}
-            {d.server.role !== 'owner' && <><div className="vc-menu-sep" /><button type="button" className="danger" onClick={() => { setMenu(false); onLeave(); }}><LogOut size={15} /> Leave server</button></>}
+          <div className="vc-menu vc-srv-menu" onClick={e => { if (e.target.closest('button')) setMenu(false); }}>
+            <button type="button" onClick={onInvite}><UserPlus size={16} /> Invite people</button>
+            {d.server.invite && <button type="button" onClick={() => shareInvite(d.server, sid)}><Share2 size={16} /> Share invite link</button>}
+            {canSettings && <button type="button" onClick={onSettings}><Settings size={16} /> Server settings</button>}
+            <button type="button" onClick={e => notifyMenu(e, sid)}><Bell size={16} /> Notification settings</button>
+            {nick && <button type="button" onClick={nick}><Pencil size={16} /> Change nickname</button>}
+            <button type="button" onClick={() => markServerRead(sid)}><CheckCheck size={16} /> Mark as read</button>
+            {canChannels && <><div className="vc-menu-sep" /><button type="button" onClick={() => onChannel(null)}><Plus size={16} /> Create channel</button>
+            <button type="button" onClick={newCategory}><FolderPlus size={16} /> Create category</button></>}
+            {unclaimed && <button type="button" onClick={() => dispatchEvent(new CustomEvent('vc-dialog', { detail: { kind: 'setup', origin: instOf(sid) } }))}><KeyRound size={16} /> Claim this homeserver</button>}
+            {d.server.role !== 'owner' && <><div className="vc-menu-sep" /><button type="button" className="danger" onClick={onLeave}><LogOut size={16} /> Leave server</button></>}
           </div>
         )}
       </div>
@@ -542,6 +544,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
       <div className="vc-side-list" ref={listRef} onContextMenu={e => { if (canChannels && e.target === e.currentTarget) openMenu(e, [{ label: 'Create channel', icon: Plus, onClick: () => onChannel(null) }, { label: 'Create category', icon: FolderPlus, onClick: newCategory }]); }}>
         {oc && <OcStrip origin={instOf(sid)} />}
         {d.server.description && <p className="vc-side-desc">{d.server.description}</p>}
+        {canUsers && <button type="button" className={`vc-ch vc-members-link${membersOn ? ' on' : ''}`} onClick={() => openMembers(sid)}><Users size={18} /><span className="vc-ch-name">Members</span></button>}
         {/* a category with no channel you can see stays hidden; only people who can make channels there see it empty (Nat 2026-12-11) */}
         {groups.map(g => (g.name ? (g.list.length || canChannels) : (g.list.length || drag?.kind === 'channel')) && (
           <div key={g.name || '-'} className={`vc-cat${drag?.kind === 'category' && drag.id === g.name ? ' dragging' : ''}`}>

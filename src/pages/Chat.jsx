@@ -112,6 +112,7 @@ import { aliasOf, shownName } from '../chat/aliases.js';
 import { EMBER_ASSETS, desktopBridge, NOTIF_DISMISSED_COOKIE, notifDismissed } from '../compat.js';
 import { DmFlagBanner, NookaraDmFlagBanner } from '../chat/FlagBadge.jsx';
 import { initDrawerSwipe } from '../chat/drawerSwipe.js';
+import { MembersView, useMembersOpen, closeMembers } from '../chat/MembersView.jsx';
 
 function meFrom(d) {
   return { id: d.account.id != null ? String(d.account.id) : undefined, username: d.account.username, pfp: d.profile.pfp || null, color: d.profile.color || null, rank: d.account.rank, pro: !!d.account.pro };
@@ -629,6 +630,9 @@ function ChatPage() {
   const waking = view.kind === 'channel' && !!detail?.cached; // its kept channel list: still connecting
   const wakeStatus = useChat(s => { if (!waking || !isInst(view.sid)) return null; const i = s.instances.find(x => x.origin === instOf(view.sid)); return i && ['insufficient_scope', 'unauthorized', 'invalid_session'].includes(i.error) ? 'error' : i?.status; });
 
+  const membersOpen = useMembersOpen(view.sid); // the Members page (MembersView.jsx): picking a channel or leaving the server closes it
+  useEffect(() => { closeMembers(); }, [view.sid, view.cid]);
+  useEffect(() => { const h = e => { if (e.target.closest?.('.vc-ch:not(.vc-members-link)')) closeMembers(); }; addEventListener('click', h, true); return () => removeEventListener('click', h, true); }, []);
   const dyn = useDynamic(!waking && channel?.type === 'dynamic' ? channel.cid : null); // what a plugin draws there
 
   if (!ready) return <BootScreen />;
@@ -712,6 +716,7 @@ function ChatPage() {
       <div className="vc-scrim" onClick={closeDrawer} />
 
       <main className="vc-main">
+        {membersOpen && isServer && !discover && <MembersView sid={view.sid} onUser={openMini} />}
         {signedIn && <ReconnectPopup />}
         {signedIn && !isOc(view.sid || view.inst) && <SigningBanner />}
         <RestrictedBar />

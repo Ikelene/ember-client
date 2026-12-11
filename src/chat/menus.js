@@ -60,6 +60,14 @@ function notifyItems(target, isChannel) {
   ];
 }
 
+// a server's notification settings on their own (the server header's dropdown)
+export const notifyMenu = (e, sid) => openMenu(e, notifyItems(sid, false));
+// change my nickname on a server, if I may (Ember servers)
+export function nickItem(sid, inst) {
+  if (!inst?.user || !canNick(sid, true)) return null;
+  return () => changeNick(sid, getState().members[sid]?.find(x => x.id === inst.user.id) || { ...inst.user, nick: null }, true);
+}
+
 export function serverMenu(e, s, { onInvite, onSettings, onLeave, admin: isAdmin } = {}) {
   const admin = isAdmin || has(s.perms, P.MANAGE_SERVER) || has(s.perms, P.MANAGE_ROLES);
   openMenu(e, [

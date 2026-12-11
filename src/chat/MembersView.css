@@ -1,0 +1,66 @@
+/* The Members page (MembersView.jsx): covers the chat, a table like Fluxer's */
+.mv { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-width: 0; background: var(--m-chat, var(--bg)); }
+.mv-top { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--border); color: var(--text); }
+.mv-top > svg { color: var(--dim); }
+.mv-top b { font-size: 16px; font-weight: 600; }
+.mv-top .grow, .mv-bar .grow, .mv-foot .grow { flex: 1; }
+.mv-spin { animation: vc-spin 1s linear infinite; }
+.mv-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 16px; }
+.mv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mv-bar h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text); }
+.mv-bar h2 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.mv-search { display: flex; align-items: center; gap: 8px; width: 260px; max-width: 100%; height: 38px; padding: 0 10px 0 12px; background: var(--surface-2, var(--box)); border: 1px solid var(--border-2); color: var(--dim); }
+.mv-search:focus-within { border-color: var(--accent); }
+.mv-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px; }
+.mv-search button { display: grid; place-items: center; padding: 2px; background: none; border: 0; color: var(--dim); cursor: pointer; }
+.mv-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; background: var(--surface-2, var(--box)); border: 1px solid var(--border-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mv-btn:hover { background: var(--surface-3, var(--hover)); }
+.mv-table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); background: var(--surface-1, transparent); }
+.mv-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px; }
+.mv-table th { position: sticky; top: 0; z-index: 1; padding: 10px 16px; background: var(--surface-1, var(--box)); border-bottom: 1px solid var(--border); color: var(--dim); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+.mv-table td { padding: 9px 16px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; vertical-align: middle; }
+.mv-table tbody tr { cursor: pointer; transition: background .1s; }
+.mv-table tbody tr:hover { background: var(--hover, rgba(255, 255, 255, .04)); }
+.mv-table tbody tr:last-child td { border-bottom: 0; }
+.mv-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mv-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.mv-name b { display: flex; align-items: center; gap: 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.mv-name small { color: var(--dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.mv-bot { padding: 0 4px; background: var(--accent); color: var(--on-accent, #000); font-size: 9.5px; font-weight: 800; line-height: 15px; }
+.mv-roles { display: inline-flex; align-items: center; gap: 6px; }
+.mv-role { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; background: var(--surface-3, rgba(255, 255, 255, .06)); color: var(--text); font-size: 12.5px; font-weight: 600; }
+.mv-role i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.mv-role.more { padding: 0 7px; color: var(--dim); }
+.mv-act { width: 1%; text-align: right; }
+.mv-dots { display: inline-grid; place-items: center; width: 30px; height: 30px; background: var(--surface-3, rgba(255, 255, 255, .06)); border: 0; border-radius: 50%; color: var(--dim); cursor: pointer; }
+.mv-dots:hover { color: var(--text); background: var(--surface-4, rgba(255, 255, 255, .12)); }
+.mv-empty { padding: 30px 16px !important; color: var(--dim) !important; text-align: center; }
+.mv-foot { flex: none; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 14px; }
+.mv-foot .mv-btn { min-width: 64px; justify-content: center; }
+.mv-pages { display: flex; align-items: center; gap: 4px; }
+.mv-pg-wrap { display: contents; }
+.mv-pg { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; background: none; border: 0; border-radius: 50%; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.mv-pg:hover:not(:disabled) { background: var(--hover, rgba(255, 255, 255, .06)); }
+.mv-pg.on { background: var(--accent); color: var(--on-accent, #000); }
+.mv-pg:disabled { opacity: .35; cursor: default; }
+.mv-gap { padding: 0 2px; }
+html.vc-rounded .mv-search, html.vc-rounded .mv-btn { border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .mv-table-wrap { border-radius: calc(10px * var(--rk, 1)); }
+html.vc-rounded .mv-role { border-radius: calc(6px * var(--rk, 1)); }
+html.vc-rounded .mv-bot { border-radius: 3px; }
+@media (max-width: 700px) {
+  .mv-body { padding: 14px 12px 12px; }
+  .mv-search { width: 100%; }
+}
+
+/* the server header (Nat 2026-12-11, like Fluxer): the name and a chevron on the banner; everything else is in its dropdown */
+html.vc-rounded .vc-side-title svg { display: block; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+.vc-srv-menu > button { flex-direction: row-reverse; justify-content: space-between; padding-top: 9px; padding-bottom: 9px; font-size: 14px; font-weight: 500; }
+.vc-srv-menu > button svg { flex: none; color: var(--dim); }
+.vc-srv-menu > button.danger, .vc-srv-menu > button.danger svg { color: var(--danger, #f23f43); }
+html.vc-rounded .vc-side-head.banner .vc-srv-menu { top: 52px; }
+/* "Members" above the channels */
+.vc-members-link { width: calc(100% - 16px); gap: 10px; margin: 6px 8px 8px; padding: 8px 10px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; }
+.vc-members-link:hover { color: var(--text); background: var(--hover, rgba(255, 255, 255, .04)); }
+.vc-members-link.on { color: var(--text); background: var(--active, rgba(255, 255, 255, .08)); }
+html.vc-rounded .vc-members-link { border-radius: calc(6px * var(--rk, 1)); }
