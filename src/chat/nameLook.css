@@ -9,8 +9,7 @@
 /* room around the letters: gradient (clipped) text only paints inside the name's box, so tall fonts and slanted scripts lost
    their tops and tails. The padding grows the box, the negative margin keeps the layout where it was (2026-12-11) */
 .nk-name.nk-grad, .nk-name[class*="nk-fx-"] { padding: .18em .14em; margin: -.18em -.14em; }
-/* an animated name keeps its own layer the whole time, so the text isn't drawn differently while it plays */
-.nk-name[class*="nk-fx-"] { will-change: transform, filter, background-position; }
+/* (no will-change here: a GPU layer breaks gradient text in Chrome, the fill spills out as blocks. Nat 2026-12-11) */
 .nk-name[data-font] { font-size: calc(var(--nk-scale, 1) * 1em); line-height: 1; letter-spacing: normal; }
 .nk-grad, .nk-name.nk-fx-shimmer, .nk-name.nk-fx-slide {
   color: transparent !important; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
