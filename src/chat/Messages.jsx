@@ -706,6 +706,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         )}
         {m.queued && !m.failed && <div className="vc-queued"><span className="vc-ring" aria-hidden="true" /> {m.inflight ? 'Sending...' : "Waiting to send - it goes as soon as you're back online"}</div>}
       </div>
+      <span className="vc-bb-time" title={new Date(m.created_at).toLocaleString()}>{stampOf(m.created_at)}{m.edited_at ? ' · edited' : ''}</span>
       {hovered && toolsEl && (m.failed || (m.queued && !m.inflight)) && !m.uploads && createPortal(
         <div className="vc-tools vc-tools-quick" key={`${m.id}-out`}>
           <button type="button" title={m.failed ? 'Try sending it again' : 'Try sending it now'} onClick={() => retryFailed(view, m)}><RotateCw size={16} /><span>Retry</span></button>
@@ -988,14 +989,14 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
         {box?.loading && !box.newer && <div className="vc-loading"><i /><i /><i /></div>}
         {box?.error && <div className="vc-empty-note">Couldn't load these messages ({errorText(box.error)}).</div>}
         <ToolsHost.Provider value={toolsEl}>{rows}</ToolsHost.Provider>
-        {box?.newer && <div className="vc-loading"><i /><i /><i /></div>}
+        {box?.newer ? <div className="vc-loading"><i /><i /><i /></div> : <TypingBubbles view={view} />}
       </div></div>
       <JumpDown key={key} scroller={scroller} list={list} me={me} onGo={goDown} away={!!box?.newer} />
     </div>
   );
 }
 
-export function Typing({ view }) {
+function useTypers(view) {
   const show = useChat(s => s.settings.show_typing);
   const t = useChat(s => (show ? s.typing[keyOf(view)] : null));
   const members = useChat(s => (view.kind === 'channel' ? s.members[view.sid] : null));
@@ -1008,10 +1009,36 @@ export function Typing({ view }) {
   const blockedNames = useChat(s => (view.kind === 'channel' ? names.filter(n => isBlockedName(view.sid, n, s)).join('\n') : ''));
   const isB = n => !!blockedNames && blockedNames.split('\n').includes(n);
   // (someone typing over a bridge: their name there, with the platform's mark)
+  const face = u => (isB(u) ? { username: BLOCKED_NAME, pfp: null } : bridgedTyper(u) ? { username: bridgedTyper(u).name, pfp: bridgedTyper(u).pfp } : { username: u, pfp: pfpOf(u) });
+  return { names, members, isB, face };
+}
+
+// Bubbles (Settings > Design > Messages): who's typing shows in the conversation itself, like Canopy: their picture and a bubble of
+// bouncing dots where their message will land. The line over the box is hidden then (bubbles.css). Ikelene 2026-12-11
+function TypingBubbles({ view }) {
+  const bubbles = useSyncExternalStore(subscribeLook, () => getLook().msgStyle === 'bubbles');
+  const { names, face } = useTypers(view);
+  if (!bubbles || !names.length) return null;
+  const shown = names.slice(0, 3);
+  return (
+    <div className="vc-tb-list" aria-live="polite" aria-label={names.length === 1 ? `${names[0]} is typing` : `${names.length} people are typing`}>
+      {shown.map(n => (
+        <div className="vc-tb" key={n} title={`${face(n).username} is typing`}>
+          <span className="vc-tb-av"><Avatar user={face(n)} size={40} /></span>
+          <span className="vc-tb-bubble"><span className="vc-dots"><i /><i /><i /></span></span>
+        </div>
+      ))}
+      {names.length > 3 && <div className="vc-tb vc-tb-more"><span className="vc-tb-bubble">+{names.length - 3} more typing</span></div>}
+    </div>
+  );
+}
+
+export function Typing({ view }) {
+  const { names, members, isB, face } = useTypers(view);
   const who = n => (isB(n) ? <b className="vc-blocked-name">{BLOCKED_NAME}<BlockedMark size={11} /></b> : bridgedTyper(n) ? <b className="vc-typing-bridged">{bridgedTyper(n).name}<PlatformIcon p={bridgedTyper(n).platform} size={12} /></b> : <b><NameText u={members?.find(x => x.username === n) || { username: n }} fallback={n} /></b>);
   return (
     <div className={`vc-typing${names.length ? ' on' : ''}`} aria-live="polite">
-      {names.length > 0 && <span className="vc-ch-typing-avs">{names.slice(0, 3).map(u => <Avatar key={u} user={isB(u) ? { username: BLOCKED_NAME, pfp: null } : bridgedTyper(u) ? { username: bridgedTyper(u).name, pfp: bridgedTyper(u).pfp } : { username: u, pfp: pfpOf(u) }} size={18} />)}</span>}
+      {names.length > 0 && <span className="vc-ch-typing-avs">{names.slice(0, 3).map(u => <Avatar key={u} user={face(u)} size={18} />)}</span>}
       {names.length > 0 && <span className="vc-dots"><i /><i /><i /></span>}
       {names.length === 1 && <span>{who(names[0])} is typing...</span>}
       {names.length === 2 && <span>{who(names[0])} and {who(names[1])} are typing...</span>}
