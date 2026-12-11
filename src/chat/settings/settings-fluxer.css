@@ -64,3 +64,18 @@ html.vc-rounded .bf-sd-content .card > .card-body:has(> .cs-row) > :not(.cs-row)
 html.vc-rounded .bf-sd:not(.m) .bf-pe-bar .bf-pe-bar-reset, html.vc-rounded .bf-sd:not(.m) .bf-pe-bar .btn-primary { border-radius: calc(8px * var(--rk, 1)); }
 .bf-sd:not(.m) .bf-pe-bar.shake { background: color-mix(in srgb, #d45c5c 22%, var(--m-app, #0b0b0d)); }
 .bf-sd:not(.m) .bf-pe-bar.saved .bf-pe-bar-text { color: #6fcf8a; }
+
+/* My profile (ProfileEditor), Fluxer style: "Profile type" picker full width with a line under it, then big section headings,
+   bold labels, roomy fields */
+html.vc-rounded .bf-sd-content .bf-pe-home { margin-bottom: 18px; }
+html.vc-rounded .bf-sd-content .bf-pe-target { flex-direction: column; align-items: stretch; gap: 8px; margin: 0 0 30px; padding-bottom: 30px; border-bottom: 1px solid var(--m-line, var(--border)); }
+html.vc-rounded .bf-sd-content .bf-pe-target-label { color: var(--text); font-size: 15.5px; font-weight: 600; }
+html.vc-rounded .bf-sd-content .bf-pt-btn { width: 100%; min-height: 48px; padding: 8px 14px; background: var(--m-raised, rgba(255, 255, 255, .04)); border: 1px solid var(--m-line, var(--border-2)); border-radius: calc(10px * var(--rk, 1)); font-size: 15.5px; }
+html.vc-rounded .bf-sd-content .bf-pe-intro h3 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+html.vc-rounded .bf-sd-content .bf-pe-intro p { font-size: 15px; margin-bottom: 24px; }
+html.vc-rounded .bf-sd-content .bf-pe-label { font-size: 15.5px; font-weight: 600; }
+html.vc-rounded .bf-sd-content .bf-pe-sec { gap: 9px; }
+html.vc-rounded .bf-sd-content .bf-pe :is(.form-input, .form-textarea, .form-select) { min-height: 46px; padding: 10px 14px; background: var(--m-raised, rgba(255, 255, 255, .04)); border: 1px solid var(--m-line, var(--border-2)); border-radius: calc(10px * var(--rk, 1)); font-size: 15.5px; }
+html.vc-rounded .bf-sd-content .bf-pe :is(.form-input, .form-textarea):focus { border-color: var(--accent); }
+html.vc-rounded .bf-sd-content .bf-pe .btn { min-height: 40px; padding: 0 16px; font-size: 14.5px; font-weight: 600; border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .bf-sd-content .bf-pe-hint, html.vc-rounded .bf-sd-content .bf-pe .vc-hint { font-size: 13.5px; }

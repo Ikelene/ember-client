@@ -89,7 +89,7 @@ export default function ProfileEditor({ onDirty, target: open }) {
       {lives && <p className="vc-hint bf-pe-home"><HomeChip domain={lives.domain} /> Your account lives on {lives.domain}. Everyone sees you as <Handle handle={lives.handle} />.</p>}
       {targets.length > 0 && (
         <div className="bf-pe-target">
-          <span className="bf-pe-target-label">Editing</span>
+          <span className="bf-pe-target-label">Profile type</span>
           <ProfileTargetPicker value={cur ? cur.sid : 'global'} targets={targets} onChange={choose} noGlobal={!signedIn} />
         </div>
       )}
