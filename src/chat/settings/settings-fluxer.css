@@ -98,8 +98,8 @@ html.vc-rounded .bf-sd:not(.m) .bf-sd-content > * { animation: bf-sd-page-in .26
 @media (prefers-reduced-motion: reduce) { .bf-sd-secs, .bf-sd-secs > button, .bf-sd-content > *, .bf-pe-bar { animation: none !important; } }
 
 /* sidebar like Fluxer's (Nat 2026-12-11): outlined search box, profile card with "Edit your profile", About / help links / Sign out at the bottom */
-html.vc-rounded .bf-sd-search { height: 40px; margin-bottom: 10px; background: transparent; border: 1px solid var(--border-2); border-radius: calc(10px * var(--rk, 1)); }
-html.vc-rounded .bf-sd-search:focus-within { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+html.vc-rounded .bf-sd .bf-sd-search { height: 40px; margin-bottom: 10px; background: transparent; border: 1px solid var(--border-2); border-radius: calc(10px * var(--rk, 1)); }
+html.vc-rounded .bf-sd .bf-sd-search:focus-within { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
 html.vc-rounded .bf-sd-me { margin-bottom: 10px; padding: 10px 12px; }
 html.vc-rounded .bf-sd-me small { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--text-2, var(--muted)); }
 html.vc-rounded .bf-sd:not(.m) .bf-sd-me > .bf-sd-chev { display: none; }
