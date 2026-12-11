@@ -25,3 +25,11 @@ html.vc-rounded .vc-boot-logo { border-radius: 18px; }
 /* the Home / DMs button in the server rail is that picture too */
 .vc-rail-home { width: 100%; height: 100%; }
 .vc-rail-home img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* the hexagon ring (Boot.jsx BootHex): each hexagon is full for 11 frames, small for 1, gone for 10, small for 1, and starts 2
+   frames after the one before it. Frames hold (step-end), like the cursor it comes from. */
+.vc-boot-hex { display: block; width: 96px; height: 96px; color: #fff; overflow: visible; }
+.vc-boot-hex .h { fill: currentColor; transform-box: fill-box; transform-origin: center; animation: vc-boot-hex 767ms step-end infinite; animation-delay: calc(var(--boot-t, 0ms) + var(--k) * 66.7ms - 767ms); }
+@keyframes vc-boot-hex { 0% { scale: 1; } 47.83% { scale: .57; } 52.17% { scale: 0; } 95.65% { scale: .57; } 100% { scale: 1; } }
+html.vc-light .vc-boot-hex { color: #18181b; }
+@media (prefers-reduced-motion: reduce) { .vc-boot-hex .h { animation: none; } }

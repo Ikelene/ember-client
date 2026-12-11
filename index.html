@@ -53,12 +53,12 @@
       // Ember's loading screen shows straight away (the app's CSS is already in; React swaps in the same markup once the scripts are
       // loaded). --boot-t puts both on the same point of one clock so the animation doesn't restart at the hand-over.
       (function () {
-        var t = -(Math.round(performance.now()) % 2600);
+        var t = -(Math.round(performance.now()) % 767);
         try { /* Modern is the default (chat/design.js): Classic users were moved over once (bf_modern_default) */
           if (!localStorage.getItem('bf_modern_default')) { localStorage.setItem('bf_modern_default', 'seen'); localStorage.setItem('bf_design', 'rounded'); }
           if (localStorage.getItem('bf_design') !== 'square') document.documentElement.classList.add('vc-rounded');
         } catch (e) { document.documentElement.classList.add('vc-rounded'); }
-        document.getElementById('root').innerHTML = '<div class="vc-boot" role="status" aria-label="Loading Ember"><div class="vc-boot-in"><img class="vc-boot-logo" src="/assets/bonfire/logo-photo-256.jpg?v=4" alt="" width="112" height="112" draggable="false" style="--boot-t:' + t + 'ms"><span class="vc-boot-name">Ember</span></div></div>';
+        document.getElementById('root').innerHTML = '<div class="vc-boot" role="status" aria-label="Loading Ember"><div class="vc-boot-in"><svg class="vc-boot-hex" style="--boot-t:' + t + 'ms" viewBox="0 0 64 64" width="96" height="96" aria-hidden="true" focusable="false"><g transform="translate(22.5 16.5)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:0;fill-opacity:0.39"/></g><g transform="translate(41.5 16.5)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:1;fill-opacity:0.47"/></g><g transform="translate(51 32)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:2;fill-opacity:0.55"/></g><g transform="translate(41.5 47.5)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:3;fill-opacity:0.63"/></g><g transform="translate(22.5 47.5)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:4;fill-opacity:0.71"/></g><g transform="translate(13 32)"><polygon class="h" points="0.00,-10.60 9.18,-5.30 9.18,5.30 0.00,10.60 -9.18,5.30 -9.18,-5.30" style="--k:5;fill-opacity:0.78"/></g></svg><span class="vc-boot-name">Ember</span></div></div>';
       })();
     </script>
     <script type="module" src="/src/main.jsx"></script>
