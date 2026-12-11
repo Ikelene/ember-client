@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { X, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { matches } from '../components/tabs/chatSettings.js';
 import { useNarrow } from './useNarrow.js';
+import { SectionNav } from './settings/SectionNav.jsx';
 import { getState, ask } from './store.js';
 import './SettingsDialog.css';
 
@@ -106,11 +107,12 @@ export function SettingsShell({ label, groups, startTab, onClose, gone, head, cr
           {shown.map(([g, items]) => (
             <div className="bf-sd-group" key={g}>
               <div className="bf-sd-group-t">{g}</div>
-              {items.map(([id, name, ItemIcon]) => (
+              {items.map(([id, name, ItemIcon]) => [
                 <button type="button" key={id} className={`${page === id ? 'on' : ''}${id === 'danger' ? ' danger' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={() => goTo(id)}>
                   <ItemIcon size={17} /> {name}<ChevronRight className="bf-sd-chev" size={18} />
-                </button>
-              ))}
+                </button>,
+                page === id && !narrow && <SectionNav key={`${id}-secs`} page={page} />,
+              ])}
             </div>
           ))}
           {!shown.length && <div className="bf-sd-none">No settings match "{q.trim()}".</div>}

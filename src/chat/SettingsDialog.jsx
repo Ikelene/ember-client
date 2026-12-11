@@ -33,6 +33,7 @@ import { hasAccountProfile } from './accountProfileCore.js';
 import './SettingsDialog.css';
 import { desktopBridge, SITE_TOKEN, SITE_ME_CACHE } from '../compat.js';
 import { useNarrow } from './useNarrow.js';
+import { SectionNav } from './settings/SectionNav.jsx';
 
 const rowText = title => (GROUPS.find(([t]) => t === title)?.[1] || []).flatMap(([, label, hint, choices]) => [label, hint, ...(choices || []).map(c => c[1])]);
 // what each page answers to in the search box (its title, its rows, and a few words for the pages that aren't simple rows)
@@ -210,11 +211,12 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
           {shown.map(([g, items]) => (
             <div className="bf-sd-group" key={g}>
               <div className="bf-sd-group-t">{g}</div>
-              {items.map(([id, label, ItemIcon]) => (
+              {items.map(([id, label, ItemIcon]) => [
                 <button type="button" key={id} className={page === id ? 'on' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
                   <ItemIcon size={17} /> {label}<ChevronRight className="bf-sd-chev" size={18} />
-                </button>
-              ))}
+                </button>,
+                page === id && !narrow && <SectionNav key={`${id}-secs`} page={page} />,
+              ])}
             </div>
           ))}
           {help.length > 0 && (

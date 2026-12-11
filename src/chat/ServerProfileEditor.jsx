@@ -150,7 +150,7 @@ export default function ServerProfileEditor({ sid, onDirty }) {
         </aside>
       </div>
       <div className={`bf-pe-bar${dirty ? ' on' : ''}`} role="status" aria-hidden={!dirty}>
-        <span className="bf-pe-bar-text">Careful - you have unsaved changes!</span>
+        <span className="bf-pe-bar-text">You have unsaved changes.</span>
         {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => setF(base)} disabled={!!busy}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving...' : 'Save changes'}</button>}
       </div>

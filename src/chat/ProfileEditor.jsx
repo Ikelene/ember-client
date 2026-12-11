@@ -441,7 +441,7 @@ function Editor({ user, reload, presence, onDirty }) {
       </div>
 
       <div className={`bf-pe-bar${dirty || justSaved ? ' on' : ''}${shake ? ' shake' : ''}${justSaved && !dirty ? ' saved' : ''}`} key={shake ? `s${shake}` : 'bar'} role="status" aria-hidden={!(dirty || justSaved)}>
-        <span className="bf-pe-bar-text">{justSaved && !dirty ? 'Saved!' : msg?.type === 'error' ? msg.text : 'Careful - you have unsaved changes!'}</span>
+        <span className="bf-pe-bar-text">{justSaved && !dirty ? 'Saved!' : msg?.type === 'error' ? msg.text : 'You have unsaved changes.'}</span>
         {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => { setF(base); setLook(baseLook); setMsg(null); dropMedia('pfp'); dropMedia('banner'); }} disabled={saving}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>}
       </div>

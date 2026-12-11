@@ -1,0 +1,64 @@
+/* Settings dialogs (Ember's own, Server settings, Channel settings), Fluxer style (Nat 2026-12-11):
+   sidebar groups in plain case, the open page lit with its sections listed under it on a line; on the page each card's title
+   is a big heading above a bordered box of rows, with a line between sections. Modern (vc-rounded) only; Classic keeps its look. */
+
+/* ── sidebar ── */
+html.vc-rounded .bf-sd-group { padding-top: 14px; gap: 2px; }
+html.vc-rounded .bf-sd-group-t { padding: 4px 12px 6px; color: var(--muted); font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+html.vc-rounded .bf-sd-group > button { padding: 10px 12px; font-size: 15.5px; font-weight: 600; color: var(--dim); }
+html.vc-rounded .bf-sd-group > button svg { color: inherit; }
+html.vc-rounded .bf-sd-group > button:hover { color: var(--text); }
+html.vc-rounded .bf-sd-group > button.on { color: var(--text); background: var(--m-on, rgba(255, 255, 255, .08)); }
+html.vc-rounded .bf-sd-group > button.on svg { color: var(--text); }
+/* the open page: a down chevron when its sections are listed under it */
+html.vc-rounded .bf-sd:not(.m) .bf-sd-group > button.on:has(+ .bf-sd-secs:not(.none)) .bf-sd-chev { display: block; margin-left: auto; transform: rotate(90deg); color: var(--dim); }
+html.vc-rounded .bf-sd-me { margin-bottom: 4px; }
+
+.bf-sd-secs { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 26px; padding-left: 0; border-left: 2px solid var(--m-line, var(--border-2)); }
+.bf-sd-secs.none { display: none; }
+.bf-sd-secs > button { position: relative; margin-left: 8px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 500; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-sd-secs > button:hover { color: var(--text); background: var(--m-hover, rgba(255, 255, 255, .04)); }
+.bf-sd-secs > button.on { color: var(--text); font-weight: 600; background: var(--m-on, rgba(255, 255, 255, .08)); }
+.bf-sd-secs > button.on::before { content: ''; position: absolute; left: -10px; top: 0; bottom: 0; width: 2px; background: var(--text); }
+html.vc-rounded .bf-sd-secs > button { border-radius: calc(8px * var(--rk, 1)); }
+html.vc-rounded .bf-sd-secs > button.on::before { left: -10px; border-radius: 0; }
+
+/* ── page ── */
+html.vc-rounded .bf-sd-content { padding-top: 34px; }
+html.vc-rounded .bf-sd-content > * { max-width: 880px; }
+/* a card = a section: its title is a heading above a bordered box */
+html.vc-rounded .bf-sd-content .card { background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 22px; }
+html.vc-rounded .bf-sd-content .card:has(> .card-header) ~ .card:has(> .card-header),
+html.vc-rounded .bf-sd-content .card:not(:has(> .card-header)) + .card:has(> .card-header) { margin-top: 34px; padding-top: 34px; border-top: 1px solid var(--m-line, var(--border)); }
+html.vc-rounded .bf-sd-content .card > .card-header { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 0 0 14px; background: none; border: 0; }
+html.vc-rounded .bf-sd-content .card > .card-header .card-title { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-size: 21px; font-weight: 700; letter-spacing: -.01em; text-transform: none; }
+html.vc-rounded .bf-sd-content .card > .card-header .card-title svg { width: 19px; height: 19px; color: var(--dim); }
+html.vc-rounded .bf-sd-content .card > .card-body { padding: 0; background: var(--m-raised, rgba(255, 255, 255, .03)); border: 1px solid var(--m-line, var(--border)); border-radius: calc(12px * var(--rk, 1)); overflow: hidden; }
+/* rows inside the box, a line between each */
+html.vc-rounded .bf-sd-content .card > .card-body > .cs-row,
+html.vc-rounded .bf-sd-content .card > .card-body.cs-rows > * { padding: 16px 20px; margin: 0; border: 0; border-radius: 0; background: none; }
+html.vc-rounded .bf-sd-content .card > .card-body > .cs-row + .cs-row,
+html.vc-rounded .bf-sd-content .card > .card-body.cs-rows > * + * { border-top: 1px solid var(--m-line, var(--border)); }
+html.vc-rounded .bf-sd-content .card > .card-body .cs-text b { font-size: 15.5px; font-weight: 600; }
+html.vc-rounded .bf-sd-content .card > .card-body .cs-text span { font-size: 14px; line-height: 1.45; }
+/* a box with no rows (free text, lists, forms): some room inside */
+html.vc-rounded .bf-sd-content .card > .card-body:not(.cs-rows):not(:has(> .cs-row)) { padding: 16px 20px; }
+html.vc-rounded .bf-sd-content .card > .card-body > .vc-hint:first-child,
+html.vc-rounded .bf-sd-content .card > .card-body > p:first-child { margin-top: 0; }
+html.vc-rounded .bf-sd-content .card > .card-body:has(> .cs-row) > :not(.cs-row) { padding: 12px 20px; }
+
+/* "You have unsaved changes." takes over the title bar (Nat 2026-12-11, like Fluxer), with Reset and Save changes on the right.
+   The page scrolls under it: the bar is placed against .bf-sd-main, outside the scrolling content. Desktop only. */
+.bf-sd:not(.m) .bf-sd-main { position: relative; }
+.bf-sd:not(.m) .bf-sd-content:has(> * > .bf-pe-bar, > .bf-pe-bar, .bf-pe-bar) { position: static; }
+.bf-sd:not(.m) .bf-pe-bar { position: absolute; top: 0; left: 0; right: 0; bottom: auto; z-index: 20; height: 75px; margin: 0; padding: 0 24px 0 32px; gap: 12px;
+  background: var(--m-app, #0b0b0d); border: 0; border-bottom: 1px solid var(--m-line, var(--border)); border-radius: 0; box-shadow: none;
+  transform: none; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.bf-sd:not(.m) .bf-pe-bar.on { opacity: 1; pointer-events: auto; }
+.bf-sd:not(.m) .bf-pe-bar .bf-pe-bar-text { color: var(--text); font-size: 16px; font-weight: 600; }
+.bf-sd:not(.m) .bf-pe-bar .bf-pe-bar-reset { height: 40px; padding: 0 16px; background: var(--m-raised, rgba(255, 255, 255, .06)); border: 1px solid var(--m-line, var(--border-2)); color: var(--text); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.bf-sd:not(.m) .bf-pe-bar .bf-pe-bar-reset:hover { background: var(--m-hover, rgba(255, 255, 255, .1)); }
+.bf-sd:not(.m) .bf-pe-bar .btn-primary { height: 40px; padding: 0 18px; font-size: 14.5px; font-weight: 600; }
+html.vc-rounded .bf-sd:not(.m) .bf-pe-bar .bf-pe-bar-reset, html.vc-rounded .bf-sd:not(.m) .bf-pe-bar .btn-primary { border-radius: calc(8px * var(--rk, 1)); }
+.bf-sd:not(.m) .bf-pe-bar.shake { background: color-mix(in srgb, #d45c5c 22%, var(--m-app, #0b0b0d)); }
+.bf-sd:not(.m) .bf-pe-bar.saved .bf-pe-bar-text { color: #6fcf8a; }

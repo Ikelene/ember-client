@@ -209,7 +209,7 @@ html.vc-rounded .vc-via.icon-only .vc-via-icon { border-radius: calc(4px * var(-
 .vc-side-acts { display: none; }
 html.vc-rounded .vc-side-head { display: flex; align-items: center; }
 html.vc-rounded .vc-side-title { flex: 1; min-width: 0; }
-html.vc-rounded .vc-side-title svg { display: none; }
+html.vc-rounded .vc-side-title > svg { display: block; flex: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); } /* the dropdown chevron (Nat 2026-12-11) */
 html.vc-rounded .vc-side-acts { position: relative; z-index: 2; display: flex; align-items: center; gap: 2px; padding-right: 8px; }
 html.vc-rounded .vc-side-acts .vc-ico-btn { width: 32px; height: 32px; color: var(--dim); }
 html.vc-rounded .vc-side-head.banner { height: 150px; align-items: flex-start; }
@@ -332,3 +332,20 @@ html.vc-rounded .vc-msg-head { align-items: center; }
 .vc-search-opts b { color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vc-search-opts-sub { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vc-search-opts-date input { background: none; border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 12.5px; padding: 2px 6px; color-scheme: dark; }
+
+/* search filters, Fluxer style (Nat 2026-12-11): chips in the box, "+" rows in the list */
+.vc-search-field { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; }
+.vc-search-field input { position: relative; z-index: 1; }
+.vc-search-field.chips input { color: transparent; caret-color: var(--text); }
+.vc-search-field.chips input::selection { color: var(--text); background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.vc-search-mirror { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; white-space: pre; color: var(--text); font: inherit; font-size: 14px; pointer-events: none; }
+html.vc-rounded .vc-search-mirror { font-size: 15px; }
+.vc-search-field:not(.chips) .vc-search-mirror { display: none; }
+.vc-search-tok { background: var(--m-raised, rgba(255, 255, 255, .1)); box-shadow: 0 0 0 3px var(--m-raised, rgba(255, 255, 255, .1)); border-radius: 4px; }
+.vc-search-tok .k { color: var(--dim); }
+.vc-search-opts-t { display: flex; align-items: center; gap: 7px; }
+.vc-search-opts button .vc-search-opts-add { margin-left: auto; color: var(--muted); }
+.vc-search-opts button.on .vc-search-opts-add { color: var(--text); }
+.vc-search-opts button.filter { gap: 8px; }
+.vc-search-chip { flex: none; padding: 2px 7px; background: var(--m-raised, rgba(255, 255, 255, .08)); border: 1px solid var(--m-line, var(--border-2)); border-radius: 5px; color: var(--text); font-size: 13.5px; font-weight: 700; }
+html.vc-rounded .vc-search-opts .vc-search-chip { background: var(--m-app, rgba(0, 0, 0, .3)); }

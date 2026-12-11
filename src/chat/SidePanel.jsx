@@ -13,7 +13,7 @@ import { stampOf } from './text.jsx';
 import { shownName } from './aliases.js';
 import { Inbox, InboxRow, InboxNote } from './Inbox.jsx';
 import { useInboxCount } from './inboxCount.js';
-import { SearchOptions, hasFilters } from './SearchOptions.jsx';
+import { SearchOptions, SearchMirror, hasFilters } from './SearchOptions.jsx';
 
 const TAB_KEY = 'bf_panel_tab';
 const savedTab = () => { try { return localStorage.getItem(TAB_KEY) || 'people'; } catch { return 'people'; } };
@@ -108,7 +108,7 @@ function SearchTab({ view, channel, detail }) {
       <div className="vc-panel-search-wrap">
       <form className="vc-panel-search" onSubmit={run}>
         <Search size={15} />
-        <input ref={input} autoFocus value={q} onFocus={() => setOpts(true)} onClick={() => setOpts(true)} onChange={e => { setQ(e.target.value); setOpts(true); }} placeholder={view.dm ? 'Search this conversation' : scope === 'server' ? `Search ${detail?.server.name || 'this server'}` : `Search #${channel?.name || ''}`} />
+        <span className={`vc-search-field${q && /(?:^|\s)(?:from|mentions|has|in|before|after|pinned):/i.test(q) ? ' chips' : ''}`}><SearchMirror q={q} inputRef={input} /><input ref={input} autoFocus value={q} onFocus={() => setOpts(true)} onClick={() => setOpts(true)} onChange={e => { setQ(e.target.value); setOpts(true); }} placeholder={view.dm ? 'Search this conversation' : scope === 'server' ? `Search ${detail?.server.name || 'this server'}` : `Search #${channel?.name || ''}`} /></span>
         {q && <button type="button" className="vc-ico-btn" title="Clear" onClick={() => { setQ(''); setRes(null); input.current?.focus(); }}><X size={14} /></button>}
       </form>
       {!view.dm && <SearchOptions sid={view.sid} q={q} setQ={setQ} open={opts} setOpen={setOpts} inputRef={input} />}
