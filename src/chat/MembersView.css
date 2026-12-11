@@ -54,11 +54,12 @@ html.vc-rounded .mv-bot { border-radius: 3px; }
 }
 
 /* the server header (Nat 2026-12-11, like Fluxer): the name and a chevron on the banner; everything else is in its dropdown */
-html.vc-rounded .vc-side-title svg { display: block; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+html.vc-rounded .vc-side-head .vc-side-title > svg { display: block; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
 .vc-srv-menu > button { flex-direction: row-reverse; justify-content: space-between; padding-top: 9px; padding-bottom: 9px; font-size: 14px; font-weight: 500; }
 .vc-srv-menu > button svg { flex: none; color: var(--dim); }
 .vc-srv-menu > button.danger, .vc-srv-menu > button.danger svg { color: var(--danger, #f23f43); }
 html.vc-rounded .vc-side-head.banner .vc-srv-menu { top: 52px; }
+.vc-side-head { z-index: 6; } /* (its dropdown covers the channel list) */
 /* "Members" above the channels */
 .vc-members-link { width: calc(100% - 16px); gap: 10px; margin: 6px 8px 8px; padding: 8px 10px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; }
 .vc-members-link:hover { color: var(--text); background: var(--hover, rgba(255, 255, 255, .04)); }
