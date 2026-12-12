@@ -3,12 +3,12 @@
 // the mic (input), deafen (output + soundboard) and camera buttons. Speaking rings: data-vlevel (levels.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Signal, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X, Podcast, Hand, Music, MicVocal, ArrowDownToLine, Users, Pencil, Check } from 'lucide-react';
+import { Signal, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X, Podcast, Hand, Music, MicVocal, ArrowDownToLine, Users, Pencil, Check, ClipboardList } from 'lucide-react';
 import { useChat, getState, go, syncRing, isBlockedName, BLOCKED_NAME, faceOf } from './store.js';
 import { voicePfp } from './voiceFaces.js';
 import { NameText, displayNameOf } from './displayNames.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
-import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream, streamPreview, raiseHand, goOnStage, leaveStage, declineStage, inviteToStage, moveToAudience, setStageTopic, setStageMusic, stageMusicOn } from './voice.js';
+import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream, streamPreview, raiseHand, goOnStage, leaveStage, declineStage, inviteToStage, moveToAudience, setStageTopic, setStageMusic, stageMusicOn, stageSync } from './voice.js';
 import './Stage.css';
 import { levelKey } from './levels.js';
 import { voiceSince, fmtVoiceTime, voiceLimit } from './voiceRow.js';
@@ -643,6 +643,7 @@ export function StageView({ channel, sid }) {
   const face = (u, size) => <Avatar user={extOf(u) ? extFace(extOf(u)) : isMe(u) ? { username: u.username, pfp: pfpOf(u.username, sid) } : faceIn(sid, u.username)} size={size} />;
   const saveTopic = () => { setStageTopic(topic); setTopic(null); };
   const music = stageMusicOn();
+  useEffect(() => { if (v) stageSync(); }, [channel.config?.stage_music]); // eslint-disable-line react-hooks/exhaustive-deps -- (new wait music: play that one)
 
   const speakerCard = u => {
     const bg = stageColor(u.username), light = lightBg(bg);
@@ -720,7 +721,7 @@ export function StageView({ channel, sid }) {
           {hands.length ? hands.map(u => (
             <div key={userKey(u)} className="st-hands-row">
               {face(u, 28)}<span className="st-hands-name">{nameOf(u)}</span>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => inviteToStage(u.id || u.username)}>Invite to speak</button>
+              {isMe(u) ? <button type="button" className="btn btn-primary btn-sm" onClick={goOnStage}>Go up</button> : <button type="button" className="btn btn-primary btn-sm" onClick={() => inviteToStage(u.id || u.username)}>Invite to speak</button>}
             </div>
           )) : <div className="st-aud-empty">No hands up right now.</div>}
         </div>
@@ -735,7 +736,7 @@ export function StageView({ channel, sid }) {
             {!v.stageSpeaker && <button type="button" className={`vc-vbig${v.stageHand ? ' on' : ''}`} title={v.stageHand ? 'Lower your hand' : 'Raise your hand to speak'} onClick={() => raiseHand(!v.stageHand)}><Hand size={20} /></button>}
             {!v.stageSpeaker && mod && <button type="button" className="vc-vbig" title="Go up on the stage" onClick={goOnStage}><MicVocal size={20} /></button>}
             {v.stageSpeaker && <button type="button" className="vc-vbig" title="Move yourself to the audience" onClick={leaveStage}><ArrowDownToLine size={20} /></button>}
-            {mod && <button type="button" className={`vc-vbig st-hands-btn${handsOpen ? ' on' : ''}`} title="Raised hands" onClick={() => setHandsOpen(o => !o)}><Hand size={20} />{hands.length > 0 && <span className="st-badge">{hands.length}</span>}</button>}
+            {mod && <button type="button" className={`vc-vbig st-hands-btn${handsOpen ? ' on' : ''}`} title="Raised hands" onClick={() => setHandsOpen(o => !o)}><ClipboardList size={20} />{hands.length > 0 && <span className="st-badge">{hands.length}</span>}</button>}
             <DeafenBtn v={v} big />
             <button type="button" className="vc-vbig hang" title="Leave the stage" onClick={() => leaveVoice()}><PhoneOff size={20} /></button>
           </>
