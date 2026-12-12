@@ -2,6 +2,7 @@
 // layout as the global editor (fields left, live card right); empty fields fall back to your global profile. Saved on that server, not
 // on Nookara. Needs the server's "Customize profile in this server" permission; going back to your global profile never does.
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { HeadBar } from './unsaved.jsx';
 import { createPortal } from 'react-dom';
 import { RotateCcw, ShieldAlert, ChevronDown, Check } from 'lucide-react';
 import { Avatar } from './Profile.jsx';
@@ -149,11 +150,11 @@ export default function ServerProfileEditor({ sid, onDirty }) {
           {hasAny && <button type="button" className="btn btn-surface btn-sm bf-pe-global" disabled={!!busy} onClick={backToGlobal}><RotateCcw size={14} /> Use my global profile here</button>}
         </aside>
       </div>
-      <div className={`bf-pe-bar${dirty ? ' on' : ''}`} role="status" aria-hidden={!dirty}>
+      <HeadBar><div className={`bf-pe-bar${dirty ? ' on' : ''}`} role="status" aria-hidden={!dirty}>
         <span className="bf-pe-bar-text">You have unsaved changes.</span>
         {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => setF(base)} disabled={!!busy}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving...' : 'Save changes'}</button>}
-      </div>
+      </div></HeadBar>
       {cropping && createPortal(
         <div className="bf-pe-crop">
           <ImageCropper file={cropping.file} aspect={cropping.kind === 'banner' ? 3 : 1} round={cropping.kind === 'pfp'}

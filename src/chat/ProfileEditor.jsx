@@ -1,4 +1,5 @@
 import { isRotur, ROTUR_DOMAIN } from './rotur.js';
+import { HeadBar } from './unsaved.jsx';
 import { siteHref } from './hosts.js';
 import { Handle } from './Handle.jsx';
 // Settings > Profile in Ember: the Nookara profile editor (same fields + endpoints as /me#profile,
@@ -440,11 +441,11 @@ function Editor({ user, reload, presence, onDirty }) {
         </aside>
       </div>
 
-      <div className={`bf-pe-bar${dirty || justSaved ? ' on' : ''}${shake ? ' shake' : ''}${justSaved && !dirty ? ' saved' : ''}`} key={shake ? `s${shake}` : 'bar'} role="status" aria-hidden={!(dirty || justSaved)}>
+      <HeadBar><div className={`bf-pe-bar${dirty || justSaved ? ' on' : ''}${shake ? ' shake' : ''}${justSaved && !dirty ? ' saved' : ''}`} key={shake ? `s${shake}` : 'bar'} role="status" aria-hidden={!(dirty || justSaved)}>
         <span className="bf-pe-bar-text">{justSaved && !dirty ? 'Saved!' : msg?.type === 'error' ? msg.text : 'You have unsaved changes.'}</span>
         {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => { setF(base); setLook(baseLook); setMsg(null); dropMedia('pfp'); dropMedia('banner'); }} disabled={saving}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>}
-      </div>
+      </div></HeadBar>
 
       {cropping && createPortal(
         <div className="bf-pe-crop">

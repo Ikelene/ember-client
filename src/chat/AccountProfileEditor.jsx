@@ -3,6 +3,7 @@
 // Nookara as well, you can copy your Nookara profile over once, or keep the two in sync (accountProfile.js does the copying; while
 // it is in sync the fields here are locked, because the next sync would overwrite them).
 import { tilde } from './social.js';
+import { HeadBar } from './unsaved.jsx';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, RefreshCw, Lock } from 'lucide-react';
@@ -189,11 +190,11 @@ export default function AccountProfileEditor({ origin, onDirty }) {
           <PopoutCard preview p={card} status="online" />
         </aside>
       </div>
-      <div className={`bf-pe-bar${dirty ? ' on' : ''}`} role="status" aria-hidden={!dirty}>
+      <HeadBar><div className={`bf-pe-bar${dirty ? ' on' : ''}`} role="status" aria-hidden={!dirty}>
         <span className="bf-pe-bar-text">You have unsaved changes.</span>
         {dirty && <button type="button" className="bf-pe-bar-reset" onClick={() => setF(base)} disabled={!!busy}>Reset</button>}
         {dirty && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving...' : 'Save changes'}</button>}
-      </div>
+      </div></HeadBar>
       {cropping && createPortal(
         <div className="bf-pe-crop">
           <ImageCropper file={cropping.file} aspect={cropping.kind === 'banner' ? 3 : 1} round={cropping.kind === 'pfp'}
