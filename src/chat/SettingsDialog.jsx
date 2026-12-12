@@ -3,6 +3,7 @@
 // and a close X. The pages are the same Ember settings as My Account > Chat (ChatSettingsTab) plus
 // the profile editor.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { blockLeave } from './unsaved.jsx';
 import { createPortal } from 'react-dom';
 import { X, LogOut, Pencil, ChevronLeft, ChevronRight, Search, UserRound, CircleUser, Shield, Bell, MessageSquare, Monitor, Sparkles, SlidersHorizontal, Bot, Info, Bug, LifeBuoy, ExternalLink, Users, ShieldOff, Palette, Type, Mic, LayoutTemplate, SmilePlus, AtSign, Building2, Lock, SquareUser, AudioLines } from 'lucide-react';
 import { E2eeSettings } from './E2ee.jsx';
@@ -126,8 +127,7 @@ export default function SettingsDialog({ page: startPage, target, hs, onClose })
   // unsaved profile changes: ask before leaving the page / closing
   async function leaveOk() {
     if (!dirty.current.on) return true;
-    dirty.current.nudge?.();
-    return ask({ title: 'Discard your changes?', text: page === 'homeservers' ? "Your changes aren't saved yet." : "Your profile changes aren't saved yet.", confirm: 'Discard', danger: true });
+    return blockLeave(dirty.current.nudge); // (the unsaved bar flashes red, you stay)
   }
   async function go(id) {
     if (narrow) {

@@ -3,12 +3,13 @@
 // The caller says which pages there are and renders the open one; the shell owns search, history, Esc and the
 // "Discard your changes?" question (pages report unsaved changes with onDirty, see unsaved.jsx).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { blockLeave } from './unsaved.jsx';
 import { createPortal } from 'react-dom';
 import { X, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { matches } from '../components/tabs/chatSettings.js';
 import { useNarrow } from './useNarrow.js';
 import { SectionNav } from './settings/SectionNav.jsx';
-import { getState, ask } from './store.js';
+import { getState } from './store.js';
 import './SettingsDialog.css';
 
 // a section of a page: Ember settings' card (title, then rows)
@@ -40,8 +41,7 @@ export function SettingsShell({ label, groups, startTab, onClose, gone, head, cr
 
   async function leaveOk() {
     if (!dirty.current.on) return true;
-    dirty.current.nudge?.();
-    return ask({ title: 'Discard your changes?', text: "Your changes aren't saved yet.", confirm: 'Discard', danger: true });
+    return blockLeave(dirty.current.nudge); // (the unsaved bar flashes red, you stay)
   }
   async function goTo(id) {
     if (narrow) {

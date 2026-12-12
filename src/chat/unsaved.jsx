@@ -11,6 +11,13 @@ export function HeadBar({ children }) {
   return <>{!host && children}<span ref={mark} hidden />{host && createPortal(children, host)}</>;
 }
 
+// leaving a settings page with unsaved changes: no question, the bar flashes red (Discord-style) and you stay.
+// nudge = the page's own way to shake its bar; the open bar is shaken here too, for pages that have none.
+export function blockLeave(nudge) {
+  nudge?.();
+  for (const b of document.querySelectorAll('.bf-sd .bf-pe-bar.on')) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 700); }
+  return false;
+}
 // busy: saving right now; disabled: can't save yet (a field is invalid)
 export function UnsavedBar({ changed, bar, busy, disabled, onReset, onSave }) {
   return (

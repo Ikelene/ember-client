@@ -31,7 +31,7 @@ import { BackupsPage } from '../Backups.jsx';
 import { UpdateServerRow } from '../UpdateServer.jsx';
 import { PlanGate } from '../PlanGate.jsx';
 import { PlanCtx, buildPlanCtx } from '../plans.js';
-import { UnsavedBar } from '../unsaved.jsx';
+import { UnsavedBar, blockLeave } from '../unsaved.jsx';
 import { useUnsaved } from '../useUnsaved.js';
 import { hsCall, viaInstance, discoveryDoc, useAdminHomeservers } from '../homeApi.js';
 import { REGISTRATION, REMOTE_MODES, CREATION_MODES, methodsToSend, sameMethods, methodIssues, nameList, adminErrorText } from '../homeAdmin.js';
@@ -70,8 +70,7 @@ export default function HomeserversPage({ onDirty, start }) {
   const note = (on, nudge) => { dirty.current = { on, nudge }; onDirty?.(on, nudge); };
   async function leaveOk() {
     if (!dirty.current.on) return true;
-    dirty.current.nudge?.();
-    return ask({ title: 'Discard your changes?', text: "Your changes aren't saved yet.", confirm: 'Discard', danger: true });
+    return blockLeave(dirty.current.nudge); // (the unsaved bar flashes red, you stay)
   }
   const hs = list.find(h => h.origin === origin) || null;
   const inst = useChat(s => (origin ? (s.instances || NONE).find(i => i.origin === origin) : null)) || null;

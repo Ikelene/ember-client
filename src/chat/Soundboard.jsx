@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Play, Upload, Trash2, Volume2, AudioLines, Search } from 'lucide-react';
 import { apiFetch, uploadFetch } from '../api.js';
 import { toast, errorText, customEmoji, useChat } from './store.js';
-import { instOpt, isInst, registry } from './ids.js';
+import { instOpt, isInst, registry, bare } from './ids.js';
 import { playBoardSound, previewBoardSound, stopBoardSounds } from './voice.js';
 import { Twemoji } from './emoji.jsx';
 import { PlanGate, PlanNotice, PlanUsage } from './PlanGate.jsx';
@@ -41,6 +41,10 @@ function SoundboardPicker({ rect, onClose }) {
   // server's sound is sent as its public view and the call's server relays the URL (see "Cross-server sounds" in the Ember protocol)
   const room = useChat(st => st.voice?.room);
   const here = /^bf_/.test(room || '') ? instOpt(room.slice(3)) : undefined;
+  const callSid = useChat(st => st.voice?.info?.sid);
+  // only a sound of the call's own server goes by id: another server on the same homeserver is still another server
+  // (its id is unknown to this one: "That sound is gone"), so it goes as its public view like any other server's
+  const ownServer = s => s.inst === here && !!callSid && (s.sid === callSid || bare(s.sid) === bare(callSid));
   const origins = [...registry.keys()].join(' ');
   useEffect(() => {
     let live = true;
@@ -73,7 +77,7 @@ function SoundboardPicker({ rect, onClose }) {
               <div className="vc-sb-grid">
                 {list.map(x => (
                   <div key={x.id} className="vc-sb-item">
-                    <button type="button" className="vc-sb-play" title={`Play ${x.name} for everyone in the call`} onClick={() => playBoardSound(s.inst === here ? x.id : x)}>
+                    <button type="button" className="vc-sb-play" title={`Play ${x.name} for everyone in the call`} onClick={() => playBoardSound(ownServer(s) ? x.id : x)}>
                       <SoundIcon s={x} /><span>{x.name}</span>
                     </button>
                     <button type="button" className="vc-sb-prev" title="Preview (only you hear it)" onClick={() => previewBoardSound(x)}><Volume2 size={13} /></button>
