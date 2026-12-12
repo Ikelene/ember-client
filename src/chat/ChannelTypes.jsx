@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StarboardSettings } from './Starboard.jsx';
 import { GameTypeSettings } from './GameServer.jsx';
-import { BadgeCheck, ExternalLink, Webhook, Copy, RefreshCw, Trash2, Plus, Coins, Check, X, Upload, Cloud, Users, GripVertical, FolderPlus, LayoutGrid, Rows3, RotateCcw } from 'lucide-react';
+import { BadgeCheck, ExternalLink, Webhook, Copy, RefreshCw, Trash2, Plus, Coins, Check, X, Upload, Cloud, Users, GripVertical, FolderPlus, LayoutGrid, Rows3, RotateCcw, Podcast, Music, Play, Square } from 'lucide-react';
 import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, useScopeStatus, scopeTip, scopeBlocked, toast, errorText, ask } from './store.js';
 import { renderBody } from './text.jsx';
@@ -37,6 +37,7 @@ export function TypePicker({ value, onChange, sid, soonIds = [] }) {
 // ── per-type settings in the channel editor ──
 export function TypeSettings({ type, config, setConfig, sid, channel }) {
   const modern = useDynamicUi(sid), toggle = useWelcomeToggle(sid);
+  const stages = useChat(s => !!s.instances?.find(i => i.origin === instOf(sid))?.features?.stage_channels) && isInst(sid); // (ember-server §6.12)
   if (type === 'link') {
     return (
       <label className="vc-field"><span>Link</span>
@@ -49,6 +50,13 @@ export function TypeSettings({ type, config, setConfig, sid, channel }) {
   if (type === 'voice') {
     return (
       <>
+        {stages && (
+          <div className="vc-toggle-row">
+            <span><b><Podcast size={14} /> Stage channel</b><small>{config.stage ? 'On: only the people on the stage talk. Everyone else listens and can raise a hand; people who can manage this channel invite them up.' : 'Off: a normal voice channel where everyone can talk.'}</small></span>
+            <button type="button" role="switch" aria-checked={!!config.stage} className={`cs-switch${config.stage ? ' on' : ''}`} onClick={() => setConfig({ ...config, stage: !config.stage })}><i /></button>
+          </div>
+        )}
+        {stages && config.stage && <StageMusicSetting channel={channel} />}
         <div className="vc-toggle-row">
           <span><b>Let people call others in?</b><small>{config.allow_call_in ? 'On: anyone in the channel can ring a server member (who allows it) straight into it.' : 'Off: people join by themselves.'}</small></span>
           <button type="button" role="switch" aria-checked={!!config.allow_call_in} className={`cs-switch${config.allow_call_in ? ' on' : ''}`} onClick={() => setConfig({ ...config, allow_call_in: !config.allow_call_in })}><i /></button>
@@ -627,4 +635,42 @@ export function Embeds({ list, ctx }) {
       {e.thumbnail && <img className="vc-embed-thumb vc-viewable" src={e.thumbnail.url} alt="" loading="lazy" onClick={() => viewPicture(e.thumbnail.url)} />}
     </div>
   )));
+}
+
+// ── stage channels: the wait music played while nobody is on the stage (Ember's own, or one the server uploads) ──
+const STAGE_MUSIC_ERR = { not_audio: 'That file is not a sound Ember can play (mp3, wav, ogg, flac or m4a).', file_too_large: 'That file is too big - the limit is 15 MB.', not_a_stage: 'Save the channel as a stage first.' };
+function StageMusicSetting({ channel }) {
+  const live = useChat(s => (channel?.cid ? Object.values(s.detail || {}).flatMap(d => d?.channels || []).find(c => c.cid === channel.cid) : null));
+  const url = live?.config?.stage_music || null, saved = !!live?.config?.stage;
+  const [busy, setBusy] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef(null), file = useRef(null);
+  useEffect(() => () => audio.current?.pause(), []);
+  const stop = () => { audio.current?.pause(); audio.current = null; setPlaying(false); };
+  const play = () => { if (playing) { stop(); return; } const a = new Audio(url || '/assets/sounds/chat/stage-wait.mp3'); a.volume = 0.5; a.onended = stop; audio.current = a; a.play().then(() => setPlaying(true)).catch(() => stop()); };
+  async function upload(f) {
+    if (!f) return;
+    stop(); setBusy(true);
+    const fd = new FormData(); fd.append('file', f);
+    try { await uploadFetch(`/chat/channels/${channel.cid}/stage-music`, fd); toast('Wait music saved.'); }
+    catch (e) { toast(STAGE_MUSIC_ERR[e.message] || errorText(e.message)); }
+    setBusy(false);
+  }
+  async function reset() {
+    stop(); setBusy(true);
+    try { await apiFetch(`/chat/channels/${channel.cid}/stage-music`, { method: 'DELETE' }); toast("Back to Ember's wait music."); }
+    catch (e) { toast(errorText(e.message)); }
+    setBusy(false);
+  }
+  return (
+    <div className="vc-field"><span><Music size={13} /> Wait music</span>
+      <div className="st-music-row">
+        <button type="button" className="btn btn-surface btn-sm" onClick={play} title={playing ? 'Stop' : 'Listen'}>{playing ? <Square size={13} /> : <Play size={13} />} {url ? 'Custom music' : "Ember's music"}</button>
+        {channel?.cid && saved && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => file.current?.click()}><Upload size={13} /> {busy ? 'Uploading...' : 'Upload your own'}</button>}
+        {url && <button type="button" className="btn btn-sm" disabled={busy} onClick={reset}><RotateCcw size={13} /> Use Ember's</button>}
+        <input ref={file} type="file" hidden accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" onChange={e => { upload(e.target.files[0]); e.target.value = ''; }} />
+      </div>
+      <small className="vc-field-hint">{channel?.cid && saved ? 'Plays on a loop for everyone in the stage while nobody is on it (they can turn it off). Up to 15 MB.' : 'Save the channel as a stage first, then you can upload your own music.'}</small>
+    </div>
+  );
 }

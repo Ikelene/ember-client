@@ -97,6 +97,7 @@ export function nsTop(inst, d, path = '') {
   if (o.message && typeof o.message === 'object') o.message = nsMessage(inst, o.message);
   if (typeof o.sid === 'string') o.sid = K(inst, o.sid);
   if (o.voice && typeof o.voice === 'object' && !Array.isArray(o.voice) && !path.startsWith('/instance')) o.voice = mapKeys(o.voice, k => K(inst, k));
+  if (o.stages && typeof o.stages === 'object' && !Array.isArray(o.stages)) o.stages = mapKeys(o.stages, k => K(inst, k)); // (stage channels, ember-server §6.12)
   if (typeof o.room === 'string' && /^bf_/.test(o.room)) o.room = `bf_${K(inst, o.room.slice(3))}`;
   if (/^\/notify$/.test(path) && o.notify) o.notify = mapKeys(o.notify, k => K(inst, k));
   if (/^\/settings$/.test(path) && o.settings && Array.isArray(o.settings.server_order)) o.settings = { ...o.settings, server_order: o.settings.server_order.map(x => K(inst, x)) };

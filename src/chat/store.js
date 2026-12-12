@@ -98,6 +98,7 @@ let state = {
   lastCid: {},             // sid -> cid
   error: null,
   voice: null,             // the voice channel / call I'm in: { room, info, status, users, muted, deafened, speaking, ringing }
+  voiceStages: {},         // cid -> { topic, started, speakers, hands } for stage channels (ember-server §6.12)
   voiceStates: {},         // cid -> [{ username, muted, deafened }] - who's in each voice channel
   dmCalls: {},             // username (lower) -> { room, users, with } - calls going on with people
   dmCallWith: {},          // call room -> the other person
@@ -2534,7 +2535,7 @@ async function wakeServer(sid, tries = 0) {
 export async function refreshServer(sid) {
   if (state.detail[sid]?.server?.dm) return state.detail[sid]; // a DM: what the DM list says is all there is (seedDm)
   const d = await apiFetch(`/chat/servers/${sid}`).catch(e => { refreshFail.set(sid, e?.status || 0); return null; });
-  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
+  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, voiceStages: { ...s.voiceStages, ...(d.stages || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
   if (d && state.view.kind === 'channel' && state.view.sid === sid) await wantPost(sid, state.view.cid);
   return d;
 }

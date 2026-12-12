@@ -3,12 +3,13 @@
 // the mic (input), deafen (output + soundboard) and camera buttons. Speaking rings: data-vlevel (levels.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Signal, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X } from 'lucide-react';
+import { Signal, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Phone, PhoneIncoming, UserPlus, Volume2, VolumeX, Search, AudioLines, Video, VideoOff, MonitorUp, MonitorOff, MonitorPlay, Eye, Maximize2, Minimize2, X, Podcast, Hand, Music, MicVocal, ArrowDownToLine, Users, Pencil, Check } from 'lucide-react';
 import { useChat, getState, go, syncRing, isBlockedName, BLOCKED_NAME, faceOf } from './store.js';
 import { voicePfp } from './voiceFaces.js';
 import { NameText, displayNameOf } from './displayNames.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
-import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream, streamPreview } from './voice.js';
+import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, cancelCall, prefs, setPrefs, toggleCamera, toggleScreen, desktopScreenSources, watchStream, unwatchStream, muteStream, streamPreview, raiseHand, goOnStage, leaveStage, declineStage, inviteToStage, moveToAudience, setStageTopic, setStageMusic, stageMusicOn } from './voice.js';
+import './Stage.css';
 import { levelKey } from './levels.js';
 import { voiceSince, fmtVoiceTime, voiceLimit } from './voiceRow.js';
 import { serverNow } from './server-clock.js';
@@ -163,8 +164,10 @@ export function VoiceHoverCard({ c, sid, rect }) {
 export function VoiceChannelUsers({ cid, sid, onUser }) {
   useVoiceFaces(sid);
   useChat(s => s.blocks);
-  const users = useChat(s => s.voiceStates[cid]);
-  if (!users?.length) return null;
+  const all = useChat(s => s.voiceStates[cid]);
+  const stage = useChat(s => !!s.voiceStages?.[cid]) || (all || []).some(u => 'speaker' in u);
+  if (!all?.length) return null;
+  const users = stage ? all.filter(u => u.speaker) : all, listening = all.length - users.length; // (a stage: the speakers, then how many listen)
   return (
     <div className="vc-vusers">
       {users.map(u => {
@@ -180,6 +183,7 @@ export function VoiceChannelUsers({ cid, sid, onUser }) {
           </div>
         );
       })}
+      {stage && listening > 0 && <div className="vc-vuser vc-stage-listening"><span className="vc-vuser-av"><Users size={14} /></span><span className="vc-vuser-name">{listening} listening</span></div>}
     </div>
   );
 }
@@ -490,6 +494,10 @@ function CallStage({ v, tiles, compact, sid, room }) {
 
 // the main area of a voice channel: the stage + your controls
 export function VoiceView({ channel, sid }) {
+  if (channel.config?.stage) return <StageView channel={channel} sid={sid} />;
+  return <PlainVoiceView channel={channel} sid={sid} />;
+}
+function PlainVoiceView({ channel, sid }) {
   const room = roomOf(channel.cid);
   const v = useChat(s => (s.voice?.room === room ? s.voice : null));
   const mayConnect = useCanIn(sid, channel.cid, 'connect'); // (Connect denied here: the Join button says so)
@@ -604,6 +612,137 @@ export function IncomingCalls() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ── a stage channel (ember-server PROTOCOL §6.12): the speakers up top on coloured cards, the audience below, hands up ──
+const STAGE_COLORS = ['#cfe0ff', '#5d82f2', '#f2728f', '#f6e1b0', '#9fdcc4', '#c9b6f4', '#f4b98c', '#8fd0ee', '#e7a6d8', '#b8d98a'];
+const stageColor = name => { let h = 0; for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) | 0; return STAGE_COLORS[Math.abs(h) % STAGE_COLORS.length]; };
+const lightBg = c => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return r * 0.299 + g * 0.587 + b * 0.114 > 160; };
+export function StageView({ channel, sid }) {
+  const room = roomOf(channel.cid);
+  useVoiceFaces(sid);
+  useChat(s => s.blocks);
+  useChat(s => s.voicePrefs);
+  const v = useChat(s => (s.voice?.room === room ? s.voice : null));
+  const list = useChat(s => s.voiceStates[channel.cid]) || [];
+  const stage = useChat(s => s.voiceStages?.[channel.cid]) || {};
+  const mod = useCanIn(sid, channel.cid, 'manage_channel');
+  const mayConnect = useCanIn(sid, channel.cid, 'connect');
+  const [audOpen, setAudOpen] = useState(true);
+  const [handsOpen, setHandsOpen] = useState(false);
+  const [topic, setTopic] = useState(null); // null = not editing
+  const myName = v ? (v.users.find(u => u.id === v.myId)?.name || getState().me?.username) : null;
+  const isMe = u => !!myName && String(u.username).toLowerCase() === String(myName).toLowerCase();
+  const speakers = list.filter(u => u.speaker), audience = list.filter(u => !u.speaker);
+  const hands = audience.filter(u => u.hand).sort((a, b) => a.hand - b.hand);
+  const join = () => joinVoice(room, { kind: 'channel', sid, cid: channel.cid, stage: true });
+  const userKey = u => u.id || u.username;
+  const nameOf = u => (extOf(u) ? <ExtName ext={extOf(u)} size={12} /> : !isMe(u) && maskedIn(sid, u.username) ? <>{BLOCKED_NAME}</> : <NameText u={personIn(sid, u.username)} fallback={u.username} />);
+  const face = (u, size) => <Avatar user={extOf(u) ? extFace(extOf(u)) : isMe(u) ? { username: u.username, pfp: pfpOf(u.username, sid) } : faceIn(sid, u.username)} size={size} />;
+  const saveTopic = () => { setStageTopic(topic); setTopic(null); };
+  const music = stageMusicOn();
+
+  const speakerCard = u => {
+    const bg = stageColor(u.username), light = lightBg(bg);
+    return (
+      <div key={userKey(u)} className={`st-card${light ? ' light' : ''}`} style={{ '--st-bg': bg }}>
+        <span className="st-card-av vc-vlvl" data-vlevel={v ? levelKey(u.username) : undefined}>{face(u, 76)}</span>
+        <span className="st-card-name">{nameOf(u)}{isMe(u) ? ' (you)' : ''}</span>
+        {(u.muted || u.deafened) && <span className="st-card-state" title={u.deafened ? 'Deafened' : 'Muted'}>{u.deafened ? <HeadphoneOff size={15} /> : <MicOff size={15} />}</span>}
+        {v && mod && !isMe(u) && !extOf(u) && <button type="button" className="st-card-act" title="Move to the audience" onClick={() => moveToAudience(u.id || u.username)}><ArrowDownToLine size={15} /></button>}
+      </div>
+    );
+  };
+  const audienceTile = u => (
+    <div key={userKey(u)} className={`st-aud${u.invited ? ' invited' : ''}`}>
+      <span className="st-aud-av">{face(u, 52)}{u.hand && <span className="st-hand" title="Hand raised"><Hand size={13} /></span>}</span>
+      <span className="st-aud-name">{nameOf(u)}</span>
+      {u.invited && <small className="st-aud-tag">Invited</small>}
+      {v && mod && !isMe(u) && !extOf(u) && !u.invited && <button type="button" className="st-aud-act" title="Invite to speak" onClick={() => inviteToStage(u.id || u.username)}><MicVocal size={14} /></button>}
+    </div>
+  );
+
+  // nobody here and you're not in it: the lobby
+  if (!v && !list.length) {
+    return (
+      <div className="vc-voiceview vc-vlobby st-view">
+        <span className="vc-vlobby-ico"><Podcast size={28} /></span>
+        <b>{channel.name}</b>
+        <span>A stage: speakers talk, everyone else listens and can raise a hand to speak.</span>
+        <button type="button" className="btn btn-primary vc-vjoin" disabled={!mayConnect} title={mayConnect ? undefined : VOICE_DENIED.connect} onClick={join}>{mayConnect ? 'Join stage' : "You can't join this stage"}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="vc-voiceview st-view">
+      <div className="st-scroll">
+        <div className="st-head">
+          <span className="st-head-line"><Podcast size={16} /><b>{channel.name}</b><i className="st-dot" /><Mic size={13} /> {speakers.length} speaking<i className="st-dot" /><Users size={13} /> {audience.length} in audience</span>
+          {topic != null ? (
+            <form className="st-topic-edit" onSubmit={e => { e.preventDefault(); saveTopic(); }}>
+              <input className="form-input" autoFocus maxLength={120} placeholder="What is the stage about?" value={topic} onChange={e => setTopic(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setTopic(null); }} />
+              <button type="submit" className="btn btn-primary btn-sm"><Check size={14} /> Save</button>
+            </form>
+          ) : stage.topic ? (
+            <h2 className="st-topic">{stage.topic}{v && mod && <button type="button" className="st-topic-pen" title="Change the topic" onClick={() => setTopic(stage.topic)}><Pencil size={14} /></button>}</h2>
+          ) : v && mod ? <button type="button" className="st-topic-add" onClick={() => setTopic('')}><Pencil size={14} /> Add a topic</button> : null}
+          <small className="st-count"><Users size={12} /> {list.length} {list.length === 1 ? 'person' : 'people'} ({speakers.length} speaking)</small>
+        </div>
+
+        {v?.stageInvited && (
+          <div className="st-invite">
+            <MicVocal size={18} />
+            <span><b>You've been invited to speak</b><small>Everyone in the stage will hear you.</small></span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={goOnStage}>Join the stage</button>
+            <button type="button" className="btn btn-sm" onClick={declineStage}>Not now</button>
+          </div>
+        )}
+
+        {speakers.length ? <div className="st-cards">{speakers.map(speakerCard)}</div> : (
+          <div className="st-waiting">
+            <span className="st-waiting-ico"><Music size={26} /></span>
+            <b>Waiting for the stage to start</b>
+            <span>{v ? (music ? 'Enjoy the music while you wait.' : 'The wait music is off.') : 'Nobody is on the stage yet.'}{v && mod ? ' You can go up yourself with the microphone button.' : ''}</span>
+          </div>
+        )}
+
+        <div className="st-aud-head" role="button" tabIndex={0} onClick={() => setAudOpen(o => !o)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAudOpen(o => !o); } }}>
+          <Users size={15} /><b>Audience — {audience.length}</b><span className="grow" /><span className={`st-chev${audOpen ? ' open' : ''}`}>›</span>
+        </div>
+        {audOpen && (audience.length ? <div className="st-auds">{audience.map(audienceTile)}</div> : <div className="st-aud-empty">Nobody in the audience yet.</div>)}
+      </div>
+
+      {handsOpen && v && mod && (
+        <div className="st-hands">
+          <div className="st-hands-head"><Hand size={15} /><b>Raised hands — {hands.length}</b><span className="grow" /><button type="button" className="st-x" title="Close" onClick={() => setHandsOpen(false)}><X size={15} /></button></div>
+          {hands.length ? hands.map(u => (
+            <div key={userKey(u)} className="st-hands-row">
+              {face(u, 28)}<span className="st-hands-name">{nameOf(u)}</span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => inviteToStage(u.id || u.username)}>Invite to speak</button>
+            </div>
+          )) : <div className="st-aud-empty">No hands up right now.</div>}
+        </div>
+      )}
+
+      <div className="vc-vview-foot st-foot">
+        {v ? (
+          <>
+            {v.stageSpeaker ? <MicBtn v={v} big /> : (
+              <button type="button" className={`vc-vbig st-music${music ? ' on' : ''}`} title={music ? 'Turn the wait music off' : 'Turn the wait music on'} onClick={() => setStageMusic(!music)}><Music size={20} /></button>
+            )}
+            {!v.stageSpeaker && <button type="button" className={`vc-vbig${v.stageHand ? ' on' : ''}`} title={v.stageHand ? 'Lower your hand' : 'Raise your hand to speak'} onClick={() => raiseHand(!v.stageHand)}><Hand size={20} /></button>}
+            {!v.stageSpeaker && mod && <button type="button" className="vc-vbig" title="Go up on the stage" onClick={goOnStage}><MicVocal size={20} /></button>}
+            {v.stageSpeaker && <button type="button" className="vc-vbig" title="Move yourself to the audience" onClick={leaveStage}><ArrowDownToLine size={20} /></button>}
+            {mod && <button type="button" className={`vc-vbig st-hands-btn${handsOpen ? ' on' : ''}`} title="Raised hands" onClick={() => setHandsOpen(o => !o)}><Hand size={20} />{hands.length > 0 && <span className="st-badge">{hands.length}</span>}</button>}
+            <DeafenBtn v={v} big />
+            <button type="button" className="vc-vbig hang" title="Leave the stage" onClick={() => leaveVoice()}><PhoneOff size={20} /></button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-primary vc-vjoin" disabled={!mayConnect} title={mayConnect ? undefined : VOICE_DENIED.connect} onClick={join}><Podcast size={16} /> {mayConnect ? 'Join stage' : "Can't join"}</button>
+        )}
+      </div>
     </div>
   );
 }

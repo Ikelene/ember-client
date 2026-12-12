@@ -2,7 +2,7 @@
 // channel icons, and the Roles part of Server settings.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Hash, Megaphone, Lock, Gamepad2, Star, Shield, ScrollText, Plus, Trash2, GripVertical, Upload, X, Check, BadgeCheck, DoorOpen, ExternalLink, Volume2, EyeOff, MessagesSquare, Puzzle } from 'lucide-react';
+import { Hash, Megaphone, Lock, Gamepad2, Star, Shield, ScrollText, Plus, Trash2, GripVertical, Upload, X, Check, BadgeCheck, DoorOpen, ExternalLink, Volume2, EyeOff, MessagesSquare, Puzzle, Podcast } from 'lucide-react';
 const TYPE_ICONS = { logs: ScrollText, roles: BadgeCheck, welcome: DoorOpen, link: ExternalLink, voice: Volume2, game: Gamepad2, starboard: Star, forum: MessagesSquare, dynamic: Puzzle };
 import { apiFetch, uploadFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, refreshServer, memberRef } from './store.js';
@@ -18,7 +18,7 @@ const INST_ONLY_PERMS = new Set(['UNMARKED_ALIASES', 'CHANGE_NICKNAME', 'MANAGE_
 export function ChannelIcon({ c, size = 17 }) {
   const [bad, setBad] = useState(null); // (a picture that didn't load: the usual icon)
   if (c?.icon && c.icon !== bad && /^https?:\/\//.test(c.icon)) return <img className="vc-ch-img" src={c.icon} alt="" style={{ width: size, height: size }} onError={() => setBad(c.icon)} />;
-  const I = CHANNEL_ICONS[c?.icon] || TYPE_ICONS[c?.type] || (c?.locked ? (String(c?.name).includes('announce') ? Megaphone : Lock) : Hash);
+  const I = CHANNEL_ICONS[c?.icon] || (c?.type === 'voice' && c?.config?.stage ? Podcast : TYPE_ICONS[c?.type]) || (c?.locked ? (String(c?.name).includes('announce') ? Megaphone : Lock) : Hash);
   // private channels get a small eye-off mark on their icon
   return c?.private ? <span className="vc-ch-priv" title="Private channel"><I size={size} /><EyeOff size={Math.round(size * 0.55)} /></span> : <I size={size} />;
 }
