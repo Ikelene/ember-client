@@ -34,7 +34,7 @@ export function openMenu(e, items, options = {}) {
   list = list.filter((i, n) => i !== 'sep' || (n > 0 && list[n - 1] !== 'sep'));
   while (list[list.length - 1] === 'sep') list.pop();
   if (!list.length) return;
-  setMenu({ x: e.clientX, y: e.clientY, items: list, reaction: options.reaction, k: Date.now(), touch: !!(e.touch || e.nativeEvent?.touch || menuTouch?.down), press: menuTouch });
+  setMenu({ x: e.clientX, y: e.clientY, above: !!options.above, items: list, reaction: options.reaction, k: Date.now(), touch: !!(e.touch || e.nativeEvent?.touch || menuTouch?.down), press: menuTouch });
 }
 
 export const copy = (text, what = 'Copied') => {

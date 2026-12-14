@@ -36,7 +36,7 @@ export function matchEntries(entries, query) {
   for (const x of scored) bestOfBot.set(x.e.bot.id, Math.min(bestOfBot.get(x.e.bot.id) ?? 9, x.r));
   return scored
     .sort((a, b) => systemFirst(a.e.bot, b.e.bot) || bestOfBot.get(a.e.bot.id) - bestOfBot.get(b.e.bot.id) || a.e.bot.username.localeCompare(b.e.bot.username) || a.r - b.r || a.e.label.localeCompare(b.e.label))
-    .slice(0, 30).map(x => x.e);
+    .slice(0, q ? 60 : Infinity).map(x => x.e); // (nothing typed: every command, so each bot's section in the rail is whole)
 }
 export const menuCommands = (data, type) => {
   const bots = new Map((data?.bots || []).map(b => [b.id, b]));

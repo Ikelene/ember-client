@@ -1,18 +1,18 @@
 // The media picker (the GIF button by Send, and "Attach a Glint clip" in the + menu): search Klipy GIFs, star them into Saved
 // Media, Saved Media = starred GIFs + every picture / video / audio file on your Nookara account (minus Glint clip videos), and
-// Game Clips = your Glint clips (only when you have some) - picking one sends its link, which shows as the Glint clip card.
+// Game Clips = your Glint clips (always there: with none yet it offers Glint's download) - picking one sends its link, which shows as the Glint clip card.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { viaProxy } from './mediaProxy.js';
 import { gifPage, ocGif } from './linkPatterns.js';
 import { ocGifs, ocGifsOrNone, mixGifs } from './ocGifs.js';
 import { OcIcon } from './oc/OcMark.jsx';
 import { rememberGifVideo } from './gifVideo.js';
-import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink } from 'lucide-react';
+import { Search, Star, ArrowLeft, X, Upload, Music, Play, Loader2, Eye, Lock, ExternalLink, Download } from 'lucide-react';
 import PickerTabs from './PickerTabs.jsx';
 import { apiFetch } from '../api.js';
 import { useChat, getState, toast, errorText, ask, loadMedia, saveGif, unsaveGif, deleteMedia, saveFilesToMedia, getUploadLimits } from './store.js';
 import { GlintMark, NewTag } from './glint.jsx';
-import { useMyClips, liveClips, glintMediaMatcher, glintLink, loadMyClips, openOutside, GLINT_BROWSE } from './glintApi.js';
+import { useMyClips, liveClips, glintMediaMatcher, glintLink, loadMyClips, openOutside, GLINT_BROWSE, GLINT_DOWNLOAD } from './glintApi.js';
 import { fmtTime } from './fmtTime.js';
 import { StatusLink } from './StatusLink.jsx';
 import { pictureAccept } from './accept.js';
@@ -37,7 +37,6 @@ export function StarButton({ gif }) {
 export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, docked = false, onStickers, onEmojis }) {
   const [tab, setTab] = useState(tab0 || 'gifs'); // GIFs (the categories) open first
   const clips = useMyClips();
-  const hasClips = liveClips(clips).length > 0;
   const box = useRef(null);
   // a file dragged onto the picker is saved to Saved Media (your Nookara account), not sent to the conversation: the picker lights up
   // as the target and the window-wide "Drop to upload" overlay (Messages.jsx) stays out of the way because of data-drop-own.
@@ -75,7 +74,7 @@ export default function MediaPicker({ onPick, onSendLink, onClose, tab: tab0, do
       <PickerTabs on={tab} tabs={[
         ['gifs', 'GIFs', () => setTab('gifs')],
         ['saved', 'Media', () => setTab('saved')],
-        (hasClips || tab === 'clips') && ['clips', 'Game Clips', () => setTab('clips'), <NewTag key="n" />],
+        ['clips', 'Game Clips', () => setTab('clips'), <NewTag key="n" />],
         onStickers && ['stickers', 'Stickers', onStickers],
         onEmojis && ['emoji', 'Emojis', onEmojis],
       ]} />
@@ -251,7 +250,14 @@ function Clips({ clips, onSendLink }) {
       <div className="vc-picker-scroll">
         {clips === undefined && <div className="vc-loading"><i /><i /><i /></div>}
         {clips === null && <div className="vc-empty-note">Couldn't reach Glint right now. <StatusLink id="nookara-glint" className="vc-status-link" size={13} /></div>}
-        {clips && !list.length && <div className="vc-empty-note">No clips yet. Clip a game with Glint (Alt+C) and it shows up here.</div>}
+        {clips && !list.length && (
+          <div className="vc-clips-empty vl-rise">
+            <span className="vc-clips-empty-mark"><GlintMark size={30} /></span>
+            <b>No clips yet</b>
+            <span>Glint records your games in the background. Press Alt+C after a great moment and the clip shows up here, ready to send.</span>
+            <a className="btn btn-primary btn-sm" href={GLINT_DOWNLOAD} target="_blank" rel="noopener noreferrer" onClick={e => { e.preventDefault(); openOutside(GLINT_DOWNLOAD); }}><Download size={14} /> Download Glint</a>
+          </div>
+        )}
         <div className="vc-clip-grid">
           {list.map((c, i) => {
             const why = c.visibility === 'draft' ? 'Draft - publish it first' : c.status === 'rendering' ? 'Still rendering - try again in a moment' : null;

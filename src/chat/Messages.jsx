@@ -45,9 +45,8 @@ import { useName, NameText } from './displayNames.js';
 import { Reactions, QuickReactions } from './Reactions.jsx';
 import { openReactionPicker, setReaction } from './reactions.js';
 import MediaPicker, { GifBadge, StarButton } from './MediaPicker.jsx';
-import GlintIntro from './GlintIntro.jsx';
-import { GlintMark, NewTag } from './glint.jsx';
-import { loadMyClips, liveClips } from './glintApi.js';
+import { GlintMark } from './glint.jsx';
+import { loadMyClips } from './glintApi.js';
 import EmojiPicker from './EmojiPicker.jsx';
 import { loadEmojiData } from './emojiData.js';
 import { useDocked, watchKeyboard, dockHeight, closeKeyboard, withoutKeyboard, useBackCloses } from './pickerDock.js';
@@ -1193,7 +1192,6 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   const destOnce = useRef(null); // the + menu's "Upload to ... storage": where the next picked files go
   const canPoll = usePolls(view.kind === 'channel' ? view.sid : null) && !view.dm, [polling, setPolling] = useState(null); // the poll being made: { question }
   const [picker, setPicker] = useState(false); // false | 'saved' | 'clips' (the tab it opens on)
-  const [glintIntro, setGlintIntro] = useState(false);
   const [emoji, setEmoji] = useState(false);
   // phones: the pickers take the keyboard's place under the chat box (pickerDock.js)
   const docked = useDocked();
@@ -1454,8 +1452,8 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     const pickOnce = dest => { destOnce.current = dest; file.current?.click(); };
     const mine = rememberedUploadDest();
     const pollItem = canPoll && { label: 'Make a poll', hint: 'Ask something and let people vote', icon: ChartBar, onClick: () => setPolling({ question: (ta.current ? serialize(ta.current) : text).trim() }) };
-    if (!canAttach && view.kind === 'channel') { openMenu({ clientX: r.left, clientY: Math.max(6, r.top - 60), preventDefault() {}, stopPropagation() {} }, [pollItem]); return; }
-    openMenu({ clientX: r.left, clientY: Math.max(6, r.top - 150), preventDefault() {}, stopPropagation() {} }, [
+    if (!canAttach && view.kind === 'channel') { openMenu({ clientX: r.left, clientY: r.top - 8, preventDefault() {}, stopPropagation() {} }, [pollItem], { above: true }); return; }
+    openMenu({ clientX: r.left, clientY: r.top - 8, preventDefault() {}, stopPropagation() {} }, [
       ...(isMobileDevice() ? [{ label: 'Take a photo', hint: 'Opens your camera and attaches the picture', icon: Camera, onClick: () => camera.current?.click() }] : []),
       ...(onNookara ? [ // DMs / group chats: pick where these files go (just this once - the remembered choice stays)
         { label: 'Upload to temporary storage', hint: `Free, deleted after a set time - up to ${lim.server_mb} MB${mine === 'temp' ? ' (your default)' : ''}`, icon: Clock, onClick: () => pickOnce('temp') },
@@ -1464,10 +1462,10 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
         { label: 'Upload to server', hint: `Sent here - up to ${uploadCap()} MB`, icon: Upload, onClick: () => file.current?.click() },
         { label: 'Upload to my Nookara account', hint: `Kept in Saved Media and attached - up to ${lim.saved_mb} MB`, icon: CloudUpload, onClick: () => saveFile.current?.click() },
       ]),
-      { label: <span className="vc-ctx-newlabel">Attach a Glint clip <NewTag /></span>, hint: 'One of your game clips', icon: GlintMark,
-        onClick: async () => { const list = liveClips(await loadMyClips()); setEmoji(false); if (list.length) setPicker('clips'); else setGlintIntro(true); } },
+      { label: 'Attach a Glint clip', hint: 'One of your game clips', icon: GlintMark,
+        onClick: () => { setEmoji(false); setPicker('clips'); } }, // (no clips yet: the Game Clips tab shows how to get Glint)
       pollItem,
-    ]);
+    ], { above: true });
   }
   // Voice messages. An empty box turns the send button into the record button. The input decides how it works, not the screen size:
   // a finger holds (let go sends, slide left deletes), a mouse or keyboard clicks once to start and again to send.
@@ -1674,7 +1672,6 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
           }}>{voice.active && !voiceHolding ? <SendHorizontal size={18} /> : canVoice || voice.active ? <AudioLines size={18} /> : <SendHorizontal size={18} />}</button>
         {!docked && mediaEl}
         {polling && <NewPoll view={view} question={polling.question} replyTo={replyTo} onClose={() => setPolling(null)} onSent={() => { if (polling.question) { if (ta.current) ta.current.textContent = ''; setText(''); setDraft(key, ''); } setReplyTo?.(null); }} />}
-        {glintIntro && <GlintIntro onClose={() => setGlintIntro(false)} />}
       </div>
       <Typing view={view} />
       {docked && (emojiEl || mediaEl) && <div className="vc-picker-dock" style={{ height: dockHeight() }}>{emojiEl || mediaEl}</div>}

@@ -19,7 +19,8 @@ import { mobileBridge } from '../compat.js';
 // touch: a long-press menu (a finger, no hover: submenus open and close by tapping, and have a Back row).
 // held(): the finger that opened it is still down, or only just lifted - nothing in the menu reacts to it (Nat 2026-12-09: lifting
 // over Add Reaction / Notifications opened that submenu straight away)
-function Panel({ items, x, y, onDone, nested, reaction, touch = false, held = null, onBack = null }) {
+// above: y is where the menu's bottom goes (the composer's + menu sits on top of its button instead of covering it)
+function Panel({ items, x, y, above = false, onDone, nested, reaction, touch = false, held = null, onBack = null }) {
   const ref = useRef(null);
   const [pos, setPos] = useState({ left: x, top: y, ready: false });
   const [open, setOpen] = useState(-1);
@@ -27,7 +28,7 @@ function Panel({ items, x, y, onDone, nested, reaction, touch = false, held = nu
     const el = ref.current;
     if (!el) return;
     const w = el.offsetWidth, h = el.offsetHeight;
-    let left = x, top = y;
+    let left = x, top = above ? y - h : y;
     if (left + w > innerWidth - 6) left = nested ? x - w - (nested.w || 0) : innerWidth - w - 6;
     if (top + h > innerHeight - 6) top = Math.max(6, innerHeight - h - 6);
     setPos({ left: Math.max(6, left), top, ready: true });
@@ -127,7 +128,7 @@ export function MenuHost() {
   if (!m) return null;
   const touch = !!m.touch || !!mobileBridge()?.holdingMenu || !!window.matchMedia?.('(hover: none)').matches;
   const held = () => !!mobileBridge()?.holdingMenu?.() || (!!m.touch && (!!m.press?.down || Date.now() - Math.max(m.k, m.press?.ended || 0) < 400));
-  return createPortal(<Panel key={m.k} items={m.items} x={m.x} y={m.y} reaction={m.reaction} touch={touch} held={held} onDone={() => setMenu(null)} />, document.body);
+  return createPortal(<Panel key={m.k} items={m.items} x={m.x} y={m.y} above={!!m.above} reaction={m.reaction} touch={touch} held={held} onDone={() => setMenu(null)} />, document.body);
 }
 
 export { Hash };
