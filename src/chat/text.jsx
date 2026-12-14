@@ -141,7 +141,8 @@ function OcEmoji({ host, id, inst }) {
   const [gone, setGone] = useState(false), ours = emberEmoji(host, id, customEmoji), name = ocEmojiName(host, id);
   if (ours?.eid) return <CustomEmojiImg eid={ours.eid} name={name} inst={inst} />;
   if (gone) return <span className="vc-cemoji-gone" title={`This emoji isn't on ${host} any more`}>:{name}:</span>;
-  return <img className="vc-cemoji" src={viaProxy(ocEmojiPicture(host, id))} onError={() => setGone(true)} alt={`:${name}:`} title={`:${name}: from ${host}`} draggable={false} />;
+  return <img className="vc-cemoji" src={viaProxy(ocEmojiPicture(host, id))} onError={() => setGone(true)} alt={`:${name}:`} title={`:${name}: from ${host}`} draggable={false}
+    onClick={e => emojiInfo(e, { name, animated: false, oc: host, src: e.currentTarget.currentSrc })} />;
 }
 const ctxInst = ctx => ctx?.inst || (ctx?.sid ? instOf(ctx.sid) : NOOKARA);
 const hashOfChannel = (sid, cid) => hashFor({ kind: 'channel', sid, cid }).slice(1); // (by address for a server on a homeserver)
