@@ -290,6 +290,9 @@ html.vc-rounded.vc-light .vc-mp.audio .vc-mp-btn:hover { background: rgba(0, 0, 
 html.vc-rounded.vc-light .vc-mp.audio .vc-mp-vol input::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) var(--v), rgba(0, 0, 0, 0.12) var(--v)); }
 html.vc-rounded.vc-light .vc-bio a { color: #506890; }
 html.vc-rounded.vc-light .vc-pre-lang { background: rgba(0, 0, 0, 0.072); }
+html.vc-rounded.vc-light .vc-pre-copy { background: rgba(0, 0, 0, 0.072); }
+html.vc-rounded.vc-light .vc-pre-copy:hover { background: rgba(0, 0, 0, 0.12); }
+html.vc-rounded.vc-light .vc-pre-copy.on { color: #15803d; }
 html.vc-rounded.vc-light .vc-stamp { background: rgba(0, 0, 0, 0.084); }
 html.vc-rounded.vc-light .vc-tooltip { background: #f8f8fb; color: #16161b; }
 html.vc-rounded.vc-light .vc-tooltip.side-top::after, html.vc-rounded.vc-light .vc-tooltip.side-bottom::after { background: #f8f8fb; }

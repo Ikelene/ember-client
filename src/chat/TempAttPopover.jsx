@@ -100,9 +100,11 @@ export function TempAttPopover({ att, rect, onExpires, onDest, onClose }) {
             </div>
           </>
         )}
-        <button type="button" className="vc-tpop-move" disabled={!!accWhy} onClick={() => { onDest('account'); onClose(); }}>
-          <HardDrive size={15} /><span><b>Keep on my account instead</b><small>{accWhy || 'Stays until you delete it'}</small></span>
-        </button>
+        {onDest && (
+          <button type="button" className="vc-tpop-move" disabled={!!accWhy} onClick={() => { onDest('account'); onClose(); }}>
+            <HardDrive size={15} /><span><b>Keep on my account instead</b><small>{accWhy || 'Stays until you delete it'}</small></span>
+          </button>
+        )}
       </>
     );
   }

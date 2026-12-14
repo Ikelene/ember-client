@@ -16,7 +16,7 @@ import { holdOutcome, isVoiceAtt, isVoiceLink } from './voice-note.js';
 import { viewMedia } from './mediaViewer.js';
 import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { AudioLines, Eye, EyeOff, Reply, Pencil, Trash2, Copy, Plus, X, SmilePlus, Lock, SendHorizontal, AlertCircle, ImageIcon, CornerUpRight, Music, Film, ArrowRight, ArrowLeft, Webhook, Phone, Pin, ChevronUp, Star, Upload, CloudUpload, RotateCw, Camera } from 'lucide-react';
+import { AudioLines, Eye, EyeOff, Reply, Pencil, Trash2, Copy, Plus, X, SmilePlus, Lock, SendHorizontal, AlertCircle, ImageIcon, CornerUpRight, Music, Film, ArrowRight, ArrowLeft, Webhook, Phone, Pin, ChevronUp, Star, Upload, RotateCw, Camera } from 'lucide-react';
 import { Embeds } from './ChannelTypes.jsx';
 import { LinkEmbeds } from './LinkEmbeds.jsx';
 import { SealedPreview } from './LinkEmbeds.jsx';
@@ -232,7 +232,11 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
     io.observe(el);
     return () => io.disconnect();
   }, [hasTemp, seen]);
-  const expiry = useExpiryLabel(tempUrls, seen);
+  const tempExpiry = useExpiryLabel(tempUrls, seen);
+  // files on an Ember server that deletes uploads after a while (its upload settings): the server says when (expires_at)
+  const srvAt = list.map(a => Number(a.expires_at)).filter(t => t > 0);
+  const srvExpiry = srvAt.length ? expiryLabel(srvAt, { now: Date.now(), locale: navigator.language }) : null;
+  const expiry = tempExpiry || srvExpiry;
   // a picture still uploading: grey, filling in with its colors from the left as it goes up
   const up = m?.uploading ? Math.min(100, Math.floor((m.uploading.sent / (m.uploading.total || 1)) * 100)) : null;
   if (!pics.length && !others.length && !gone.length && !hasTemp) return null; // (kept for temp links: the box is what notices it scrolled into view)
@@ -273,7 +277,8 @@ function Attachments({ list: all, extra = [], m, temps = [] }) {
             : <a href={a.url} target="_blank" rel="noopener noreferrer" className="vc-file">{shownName(a.name) || a.url}</a>;
         return hidden(a) ? <div key={a.url} className="vc-att-spoiler-box">{inner}{cover(a)}</div> : <Fragment key={a.url}>{inner}</Fragment>;
       })}
-      {expiry && <a className="vc-att-expiry" href="https://nookara.cc/temp-files" target="_blank" rel="noopener noreferrer" title="Temporary file - how long these last and how to keep them"><Clock size={12} aria-hidden="true" /><span>{expiry}</span></a>}
+      {expiry && !tempExpiry && <span className="vc-att-expiry" title="This server deletes uploads after a while"><Clock size={12} aria-hidden="true" /><span>{expiry}</span></span>}
+      {tempExpiry && <a className="vc-att-expiry" href="https://nookara.cc/temp-files" target="_blank" rel="noopener noreferrer" title="Temporary file - how long these last and how to keep them"><Clock size={12} aria-hidden="true" /><span>{expiry}</span></a>}
     </div>
   );
 }
@@ -1450,17 +1455,14 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     const lim = getUploadLimits();
     loadMyClips(); // (cached for the session) so the Glint choice below knows straight away
     const pickOnce = dest => { destOnce.current = dest; file.current?.click(); };
-    const mine = rememberedUploadDest();
     const pollItem = canPoll && { label: 'Make a poll', hint: 'Ask something and let people vote', icon: ChartBar, onClick: () => setPolling({ question: (ta.current ? serialize(ta.current) : text).trim() }) };
     if (!canAttach && view.kind === 'channel') { openMenu({ clientX: r.left, clientY: r.top - 8, preventDefault() {}, stopPropagation() {} }, [pollItem], { above: true }); return; }
     openMenu({ clientX: r.left, clientY: r.top - 8, preventDefault() {}, stopPropagation() {} }, [
       ...(isMobileDevice() ? [{ label: 'Take a photo', hint: 'Opens your camera and attaches the picture', icon: Camera, onClick: () => camera.current?.click() }] : []),
       ...(onNookara ? [ // DMs / group chats: pick where these files go (just this once - the remembered choice stays)
-        { label: 'Upload to temporary storage', hint: `Free, deleted after a set time - up to ${lim.server_mb} MB${mine === 'temp' ? ' (your default)' : ''}`, icon: Clock, onClick: () => pickOnce('temp') },
-        { label: 'Upload to account storage', hint: `Kept on your Nookara account - up to ${lim.saved_mb} MB${mine === 'account' ? ' (your default)' : ''}`, icon: CloudUpload, onClick: () => pickOnce('account') },
+        { label: 'Upload a file', hint: `Temporary, deleted after a set time - up to ${lim.server_mb} MB. Right-click it later to keep it`, icon: Upload, onClick: () => pickOnce('temp') },
       ] : [
         { label: 'Upload to server', hint: `Sent here - up to ${uploadCap()} MB`, icon: Upload, onClick: () => file.current?.click() },
-        { label: 'Upload to my Nookara account', hint: `Kept in Saved Media and attached - up to ${lim.saved_mb} MB`, icon: CloudUpload, onClick: () => saveFile.current?.click() },
       ]),
       { label: 'Attach a Glint clip', hint: 'One of your game clips', icon: GlintMark,
         onClick: () => { setEmoji(false); setPicker('clips'); } }, // (no clips yet: the Game Clips tab shows how to get Glint)
@@ -1593,7 +1595,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
       {popAtt && (
         <TempAttPopover att={popAtt} rect={attPop.rect} onClose={() => setAttPop(null)}
           onExpires={(v, days) => patchAtt(popAtt.id, { expires: v, expiresDays: days })}
-          onDest={d => patchAtt(popAtt.id, { dest: d, expires: 'default', expiresDays: null })} />
+          onDest={null} />
       )}
       {voice.error && (
         <div className="vc-replybar vc-voice-error" role="alert">

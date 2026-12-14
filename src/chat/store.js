@@ -14,7 +14,7 @@ import { endSession, startSignIn } from './session.js';
 import * as E2EE from './e2ee/session.js';
 import { fileKindOfMime } from './e2ee/files.js';
 import { sendOrHold, flushHeld, firstLink, parseOg, cleanPreview, memberIds } from './e2ee/homedm.js';
-import { rememberedDest, TEMP_LINK, tempId } from './upload-dest.js';
+import { TEMP_LINK, tempId } from './upload-dest.js';
 import { callLinePlain } from './callText.js';
 import { applyIdentity, applyNick } from './identity.js';
 import { applyUserUpdate, instancesWithAccount } from './userUpdate.js';
@@ -2079,6 +2079,27 @@ export function signingInfo(sid) {
 }
 // a conversation's pin list changed: an open panel loads it again (a channel by its cid, a DM by d:<name>, a group by g:<room>)
 function bumpPins(key) { set(s => ({ pinsVersion: { ...s.pinsVersion, [key]: (s.pinsVersion[key] || 0) + 1 } })); }
+// "Save to Nookara account" on my own DM / group chat message: its temporary files are copied into my account storage (an encrypted
+// one as it is, still encrypted: the key stays in the link's #nke part), the message is edited to the new links, and then the
+// temporary files are deleted. -> how many were kept (0 = none of mine / nothing temporary)
+const linkBase = u => String(u).split('#')[0];
+export const tempFilesOf = m => [...new Set([...(m?.sealed?.files || []), ...(String(m?.body || '').match(/https:\/\/[^\s<>()]+/g) || [])])].filter(u => TEMP_LINK.test(linkBase(u)));
+export async function keepDmFiles(m) {
+  const links = tempFilesOf(m);
+  if (!links.length) return 0;
+  const swap = new Map(), ids = [];
+  for (const l of links) {
+    const d = await apiFetch('/chat/media/keep', { method: 'POST', body: JSON.stringify({ url: linkBase(l) }) });
+    const frag = l.includes('#') ? l.slice(l.indexOf('#')) : '';
+    swap.set(l, d.url + frag);
+    ids.push(d.temp_id);
+  }
+  const fix = s => [...swap].reduce((t, [a, b]) => t.split(a).join(b), String(s || ''));
+  const files = m.sealed?.files?.map(f => swap.get(f) || f);
+  await editMessage(m.id, fix(m.body), files ? { ...m, sealed: { ...m.sealed, files } } : m);
+  for (const id of ids) apiFetch(`/chat/media/temp/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {}); // (the message points at the copies now)
+  return swap.size;
+}
 export async function editMessage(id, text, m) {
   if (m?.noteId) { await apiFetch(`/chat/notes/${m.noteId}`, { method: 'PATCH', body: JSON.stringify({ body: text }) }); return; } // (every device gets note_edited)
   // a group message: everyone gets room_message_edited
@@ -2257,10 +2278,11 @@ export async function uploadAccount(file, opts = {}) {
 }
 export const uploadExternal = uploadTemp; // (old name)
 const DEST_KEY = 'ember.dmUploadDest';
-const readLocalDest = () => { try { const v = localStorage.getItem(DEST_KEY); return v === 'account' || v === 'temp' ? v : null; } catch { return null; } };
 // the remembered destination ('account' | 'temp'), or null = ask
+// DM / group chat files always go to temporary storage now (Nat 2026-12-14): keeping one is "Save to Nookara account" on the sent
+// file (saveDmFileToAccount). The old dm_upload_dest setting isn't read any more.
 export function rememberedUploadDest() {
-  return rememberedDest({ fromServer: !!state.settingsFromServer, setting: state.settings.dm_upload_dest, local: readLocalDest() });
+  return 'temp';
 }
 export async function setUploadDest(v) {
   const dest = v === 'account' || v === 'temp' ? v : 'ask';

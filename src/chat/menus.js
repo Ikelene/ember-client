@@ -1,7 +1,7 @@
 // The right-click menus' items (servers, channels, messages, people) and openMenu, which shows one; Menu.jsx draws them.
-import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, toggleBlock, notifyOf, setNotify } from './store.js';
+import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, keepDmFiles, tempFilesOf, errorText, toggleBlock, notifyOf, setNotify } from './store.js';
 import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuItems, modMenuItems } from './perms.js';
-import { ChartBar, CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
+import { HardDriveUpload, ChartBar, CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
 import { homeDomainOf, homeLine } from './homeservers.js';
 import { isOc, setInstancePrefs } from './instances.js';
@@ -206,9 +206,19 @@ export function messageMenu(e, m, view, { onReply, onEdit, onDelete, canDelete, 
     !view.dm && view.kind === 'channel' && isInst(view.sid) && !isOc(view.sid) && !canEdit && !m.system && /^\d+$/.test(String(m.id)) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportTo(view.sid, { message_id: m.id }, 'this message', { target: m.author, message: m }) },
     canReportDm(view, m, getState().me?.username) && { label: 'Report message', icon: Flag, danger: true, onClick: () => reportDmMessage(view, m) },
   ].flat().filter(Boolean);
+  // my own DM / group chat file is temporary: keep it for good (the message then points at the copy in my account storage)
+  const keepN = canEdit && (view.kind === 'dm' || view.kind === 'group') && !m.pending ? tempFilesOf(m).length : 0;
+  const keep = keepN > 0 && {
+    label: keepN > 1 ? 'Save files to Nookara account' : 'Save to Nookara account', icon: HardDriveUpload,
+    onClick: async () => {
+      toast(keepN > 1 ? 'Saving the files...' : 'Saving...');
+      try { await keepDmFiles(m); toast(keepN > 1 ? 'Kept on your Nookara account. They no longer expire.' : 'Kept on your Nookara account. It no longer expires.'); } catch (er) { toast(er.message === 'cant_save_that' ? "That file is gone, or it isn't yours to keep." : errorText(er.message)); }
+    },
+  };
   openMenu(e, [
     mediaSrc && { label: 'Open in new tab', icon: ExternalLink, onClick: () => window.open(mediaSrc, '_blank', 'noopener,noreferrer') },
     mediaSrc && { label: 'Download', icon: Download, onClick: () => downloadImage(mediaSrc, mediaFile) },
+    keep,
     mediaSrc && 'sep',
     canReply && { label: 'Reply', icon: Reply, onClick: onReply },
     canEdit && { label: 'Edit message', icon: Pencil, onClick: onEdit },

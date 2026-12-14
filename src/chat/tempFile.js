@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { tempId } from './upload-dest.js';
 
 // a file in Nookara's temporary storage: { left: 'N days' } while it's there, 'gone' once it expired, null = don't know (yet)
-const leftText = s => (s < 3600 ? 'under an hour' : s < 86400 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`);
+export const leftText = s => (s < 3600 ? 'under an hour' : s < 86400 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`);
 
 // re-renders when the answers for these temporary-storage links arrive or change; `enabled` = start asking (a message scrolled into view)
 export function useTempTick(urls, enabled) {

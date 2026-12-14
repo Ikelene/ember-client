@@ -1,6 +1,6 @@
 import { shownName } from './spoiler.js';
 import { RISKY, KIND_OF, fmtSize } from './fileKinds.js';
-import { useTempFile } from './tempFile.js';
+import { useTempFile, leftText } from './tempFile.js';
 import { isCdnTemp } from './upload-dest.js';
 import { TEMP_LINK, toast, ask } from './store.js';
 import { saveMedia } from './mediaDownload.js';
@@ -32,13 +32,16 @@ export function FileCard({ a, live = true }) {
     if (cdn || inApp) fetchDl(); else location.href = dl;
   };
   if (temp === 'gone') return <ExpiredFile name={name} />;
+  // a file on an Ember server that deletes uploads after a while (its upload settings; the server says when: expires_at)
+  const left = temp?.left || (a.expires_at > Date.now() ? leftText((a.expires_at - Date.now()) / 1000) : null);
+  const why = temp?.left ? 'Temporary file' : "This server deletes uploads after a while";
   const Ico = /^(zip|rar|7z|tar|gz|xz|bz2)$/.test(ext) ? FileArchive : /^(js|ts|jsx|tsx|py|json|html|css|c|cpp|cs|java|lua|sb3|pmp|sh|ps1)$/.test(ext) ? FileCode : /^(txt|md|pdf|doc|docx|rtf|odt|log)$/.test(ext) ? FileText : FileIcon;
   return (
     <div className="vc-filecard">
       <span className="vc-filecard-ico"><Ico size={26} />{ext && <b>{ext.slice(0, 4)}</b>}</span>
       <div className="vc-filecard-txt">
         <a className="vc-filecard-name" href={dl} download={name} onClick={open} title={name}>{name}</a>
-        <small>{[KIND_OF(ext), fmtSize(a.size)].filter(Boolean).join(' - ')}{temp?.left && <span className="vc-filecard-exp" title={`Temporary file: deleted ${temp.left} from now`}> - expires in {temp.left}</span>}</small>
+        <small>{[KIND_OF(ext), fmtSize(a.size)].filter(Boolean).join(' - ')}{left && <span className="vc-filecard-exp" title={`${why}: deleted ${left} from now`}> - expires in {left}</span>}</small>
       </div>
       <a className="vc-filecard-dl" href={dl} download={name} onClick={open} title={`Download ${name}`}><Download size={16} /><span>Download</span></a>
     </div>

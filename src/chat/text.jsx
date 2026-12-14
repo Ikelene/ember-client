@@ -3,7 +3,7 @@
 import { pathToRoute } from './routePaths.js';
 import { tilde } from './social.js';
 import { useEffect, useMemo, useState } from 'react';
-import { Hash, MessageSquare, ChevronRight } from 'lucide-react';
+import { Hash, MessageSquare, ChevronRight, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { NOOKARA, instOf } from './ids.js';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -273,6 +273,33 @@ function format(text, ctx, k) {
 }
 
 // the whole body: ``` blocks, quotes (> ...), then lines; returns { nodes, images }
+// a ``` block: a copy button, and a long one shows its first lines fading out, with (+N lines) to open the rest
+const CODE_MAX = 12, CODE_SHOWN = 8;
+function CodeBlock({ lang, text, toks }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const lines = text.split('\n').length;
+  const long = lines > CODE_MAX;
+  const shut = long && !open;
+  const copy = e => {
+    e.stopPropagation();
+    navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
+  };
+  return (
+    <pre className={`vc-pre${shut ? ' shut' : ''}`} style={shut ? { '--code-lines': CODE_SHOWN } : undefined}>
+      <span className="vc-pre-top">
+        {lang && <span className="vc-pre-lang">{lang}</span>}
+        <button type="button" className={`vc-pre-copy${copied ? ' on' : ''}`} onClick={copy} title={copied ? 'Copied' : 'Copy code'} aria-label={copied ? 'Copied' : 'Copy code'}>{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+      </span>
+      <code>{toks.map((x, ti) => (x.c ? <span key={ti} className={`hl-${x.c}`}>{x.t}</span> : x.t))}</code>
+      {long && (
+        <button type="button" className="vc-pre-more" onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>
+          {open ? <><ChevronUp size={14} />Show less</> : <><ChevronDown size={14} />(+{lines - CODE_SHOWN} lines)</>}
+        </button>
+      )}
+    </pre>
+  );
+}
 export function renderBody(body, ctx) {
   // a personal sticker (stickerLink.js): the message is just its picture link
   const sticker = ctx?.bio ? null : stickerOfBody(body);
@@ -293,7 +320,7 @@ export function renderBody(body, ctx) {
       const lang = (/^([a-z0-9+#-]{1,20})\n/i.exec(b) || [])[1];
       const code = lang ? b.slice(lang.length + 1) : b.replace(/^\n/, '');
       const toks = highlight(code.replace(/\n$/, ''), lang);
-      nodes.push(<pre key={`b${bi}`} className="vc-pre">{lang && <span className="vc-pre-lang">{lang}</span>}<code>{toks.map((x, ti) => (x.c ? <span key={ti} className={`hl-${x.c}`}>{x.t}</span> : x.t))}</code></pre>);
+      nodes.push(<CodeBlock key={`b${bi}`} lang={lang} text={code.replace(/\n$/, '')} toks={toks} />);
       return;
     }
     // block markdown: # / ## / ### headers, -# small text, - / * / 1. lists (indent to nest), > quote, >>> quote-the-rest

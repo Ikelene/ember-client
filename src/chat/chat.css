@@ -1320,7 +1320,18 @@ ol.vc-list > li::marker { color: var(--accent); font-weight: 700; }
 .vc-pre .hl-ty { color: #ffcb6b; }
 .vc-pre .hl-pr { color: #89ddff; }
 .vc-pre .hl-va { color: #f07178; }
-.vc-pre-lang { position: absolute; top: 0; right: 0; padding: 2px 7px; background: rgba(255, 255, 255, .06); color: var(--muted); font-size: 10.5px; font-family: inherit; text-transform: lowercase; }
+/* copy button + language, top right; a long block shows --code-lines lines fading out, (+N lines) opens it */
+.vc-pre-top { position: absolute; top: 0; right: 0; display: flex; align-items: stretch; z-index: 1; }
+.vc-pre-copy { display: grid; place-items: center; width: 26px; height: 22px; padding: 0; background: rgba(255, 255, 255, .06); border: 0; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s, color .12s; }
+.vc-pre:hover .vc-pre-copy, .vc-pre-copy:focus-visible, .vc-pre-copy.on { opacity: 1; }
+.vc-pre-copy:hover { color: var(--text); background: rgba(255, 255, 255, .12); }
+.vc-pre-copy.on { color: #4ade80; }
+@media (hover: none) { .vc-pre-copy { opacity: 1; } }
+.vc-pre > code { display: block; line-height: 1.45; }
+.vc-pre.shut > code { max-height: calc(var(--code-lines) * 1.45em); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); mask-image: linear-gradient(to bottom, #000 40%, transparent); }
+.vc-pre-more { display: flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 0; background: none; border: 0; color: var(--muted); font-family: var(--font, system-ui, sans-serif); font-size: 12px; cursor: pointer; }
+.vc-pre-more:hover { color: var(--text); }
+.vc-pre-lang { display: flex; align-items: center; padding: 2px 7px; background: rgba(255, 255, 255, .06); color: var(--muted); font-size: 10.5px; font-family: inherit; text-transform: lowercase; }
 .vc-stamp { padding: 0 3px; background: rgba(255, 255, 255, .07); color: var(--text); }
 
 /* ── tooltips ── */
