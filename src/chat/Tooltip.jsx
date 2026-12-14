@@ -6,8 +6,8 @@
 // ({ name, icon, description }).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AtSign, Globe, TriangleAlert, Info, ShieldAlert, CircleCheck } from 'lucide-react';
-import { useChat, statusOf, loadMembers } from './store.js';
+import { AtSign, Globe, TriangleAlert, Info, ShieldAlert, CircleCheck, BellOff } from 'lucide-react';
+import { useChat, statusOf, loadMembers, isMuted } from './store.js';
 import { NOOKARA } from './ids.js';
 import { OcIcon } from './oc/OcMark.jsx';
 import { AliasTip } from './Alias.jsx';
@@ -140,8 +140,10 @@ function ServerTip({ sid }) {
   const s = useChat(st => st.servers.find(x => x.sid === sid));
   const members = useChat(st => st.members[sid]);
   const st = useChat(x => x); // presence, Nookara names, signed in
+  // the same count as the rail badge: a muted server's mentions don't show anywhere (its channel list hides them too), so the card says muted
   useEffect(() => { if (s?.inst && !members) loadMembers(sid); }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s) return null;
+  const pings = (s.mentions || 0) + (st.srvMentions?.[sid] || 0);
   // with the member list loaded, count who's online right now (an instance: its Nookara accounts, from the home socket); otherwise what the server said
   const online = members ? (s.inst && !st.signedIn ? null : members.filter(m => { const v = statusOf(sid, m, st); return v && v !== 'offline'; }).length) : s.online;
   return (
@@ -153,7 +155,8 @@ function ServerTip({ sid }) {
         {online != null && <><i className="dot on" />{online} online</>}
         <i className="dot" />{s.member_count} member{s.member_count === 1 ? '' : 's'}
       </span>
-      {(s.mentions > 0) && <small><AtSign size={11} /> {s.mentions} mention{s.mentions === 1 ? '' : 's'} waiting</small>}
+      {isMuted(sid) ? <small className="muted"><BellOff size={11} /> Muted</small>
+        : pings > 0 && <small><AtSign size={11} /> {pings} mention{pings === 1 ? '' : 's'} waiting</small>}
     </div>
   );
 }

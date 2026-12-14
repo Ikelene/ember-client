@@ -1340,6 +1340,7 @@ ol.vc-list > li::marker { color: var(--accent); font-weight: 700; }
 .vc-tip-server span .dot.on { background: #6fcf8f; }
 .vc-tip-server span .dot:not(:first-child) { margin-left: 6px; }
 .vc-tip-server small { display: flex; align-items: center; gap: 4px; color: #f0a5a5; font-size: 11.5px; }
+.vc-tip-server small.muted { color: var(--muted); }
 .vc-rail-item .vc-tip { display: none; }
 
 /* aliases (Alias.jsx): a bot posting under another name - the mask after the name, its tooltip, the profile card line */
