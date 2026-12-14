@@ -428,7 +428,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
   const groups = [{ name: '', list: [] }, ...cats.map(name => ({ name, list: [] }))];
   // (a forum's posts are in the forum: only the few that matter now sit under it here, the others just mark it)
   const isUnread = c => !!(c.unread || unread[`c:${c.cid}`]) && !effectiveNotify(c.cid, sid).muted;
-  const pingsOf = c => (effectiveNotify(c.cid, sid).muted ? 0 : (c.mentions || 0) + (liveMentions[c.cid] || 0));
+  const pingsOf = c => (c.mentions || 0) + (liveMentions[c.cid] || 0); // (a mention still shows on its channel when the channel or server is muted: only the rail hides it)
   const hidden = {}; // forum cid -> { unread, pings } of the posts that don't show
   for (const c of d.channels) {
     if (c.forum) continue;
@@ -587,7 +587,7 @@ export function ServerSidebar({ sid, onInvite, onSettings, onChannel, onLeave, o
                     {!on && <TypingMark names={typersOf(typing, `c:${c.cid}`)} people={people} sid={sid} cid={c.cid} />}
                     {c.type !== 'voice' && <RecentPosters sid={sid} cid={c.cid} base={c.recent} />}
                     {c.type === 'voice' && <VoiceRowStat c={c} />}
-                    {pings > 0 && !muted && <span className="vc-ping" key={pings}>{pings > 99 ? '99+' : pings}</span>}
+                    {pings > 0 && <span className="vc-ping" key={pings}>{pings > 99 ? '99+' : pings}</span>}
                     {canChannels && !c.forum && <button type="button" className="vc-ch-gear" title="Edit channel" onClick={() => onChannel(c)}><Settings size={13} /></button>}
                   </div>
                   {c.type === 'voice' && <VoiceChannelUsers cid={c.cid} sid={sid} onUser={onUser && ((name, el) => onUser(name, el, 'left', isInst(sid) ? getState().members[sid]?.find(x => x.username === name) : undefined))} />}
