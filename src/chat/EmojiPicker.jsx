@@ -92,6 +92,30 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
   const groups = useMemo(() => (data ? GROUPS.map(([g, label, Icon]) => [g, label, Icon, data.filter(e => e[2] === g)]) : []), [data]);
   function pickUni(e) { addRecent({ k: e[0], u: e[0], label: e[1], n: shortName(e) }); onPick(e[0]); }
   function pickCustom(e) { addRecent({ k: e.eid, c: e }); onPick(reactionSid === undefined ? textToken(e) : emojiToken(e)); }
+  // the section you're looking at, lit in the rail on the left (the last heading scrolled up to the top)
+  const [active, setActive] = useState(null);
+  const nav = useRef(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || t) return undefined;
+    let raf = 0;
+    const look = () => {
+      raf = 0;
+      const top = el.getBoundingClientRect().top + 6;
+      let cur = null;
+      for (const h of el.querySelectorAll('[data-sec]')) {
+        const box = (h.parentElement === el ? h : h.parentElement).getBoundingClientRect();
+        if (box.top <= top || cur === null) cur = h.dataset.sec; else break;
+      }
+      setActive(cur);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(look); };
+    look();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => { el.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [t, data, custom, personal.length, shut]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { nav.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [active]);
+  const navBtn = id => ({ className: active === id ? 'on' : undefined, 'aria-current': active === id || undefined, onClick: () => { setActive(id); jump(id); } });
   const jump = id => { if (shut.has(id)) fold(id); requestAnimationFrame(() => scroller.current?.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' })); };
   // a custom emoji that's gone (deleted from your personal emojis, or from its server) isn't shown in Recent once both lists
   // have loaded (it would only be a broken picture). Only hidden, not forgotten: a server that's just disconnected comes back
@@ -152,11 +176,11 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
       <label className="vc-search vc-picker-search"><Search size={15} /><input autoFocus={!docked} placeholder="Find the emoji you need" value={q} onChange={e => setQ(e.target.value)} /></label>
       <div className="vc-em-body">
         {!t && (
-          <nav className="vc-em-nav">
-            {rec.length > 0 && <button type="button" title="Recent" onClick={() => jump('recent')}><Clock size={16} /></button>}
-            {personal.length > 0 && <button type="button" title="Your personal emojis" onClick={() => jump('personal')}><UserRound size={16} /></button>}
-            {(custom || []).map(s => <button type="button" key={s.sid} title={s.name} onClick={() => jump(s.sid)}>{s.icon ? <img src={s.icon} alt="" /> : <span>{s.name.slice(0, 2)}</span>}</button>)}
-            {GROUPS.map(([g, label, Icon]) => <button type="button" key={g} title={label} onClick={() => jump(`g${g}`)}><Icon size={16} /></button>)}
+          <nav className="vc-em-nav" ref={nav}>
+            {rec.length > 0 && <button type="button" title="Recent" {...navBtn('recent')}><Clock size={20} /></button>}
+            {personal.length > 0 && <button type="button" title="Your personal emojis" {...navBtn('personal')}><UserRound size={20} /></button>}
+            {(custom || []).map(s => <button type="button" key={s.sid} title={s.name} {...navBtn(s.sid)}>{s.icon ? <img src={s.icon} alt="" /> : <span>{s.name.slice(0, 2)}</span>}</button>)}
+            {GROUPS.map(([g, label, Icon]) => <button type="button" key={g} title={label} {...navBtn(`g${g}`)}><Icon size={20} /></button>)}
           </nav>
         )}
         <div className="vc-em-scroll" ref={scroller}>

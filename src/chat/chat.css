@@ -907,7 +907,7 @@ html.vc-rounded .vc-search.vc-picker-search input { height: 100%; font-size: 15p
 .vc-cemoji-gone { color: var(--dim); }
 .vc-text.jumbo { font-size: 40px; line-height: 1.2; }
 .vc-text.jumbo .vc-cemoji { width: 48px; height: 48px; vertical-align: -8px; }
-.vc-emoji-picker { width: min(456px, calc(100vw - 20px)); }
+.vc-emoji-picker { width: min(468px, calc(100vw - 20px)); } /* (+12 for the bigger section rail, 2026-12-14) */
 .vc-em-body { flex: 1; min-height: 0; display: flex; }
 .vc-em-nav { flex: none; width: 40px; display: flex; flex-direction: column; gap: 2px; padding: 0 4px 8px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--border); }
 .vc-em-nav button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; overflow: hidden; font-size: 10px; font-weight: 700; }

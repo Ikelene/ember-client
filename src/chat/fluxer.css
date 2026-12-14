@@ -42,8 +42,13 @@ html.vc-rounded .vc-gif-cat, html.vc-rounded .vc-gif-tile, html.vc-rounded .vc-s
 
 /* emojis: a dark rail of sections on the left, section names with their icon and a chevron that folds them */
 .vc-emoji-picker .vc-em-body { border-top: 1px solid var(--border); }
-.vc-emoji-picker .vc-em-nav { width: 46px; padding: 8px 5px; gap: 4px; align-items: center; background: var(--m-app, #08080a); border-right: 1px solid var(--border); }
-.vc-emoji-picker .vc-em-nav button { width: 34px; height: 34px; color: var(--muted); }
+.vc-emoji-picker .vc-em-nav { width: 58px; padding: 8px 6px; gap: 4px; align-items: center; background: var(--m-app, #08080a); border-right: 1px solid var(--border); }
+.vc-emoji-picker .vc-em-nav button { flex: none; width: 44px; height: 44px; color: var(--muted); position: relative; transition: background .12s, color .12s; }
+.vc-emoji-picker .vc-em-nav img { width: 32px; height: 32px; }
+.vc-emoji-picker .vc-em-nav button span { font-size: 12px; }
+/* the section you're looking at: lit, with an accent bar on its left edge */
+.vc-emoji-picker .vc-em-nav button.on { color: var(--text); background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--accent, #fff); }
+html.vc-light .vc-emoji-picker .vc-em-nav button.on { background: rgba(0, 0, 0, .09); }
 .vc-emoji-picker .vc-em-nav button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
 html.vc-light .vc-emoji-picker .vc-em-nav { background: color-mix(in srgb, var(--m-side, #eee) 80%, #000 4%); }
 .vc-emoji-picker .vc-em-scroll { padding: 0 10px 10px 12px; }
