@@ -11,6 +11,8 @@ import { Twemoji } from './emoji.jsx';
 import { shortName, allNames } from './emojiNames.js';
 import { PlanGate, PlanNotice, PlanUsage } from './PlanGate.jsx';
 import { usePlan } from './plans.js';
+import { NewTag } from './glint.jsx';
+import { useMyClips, liveClips } from './glintApi.js';
 import { emojiMenuItems } from './cloneEmoji.js';
 import { loadPersonalEmojis, loadStickers, loadPersonalStickers } from './personal.js';
 import { openMenu } from './menus.js';
@@ -50,7 +52,8 @@ function LazyGrid({ items, render, root }) {
 // wouldn't show on your profile everywhere; personal ones are on Nookara and do)
 // docked: under the chat box on a phone (pickerDock.js): no search focus (it would bring the keyboard back)
 // onGifs / onMedia: the composer's GIFs and Media tabs (they swap to the GIF picker; PickerTabs.jsx); tab: 'stickers' to open there
-export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, onSticker, onPersonalSticker, docked = false, personalOnly = false, onGifs, onMedia, tab: tab0 }) {
+export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, onSticker, onPersonalSticker, docked = false, personalOnly = false, onGifs, onMedia, onClips, tab: tab0 }) {
+  const hasClips = liveClips(useMyClips()).length > 0; // (the composer's Game Clips tab: same rule as MediaPicker.jsx, only when you have clips)
   const [data, setData] = useState(dataSync);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState(tab0 === 'stickers' ? 'stickers' : 'emoji');
@@ -139,6 +142,7 @@ export default function EmojiPicker({ onPick, onClose, reactionSid, stickerSid, 
         <PickerTabs on={tab === 'stickers' && stickerTab ? 'stickers' : 'emoji'} tabs={[
           ['gifs', 'GIFs', onGifs],
           onMedia && ['saved', 'Media', onMedia],
+          onClips && hasClips && ['clips', 'Game Clips', onClips, <NewTag key="n" />],
           stickerTab && ['stickers', 'Stickers', () => setTab('stickers')],
           ['emoji', 'Emojis', () => setTab('emoji')],
         ]} />

@@ -42,6 +42,9 @@ export function EmojiInfoHost() {
       const from = getState().emojis?.find(sv => sv.emojis?.some(x => x.eid === d.eid))?.sid;
       // (one in none of my lists - a bridge brought it in, say - is asked about where its message lives)
       const where = instOpt(from) || (d.inst && !isNookara(d.inst) ? d.inst : undefined);
+      // (one an originChats message brought from another originChats server: known by where its picture is)
+      const farHost = !from && d.eid && d.inst && isOc(d.inst) ? /^https?:\/\/([^/]+)\/emojis\/[^/?#]+$/.exec(d.src || '')?.[1]?.toLowerCase() : null;
+      if (farHost) { setInfo({ ...d, oc: farHost }); setSrv(ocServer(null, farHost) || false); return; }
       if (d.oc || (d.eid && from && isOc(from))) { setSrv(ocServer(d.oc ? null : from, d.oc) || false); return; } // (an originChats server's emoji)
       if (d.eid) apiFetch(`/chat/emojis/${encodeURIComponent(d.eid)}/info`, { inst: where }).then(x => { if (x.personal) rememberLock(`e:${d.eid}`, !!x.personal.locked); setSrv(x.server || false); setOwner(x.personal?.owner || null); setExternal(x.external || null); setOrigin(x.personal?.origin || x.origin || null); }).catch(() => setSrv(false));
       else if (!emojiDataSync()) loadEmojiData().then(() => setInfo(x => (x ? { ...x } : x)));

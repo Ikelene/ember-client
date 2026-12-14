@@ -1523,7 +1523,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   }
   // the pickers: pop-ups by the buttons on desktop, under the chat box on phones (docked: the keyboard's place)
   // (the two share one tab strip, Fluxer-style: GIFs / Media / Game Clips / Stickers / Emojis; a tab of the other one swaps them)
-  const emojiEl = emoji && !voice.active ? <EmojiPicker key={String(emoji)} tab={emoji === 'stickers' ? 'stickers' : undefined} onGifs={() => { setEmoji(false); setPicker('gifs'); }} onMedia={() => { setEmoji(false); setPicker('saved'); }}
+  const emojiEl = emoji && !voice.active ? <EmojiPicker key={String(emoji)} tab={emoji === 'stickers' ? 'stickers' : undefined} onGifs={() => { setEmoji(false); setPicker('gifs'); }} onMedia={() => { setEmoji(false); setPicker('saved'); }} onClips={() => { setEmoji(false); setPicker('clips'); }}
     docked={docked} onClose={() => setEmoji(false)} onPick={t => { if (docked) insertDocked(t); else { insertText(t); setEmoji(false); } }}
     stickerSid={view.kind === 'channel' && isInst(view.sid) ? view.sid : undefined} onSticker={tid => { sendSticker(view.cid, tid, replyTo); setReplyTo?.(null); }}
     onPersonalSticker={s => { sendMessage(view, s.send, { replyTo }); setReplyTo?.(null); }} /> : null;
