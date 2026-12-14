@@ -720,7 +720,7 @@ export class OcClient {
     if (a === 'notify') return this.#notify(b, data, get);
     await this.whenReady();
     if (a === 'me' && get && !b) return { user: this.view(this.me), instance_admin: false, instance_owner: false, scopes: [] };
-    if (a === 'emojis' && get) return { servers: [{ sid: this.sid, name: this.info.name, emojis: this.emojis.map(({ eid, name, url, animated }) => ({ eid, name, url, animated })) }] };
+    if (a === 'emojis' && get) return { servers: [{ sid: this.sid, name: this.info.name, icon: this.info.icon_url || null, emojis: this.emojis.map(({ eid, name, url, animated }) => ({ eid, name, url, animated })) }] };
     if (a === 'servers' && !b && get) { await this.#counts(); return { servers: [this.serverView()] }; }
     if (a === 'servers' && b) {
       if (b !== this.sid) throw new OcError('server_not_found', 404);
