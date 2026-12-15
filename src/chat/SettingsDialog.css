@@ -48,7 +48,7 @@
 
 /* Profile page */
 .bf-pe { display: flex; flex-direction: column; min-height: 100%; }
-.bf-pe-target { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+.bf-pe-target { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; margin: 0 0 16px; } /* (z-index: the page-in animation gives every section its own layer; the open Profile type list has to stay over the editor below) */
 .bf-pe-target-label { color: var(--dim); font-size: 13px; font-weight: 600; }
 .bf-pt { position: relative; }
 .bf-pt-btn { display: flex; align-items: center; gap: 10px; min-width: 240px; padding: 7px 10px; background: var(--box-2, var(--panel)); border: 1px solid var(--border-2); border-radius: 10px; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
