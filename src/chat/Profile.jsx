@@ -474,7 +474,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   );
 }
 
-const BADGES_SHOWN = 5; // the rest: "+2 other badges" (the full profile has them all)
+const BADGES_SHOWN = 7; // the rest: "+2 other badges" (the full profile has them all)
 // About Me on the small card: two lines, fading out, and "Read more" opens the full profile (or the rest, here, when there's none)
 function ShortBio({ bios, onMore }) {
   const box = useRef(null);
