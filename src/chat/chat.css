@@ -26,7 +26,7 @@ body:has(.vc-sign-banner) .vc-notify-banner { top: 52px; } /* (the notifications
 .vc-left { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; flex: none; min-height: 0; }
 .vc-left > .vc-rail { grid-row: 1; grid-column: 1; min-height: 0; }
 .vc-left > .vc-side-col { grid-row: 1; grid-column: 2; min-height: 0; }
-.vc-left > .vc-me { grid-row: 2; grid-column: 1 / -1; min-width: 0; } /* your name and status reach under the server rail too */
+.vc-left > .vc-me { grid-row: 2; grid-column: 1 / -1; min-width: 0; contain: inline-size; } /* (contain: a long status cuts off with ... instead of widening the whole left side) */ /* your name and status reach under the server rail too */
 .vc-rail { width: 72px; flex: none; background: #0a0a0c; border-right: 1px solid var(--border); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; }
 .vc-rail::-webkit-scrollbar { display: none; }
 .vc-rail-item { position: relative; width: 72px; display: flex; justify-content: center; flex: none; animation: vc-rail-in .55s cubic-bezier(.22, 1.2, .36, 1) both; animation-delay: calc(80ms + var(--i, 0) * 60ms); }
