@@ -101,6 +101,7 @@ export function Avatar({ user, size = 32, status, className = '', ghost: ghostPr
   const looked = useChat(s => !!s.presence[user?.username]?.invisible);
   const ghost = ghostProp ?? looked;
   const pfp = user?.pfp;
+  useEffect(() => { setBad(false); }, [pfp]); // a new picture gets a fresh try (one failed load kept the letter for good)
   return (
     <span className={`vc-av ${className}`} style={{ width: `calc(${size}px * var(--av-k, 1))`, height: `calc(${size}px * var(--av-k, 1))`, fontSize: `calc(${Math.round(size * 0.42)}px * var(--av-k, 1))` }}>
       {pfp && !bad ? <img src={viaProxy(pfp)} alt="" loading="lazy" onError={() => setBad(true)} /> : <span className="vc-av-l">{(user?.username || '?').charAt(0).toUpperCase()}</span>}

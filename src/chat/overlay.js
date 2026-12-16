@@ -55,8 +55,10 @@ function snapshot() {
     if (seen.has(key)) continue;
     seen.add(key);
     const mine = u.id === v.myId || key === myName;
+    // bridged in from Discord etc.: u.name is "discord:<id>", their real name + picture are in ext (or the channel's voice state)
+    const st = stateOf(u.name), ext = u.ext || (st.platform ? { platform: st.platform, name: st.name, avatar: st.avatar } : null);
     users.push({
-      id: u.id, name: u.name, pfp: u.ext ? abs(u.ext.avatar) : pfp(u.name, v.info?.sid), me: mine,
+      id: u.id, name: ext ? (ext.name || 'Someone') : u.name, pfp: ext ? abs(ext.avatar) : pfp(u.name, v.info?.sid), me: mine,
       muted: mine ? !!v.muted : !!(u.muted || stateOf(u.name).muted),
       deafened: mine ? !!v.deafened : !!(u.deafened || stateOf(u.name).deafened),
       speaking: talk(u.name) > 0,
