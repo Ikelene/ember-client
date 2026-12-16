@@ -135,6 +135,21 @@ function startNookaraSignIn(back = {}) {
   try { sessionStorage.setItem(STATE, state); sessionStorage.setItem(BACK, JSON.stringify({ hash: routeHash(), ...back })); } catch { /* private mode: the state check will fail and say so */ }
   location.href = `${EMBER_API}/app-login?client=web&state=${state}`;
 }
+// Browsers that sign in with Nookara for you read <link rel="nookara-signin" href data-app data-state> (Nookara docs, Apps > "Browser sign-in").
+// Only while this browser is signed out, and with a state of its own that finish() below checks, like the Sign in button's.
+// Nookara's answer comes back to this page as #/signin?code=..&state=..&grant=.. and finish() swaps it for the token.
+const EMBER_APP = 'app_e3be4c1d7a9f02b65c88';
+export function publishSigninHint() {
+  try {
+    if (!isWebEmber() || getToken() || /^#\/signin/.test(routeHash()) || document.querySelector('link[rel="nookara-signin"]')) return;
+    const state = rand();
+    sessionStorage.setItem(STATE, state); sessionStorage.setItem(BACK, JSON.stringify({ hash: routeHash() }));
+    const l = document.createElement('link');
+    l.rel = 'nookara-signin'; l.href = location.origin + location.pathname + location.search;
+    l.setAttribute('data-app', EMBER_APP); l.setAttribute('data-state', state);
+    document.head.appendChild(l);
+  } catch { /* private mode: no hint, the Sign in button still works */ }
+}
 // page load: /chat#/signin?code=..&state=.. (or ?error=declined) -> null (not a sign-in return) | { ok, error, back }
 let finishing = null; // (one run per page load, even if the page effect runs twice)
 export const finishSignIn = () => (finishing ||= finish());

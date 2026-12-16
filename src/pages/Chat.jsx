@@ -84,7 +84,7 @@ import { AddInstance } from '../chat/Instances.jsx';
 import { InstanceGate, LockedScreen, SignInPrompt, SignedOutSidebar } from '../chat/Gate.jsx';
 import { RetryIn } from '../chat/RetryIn.jsx';
 import { SUPPORT_URL } from '../chat/gateText.jsx';
-import { finishSignIn, finishHomeLogin, homeLoginText, SIGNIN_TEXT } from '../chat/session.js';
+import { finishSignIn, finishHomeLogin, homeLoginText, SIGNIN_TEXT, publishSigninHint } from '../chat/session.js';
 import { probeDefault, currentSession } from '../chat/homeserver.js';
 import { parseLinkReturn, stripLinkReturn, loginErrorText } from '../chat/homeAdmin.js';
 import { parsePaymentsReturn, stripPaymentsReturn } from '../chat/payments.js';
@@ -498,7 +498,7 @@ function ChatPage() {
         if (!web) { location.href = '/login'; return; }
         // no Nookara sign-in: a v2 homeserver session runs the app (my account, friends and DMs are on that homeserver)
         const hs = currentSession(), home = homeFrom(hs);
-        if (home) init(meFromHome(hs.account), home); else init(null);
+        if (home) init(meFromHome(hs.account), home); else { publishSigninHint(); init(null); }
         setReady(true);
         return;
       }
