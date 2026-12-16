@@ -33,6 +33,16 @@ export const notOc = origin => remember(origin, false); // (an ember-server answ
 const key = origin => `${acctKey('ember_oc')}:${origin}`;
 const read = origin => { try { return JSON.parse(localStorage.getItem(key(origin)) || '{}') || {}; } catch { return {}; } };
 export const forgetOc = origin => { try { localStorage.removeItem(key(origin)); } catch { /* fine */ } };
+// mutes / notification settings (client.js #notify keeps them here, an originChats server has nowhere to keep them). store.js
+// copies them to and from your account (chat setting oc_notify), so they follow you to other devices.
+export const ocOrigins = () => [...known()];
+export const ocNotifyLocal = origin => read(origin).notify || {};
+export const ocNotifySynced = origin => !!read(origin).notify_synced;
+export function setOcNotifyLocal(origin, all) {
+  const s = read(origin);
+  s.notify = all; s.notify_synced = true;
+  try { localStorage.setItem(key(origin), JSON.stringify(s)); } catch { /* full */ }
+}
 
 // a validator for one server's sign-in key: Nookara says who I am, that server asks Nookara whether it's true (VELORA docs/ORIGINCHATS.md)
 const validator = async k => {

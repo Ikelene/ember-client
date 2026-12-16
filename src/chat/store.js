@@ -29,6 +29,7 @@ import { myIdOn } from './tokens.js';
 import { readChannel as readMsgCache, writeChannel as writeMsgCache, dropChannels as dropMsgCache } from './msgCache.js';
 import { connections, sendTo, startInstances, loadInstanceData, retryInstances, resumeInstances, renewNookaraSession, holdInstances, forgetIfEmpty, wakeInstance, instanceWoke, instanceRead, recheckSleepers, joinByAddress, ensureHost, resolveAddress, isOc } from './instances.js';
 import { ocText } from './oc/text.js';
+import { isOcOrigin, ocOrigins, ocNotifyLocal, ocNotifySynced, setOcNotifyLocal } from './oc/index.js';
 import { portableEmojis } from './oc/emojiLinks.js';
 import { applyBuiltins } from './builtinCommands.js';
 import { movedHome, hostedSlug } from './moved.js';
@@ -3183,6 +3184,37 @@ export async function loadSettings() {
   const dest = d.settings?.dm_upload_dest;
   if (dest !== undefined) { try { if (dest === 'account' || dest === 'temp') localStorage.setItem(DEST_KEY, dest); else localStorage.removeItem(DEST_KEY); } catch { /* private mode */ } }
   set({ settings: d.settings, settingsFromServer: dest !== undefined });
+  syncOcNotify();
+}
+// originChats servers: mutes were only kept on the device you set them on (Nat 2026-12-16: muted one, signed in somewhere
+// else, unmuted again). Your account keeps a copy (chat setting oc_notify, keys like state.notify's: origin|id) and is the
+// real one: this device's copy follows it. The first time an address is seen here, what this device had goes up.
+const ocKey = k => isInst(k) && isOcOrigin(parseK(k).inst);
+const plainNotify = n => !n || ((!n.level || n.level === 'default') && !n.muted_until);
+export function syncOcNotify() {
+  const acct = state.settings?.oc_notify;
+  if (!acct || typeof acct !== 'object' || Array.isArray(acct)) return; // (a Nookara without the setting: stays on this device)
+  const next = { ...acct };
+  let up = false;
+  for (const origin of ocOrigins()) {
+    if (!ocNotifySynced(origin)) for (const [id, v] of Object.entries(ocNotifyLocal(origin))) {
+      const k = K(origin, id);
+      if (!plainNotify(v) && !(k in next)) { next[k] = v; up = true; }
+    }
+    setOcNotifyLocal(origin, Object.fromEntries(Object.entries(next).filter(([k]) => parseK(k).inst === origin).map(([k, v]) => [parseK(k).id, v])));
+  }
+  set(s => {
+    const notify = Object.fromEntries(Object.entries(s.notify).filter(([k]) => !ocKey(k)));
+    for (const [k, v] of Object.entries(next)) if (ocKey(k)) notify[k] = v;
+    return { notify };
+  });
+  if (up) saveSettings({ oc_notify: next }).catch(() => {});
+}
+function keepOcNotify(target, n) {
+  if (!ocKey(target) || !state.settings?.oc_notify) return;
+  const next = { ...state.settings.oc_notify };
+  if (plainNotify(n)) delete next[target]; else next[target] = n;
+  saveSettings({ oc_notify: next }).catch(() => {});
 }
 export async function saveSettings(patch) {
   set(s => ({ settings: { ...s.settings, ...patch } }));
@@ -3908,6 +3940,7 @@ export async function setNotify(target, patch) {
   try {
     const d = await apiFetch(`/chat/notify/${target}`, { method: 'PUT', body: JSON.stringify(patch) });
     set(s => ({ notify: { ...s.notify, [target]: d.notify } }));
+    keepOcNotify(target, d.notify);
     if (patch.mute_minutes !== undefined) toast(patch.mute_minutes === 0 ? 'Unmuted.' : 'Muted.', true);
   } catch (e) { toast(errorText(e.message)); }
 }

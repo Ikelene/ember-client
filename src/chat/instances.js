@@ -9,7 +9,7 @@ import { K, acctKey, registry, hooks, normOrigin, instOf, loadSessions, loadSess
 import { onInstClientsFrame, rewatchInstClients } from './instClients.js';
 import { SHORT } from '../version.js';
 import { withCaptcha } from './captcha.js';
-import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, go, openLink, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
+import { getState, patchState, toast, handleEvent, socialEvent, homeConnected, RESTRICTED_TEXT, instanceVoiceClosed, voiceSocketReady, loadEmojis, syncOcNotify, go, openLink, catchUp, resumeInstanceView, backoff, dropLive, instanceRestricted, instanceRestored, forgetServerCache, dmRewrapped, accountFlagEvent } from './store.js';
 import { isV2, hasSeveral, communityOf, parseAddress, parseInviteUrl, parseInviteLink, anyInvite, createErrorText } from './addresses.js';
 import { locate, currentOrigin, onSignedOut, roturSession } from './homeserver.js';
 import { sourceFor, tagFor, openSession } from './homeAuth.js';
@@ -580,6 +580,7 @@ export async function loadInstanceData(origin) {
     c.loaded = true; mirror();
     // (these counts are the newest: what was counted live here before goes, also what I read on another device meanwhile)
     patchState(s => ({ servers: [...s.servers.filter(x => x.inst !== origin), ...srv.servers], notify: { ...s.notify, ...(notify?.notify || {}) }, ...dropLive(s, new Set(srv.servers.map(x => x.sid).filter(sid => !s.detail[sid] || s.detail[sid].cached))) }));
+    if (c.info?.oc) syncOcNotify(); // (your account's copy of its mutes wins over this device's)
     loadEmojis();
     for (const [key] of Object.entries(getState().detail)) if (parseK(key).inst === origin && !srv.servers.some(x => x.sid === key)) { forgetServerCache(key); patchState(s => { const detail = { ...s.detail }; delete detail[key]; return { detail }; }); }
     if (srv.servers.length && c.pending) { c.pending = false; mirror(); }
