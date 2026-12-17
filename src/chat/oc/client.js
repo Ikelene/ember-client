@@ -9,14 +9,16 @@ import {
 } from './map.js';
 import { asNumber, emberEmoji } from './emojiLinks.js';
 import { callFor, commandsView, dedupe, interactionIn, removeFrom } from './slash.js';
+import { upgradeFrame } from './frames.js';
 
 export const FRESH = 'oc:new'; // the "session" of a server this device has no originChats session for yet: sign in with a validator
 export const REFUSED = 4020; // the virtual socket's close code for "it won't let me in" (reason = the code): no retries
 const SLASH_WAIT = 12000, ASK_TIMEOUT = 15000, READY_TIMEOUT = 25000, KEEP = 4000, PAGE = 100, POSTS = 50;
 // the events this understands (the server sends the older names without it)
-const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'typing', 'unreads_update', 'user_connect', 'user_disconnect', 'user_join',
-  'user_leave', 'user_update', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1',
-  'server_side_embeds', 'slash_list', 'slash_add', 'slash_remove']; // (a link's preview is made after the message went out and comes as an edit, only to apps that say this)
+// (frames of the 2026-12-17 protocol are turned into the older shape first: frames.js)
+const CAPABILITIES = ['message_new', 'message_edit', 'message_delete', 'message_pin', 'message_unpin', 'reaction_add', 'reaction_remove', 'reaction_new', 'reaction_delete', 'typing', 'unreads_update',
+  'user_connect', 'user_disconnect', 'user_join', 'user_leave', 'user_update', 'user_get', 'nickname_update', 'nickname_remove', 'status_get', 'user_clients', 'server_update', 'channels_get', 'mention_tokens_v1',
+  'server_side_embeds', 'slash_list', 'slashes_get', 'slash_add', 'slash_remove', 'thread_new', 'thread_edit']; // (a link's preview is made after the message went out and comes as an edit, only to apps that say this)
 // answers to my own commands that are news as well (the rest only answer the question)
 const NEWS = /^(message_(edit|delete|pin|unpin)|reaction_(add|remove)|unreads_ack)$/;
 
@@ -51,6 +53,10 @@ export class OcClient {
   }
   get info() { return this.hs ? infoFrom(this.hs, this.origin) : null; }
   can(what) { return !!this.hs?.capabilities?.includes?.(what); }
+  // a command by its current name when the server has it, else the older one (servers from before 2026-12-17)
+  name(now, before) { return this.can(now) ? now : before; }
+  // messages_get also does windows (around), lists by id, pins and searches (message_search came with that, 2026-12-15/17)
+  get folded() { return this.can('message_search'); }
   get makesPreviews() { return this.can('server_side_embeds'); }
   get myRoles() { return this.me?.roles?.length ? this.me.roles : ['user']; }
   setPassword(p) { this.password = p || null; this.env.save?.('password', this.password); }
@@ -69,7 +75,7 @@ export class OcClient {
     ws.onmessage = e => {
       if (this.ws !== ws || typeof e.data !== 'string') return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      this.#fromServer(m);
+      this.#fromServer(upgradeFrame(m));
     };
     ws.onclose = () => { if (this.ws === ws) this.#end(1006, ''); };
     ws.onerror = () => {};
@@ -150,7 +156,7 @@ export class OcClient {
   #sendStatus() {
     const want = this.status, now = this.me?.status;
     if (!want || (now?.status === want.status && (now.text || '') === want.text)) return;
-    this.ask('status_set', want).then(d => { if (d.cmd === 'status_set' && this.me) this.me = { ...this.me, status: d.status || want }; }, () => {}); // (timed out there: the next change tries again)
+    this.ask(this.name('status_edit', 'status_set'), want).then(d => { if (/^status_(set|edit)$/.test(d.cmd) && this.me) this.me = { ...this.me, status: d.status || want }; }, () => {}); // (timed out there: the next change tries again)
   }
 
   // ── what it knows ──
@@ -173,12 +179,12 @@ export class OcClient {
     return oid && username ? this.view({ id: oid, username }) : null;
   }
   async #loadUsers() {
-    const r = await this.ask('users_list', {}, 30000), list = r.users || r.val;
+    const r = await this.ask(this.name('users_get', 'users_list'), {}, 30000), list = r.users || r.val;
     if (!Array.isArray(list)) return;
     this.users.clear(); this.byName.clear(); this.byEmber.clear();
     for (const u of list) this.#user(u);
   }
-  async #loadSlash() { if (this.can('slash_list')) this.slash = dedupe((await this.ask('slash_list')).commands); }
+  async #loadSlash() { if (this.can('slashes_get') || this.can('slash_list')) this.slash = dedupe((await this.ask(this.name('slashes_get', 'slash_list'))).commands); }
   #slashChanged(list) { this.slash = dedupe(list); this.emit({ type: 'chat_commands_update', server: this.sid }); }
   #slashView() { return commandsView(this.slash, { roles: this.myRoles, botOf: name => { const u = this.named(name); return u ? { ...this.view(u), online: isOn(u) } : null; } }); }
   // Ember's / menu ran one: slash_call. An originChats server answers a bot's command "sent on", and one of its own with the
@@ -200,13 +206,14 @@ export class OcClient {
       this.slashWaits.add(done);
     });
     answered.catch(() => {});
-    const sent = this.ask('slash_call', { ...this.#at(p), ...call }, this.env.slashWait || SLASH_WAIT, true).catch(e => { if (e.status !== 0 || e.message !== 'instance_unreachable') { this.slashWaits.delete(done); throw e; } });
+    const sent = this.ask(this.name('slash_use', 'slash_call'), { ...this.#at(p), ...call }, this.env.slashWait || SLASH_WAIT, true).catch(e => { if (e.status !== 0 || e.message !== 'instance_unreachable') { this.slashWaits.delete(done); throw e; } });
     await Promise.race([answered, sent.then(() => answered)]);
     return { id: null };
   }
-  async #loadRoles() { const r = await this.ask('roles_list'); this.roles = rolesFrom(r.val || r.roles); }
+  async #loadRoles() { const r = await this.ask(this.name('roles_get', 'roles_list')); this.roles = rolesFrom(r.roles || r.val); }
   async #loadEmojis() {
-    const [e, s] = await Promise.all([this.ask('emoji_list').catch(() => null), this.ask('sticker_list').catch(() => null)]);
+    const typed = this.can('assets_get'), get = type => (typed ? this.ask('assets_get', { type }) : this.ask(`${type}_list`)).catch(() => null);
+    const [e, s] = await Promise.all([get('emoji'), get('sticker')]);
     if (e) this.emojis = Object.entries(e.emojis || {}).map(([id, x]) => this.#emoji(this.host, id, x?.name || 'emoji', /\.gif$/i.test(x?.fileName || '')));
     if (s) this.stickers = Object.entries(s.stickers || {}).map(([id, x]) => ({ tid: this.#stickerId(this.host, id), name: cleanName(x?.name), url: this.#sticker(this.host, id), animated: /\.gif$/i.test(x?.fileName || ''), oid: id }));
   }
@@ -274,7 +281,7 @@ export class OcClient {
   #addPost(t, channel) { if (t?.id) { this.extra.set(String(t.id), { ...t, parent_channel: t.parent_channel || channel }); this.#setChannels(); this.#channelsChanged(); } }
   async #newPost(p, { name, message, tags }) {
     if (p.type !== 'forum') throw new OcError('oc_unsupported', 404);
-    const d = await this.ask('thread_create', { channel: p.channel, name: String(name || '').trim(), ...(Array.isArray(tags) && tags.length ? { tags } : {}) });
+    const d = await this.ask(this.name('thread_new', 'thread_create'), { channel: p.channel, name: String(name || '').trim(), ...(Array.isArray(tags) && tags.length ? { tags } : {}) });
     if (!d.thread?.id) throw new OcError(said(d.val || d.reason));
     this.#addPost(d.thread, p.channel);
     const cid = cidOf(p.channel, d.thread.id);
@@ -378,7 +385,7 @@ export class OcClient {
     for (const m of list) this.#keep(m, place.cid);
     const want = [...new Set(list.map(m => (typeof m.reply_to === 'string' ? m.reply_to : m.reply_to?.id)).filter(id => id && !this.ids.num(id)))].slice(0, 100);
     if (want.length) {
-      const d = await this.ask('messages_batch', { ...this.#at(place), ids: want }, 6000).catch(() => null);
+      const d = await this.ask(this.folded ? 'messages_get' : 'messages_batch', { ...this.#at(place), ids: want }, 6000).catch(() => null);
       for (const m of d?.messages || []) if (m?.id && m.timestamp) this.#keep(m, place.cid);
     }
     return list.map(m => this.message(m, place.cid));
@@ -397,7 +404,7 @@ export class OcClient {
     if (!p || !['text', 'forum'].includes(p.type)) return { cid: null, mid: null };
     if (p.type === 'forum') return { cid: p.cid, mid: null };
     if (message && !this.ids.num(message)) {
-      const d = await this.ask('messages_batch', { ...this.#at(p), ids: [message] }, 6000).catch(() => null);
+      const d = await this.ask(this.folded ? 'messages_get' : 'messages_batch', { ...this.#at(p), ids: [message] }, 6000).catch(() => null);
       for (const m of d?.messages || []) if (m?.id && m.timestamp) this.#keep(m, p.cid);
     }
     return { cid: p.cid, mid: (message && this.ids.num(message)) || null };
@@ -414,8 +421,8 @@ export class OcClient {
     const before = q.get('before'), after = q.get('after'), around = q.get('around');
     if (around || (after && q.get('page'))) { // a window around a message, or the page right after one (jumping to a message)
       const at = this.ids.get(around || after);
-      if (!at || !this.can('messages_around')) throw new OcError('oc_unsupported', 400);
-      const d = await this.ask('messages_around', { ...this.#at(place), around: at.uuid, bounds: { above: limit, below: around ? limit : 0 } }); // (above = newer)
+      if (!at || !(this.folded || this.can('messages_around'))) throw new OcError('oc_unsupported', 400);
+      const d = await this.ask(this.folded ? 'messages_get' : 'messages_around', { ...this.#at(place), around: at.uuid, bounds: { above: limit, below: around ? limit : 0 } }); // (above = newer)
       const list = await this.#page((d.messages || []).filter(m => around || m.id !== at.uuid), place);
       return { messages: list, has_more: around ? !d.at_start : !d.at_end, has_newer: !d.at_end };
     }
@@ -463,7 +470,7 @@ export class OcClient {
     const eid = /^c:(e[0-9a-f]{10})$/.exec(emoji)?.[1] || /^<a?:[^:]+:(e[0-9a-f]{10})>$/.exec(emoji)?.[1], ref = eid && this.#emojiRef(eid);
     if (eid && !ref) throw new OcError('oc_emoji');
     const there = raw && this.#reactions(raw, true).find(x => x.emoji === emoji || (eid && x.emoji.includes(eid))); // (written the way the message has it)
-    await this.ask(on ? 'reaction_add' : 'reaction_remove', { ...this.#at(place), id: uuid, emoji: there?.key || (ref ? `<emoji:${ref.host}/${ref.id}>` : emoji) });
+    await this.ask(on ? this.name('reaction_new', 'reaction_add') : this.name('reaction_delete', 'reaction_remove'), { ...this.#at(place), id: uuid, emoji: there?.key || (ref ? `<emoji:${ref.host}/${ref.id}>` : emoji) });
     const now = this.msgs.get(uuid)?.raw;
     return { ok: true, reactions: now ? this.#reactions(now) : [] };
   }
@@ -498,7 +505,7 @@ export class OcClient {
     const queue = [...places].sort((a, b) => (Number(b.lastAt) || 0) - (Number(a.lastAt) || 0)).slice(0, 20);
     const run = async () => {
       for (let p; (p = queue.shift());) {
-        const d = await this.ask('messages_search', { ...this.#at(p), query, filters: f, limit: 25 }).catch(e => { if (one) throw e; return null; });
+        const d = await this.ask(this.folded ? 'messages_get' : 'messages_search', { ...this.#at(p), ...(query ? { query } : {}), filters: f, limit: 25 }).catch(e => { if (one) throw e; return null; });
         const rows = d?.results || d?.val || [];
         total += Number(d?.total) || rows.length;
         for (const m of rows) if (m?.id && m.timestamp) out.push({ ...this.message(m, p.cid), channel_name: p.name });
@@ -561,7 +568,8 @@ export class OcClient {
     if (code === 'oc_password_incorrect') this.setPassword(null);
     if ((code === 'oc_application_required' || code === 'oc_not_whitelisted') && this.application != null) { // I'm asking to be let in: on the socket that was just turned away
       const message = this.application; this.application = null;
-      this.ask('application_submit', { message: message.slice(0, 1000) }).then(() => this.#end(REFUSED, 'oc_application_pending'), e => this.#end(REFUSED, e.message));
+      const neu = this.can('application_new');
+      this.ask(neu ? 'application_new' : 'application_submit', { message: message.slice(0, neu ? 500 : 1000) }).then(() => this.#end(REFUSED, 'oc_application_pending'), e => this.#end(REFUSED, e.message));
       return;
     }
     if (this.ready) { // out while I was in: never walk straight back in (signing in is joining over there)
@@ -662,9 +670,15 @@ export class OcClient {
         const u = this.named(m.username || (typeof m.user === 'string' ? m.user : m.user?.username));
         if (!u) return;
         const nickname = m.cmd === 'nickname_remove' ? undefined : 'nickname' in m ? m.nickname || undefined : u.nickname;
-        this.#member(this.#user({ ...u, nickname, ...(m.pfp ? { pfp: m.pfp } : {}) }));
+        // (since 2026-12-15 a member's roles change with user_update too, and a server account can be renamed)
+        const roles = Array.isArray(m.roles) ? { roles: m.roles, color: 'color' in m ? m.color : u.color } : {};
+        if (m.renamed) this.byName.delete(u.username.toLowerCase());
+        this.#member(this.#user({ ...u, nickname, ...(m.pfp ? { pfp: m.pfp } : {}), ...roles, ...(m.renamed ? { username: m.renamed } : {}) }));
         return;
       }
+      case 'user_get': // somebody as they are now (after changing their own roles)
+        if (m.user?.id && this.users.has(m.user.id)) this.#member(this.#user(m.user));
+        return;
       case 'server_update': {
         this.hs = { ...this.hs, server: { ...this.hs?.server, ...Object.fromEntries(['name', 'icon', 'banner', 'thread_tags'].filter(k => k in m).map(k => [k, m[k]])) } };
         const { role: _r, perms: _p, invite: _i, ...server } = this.serverView(), i = this.info;
@@ -682,7 +696,7 @@ export class OcClient {
       default:
         if (/^(channel|threads?)_/.test(m.cmd)) this.#refreshChannels();
         else if (/^(roles?_|user_roles?_|self_role)/.test(m.cmd)) this.#refreshRoles();
-        else if (/^(emoji|sticker)_/.test(m.cmd)) this.#soon('emojis', async () => {
+        else if (/^(emoji|sticker|assets?)_/.test(m.cmd)) this.#soon('emojis', async () => {
           await this.#loadEmojis();
           this.emit({ type: 'chat_emojis_update', server: this.sid });
           this.emit({ type: 'chat_stickers_update', server: this.sid, stickers: this.stickerViews() });
@@ -746,7 +760,7 @@ export class OcClient {
       if (c === 'messages' && get) return this.#messages(b, q);
       if (c === 'messages' && method === 'POST') { const message = await this.#post(b, data); this.emit({ type: 'chat_message', message }); return { message }; }
       if (c === 'read') { await this.#read(b, data.id); return { ok: true }; }
-      if (c === 'pins' && get) { const r = await this.ask('messages_pinned', this.#at(p)); return { messages: (await this.#page(r.messages || r.val, p)).map(m => ({ ...m, pinned: true })).reverse() }; }
+      if (c === 'pins' && get) { const r = this.folded ? await this.ask('messages_get', { ...this.#at(p), pinned: true }) : await this.ask('messages_pinned', this.#at(p)); return { messages: (await this.#page(r.messages || r.val, p)).map(m => ({ ...m, pinned: true })).reverse() }; }
       if (c === 'search' && get) return this.#search(p.type === 'forum' ? this.channels.filter(x => x.forum === p.cid) : [p], q.get('q'));
       if (c === 'posts' && method === 'POST') return this.#newPost(p, data);
       if (c === 'posts' && get && p.type === 'forum') { // the next ones down
@@ -768,7 +782,7 @@ export class OcClient {
         return { message: this.message(raw, f.place.cid) };
       }
       if (!c && method === 'DELETE') { await this.ask('message_delete', at); return { ok: true }; }
-      if (c === 'pin' && !get) { await this.ask(method === 'DELETE' ? 'message_unpin' : 'message_pin', at); return { ok: true, pinned: method !== 'DELETE' }; }
+      if (c === 'pin' && !get) { await (this.can('message_pinning') ? this.ask('message_edit', { ...at, pinned: method !== 'DELETE' }) : this.ask(method === 'DELETE' ? 'message_unpin' : 'message_pin', at)); return { ok: true, pinned: method !== 'DELETE' }; }
       if (c === 'reactions' && d && !get) return this.#react(b, d, method !== 'DELETE');
     }
     return none();
