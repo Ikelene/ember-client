@@ -3,11 +3,15 @@
 export const DEFAULT_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👀'];
 // ⭐ is the starboard's vote, not a reaction choice, so it never ranks.
 const isStar = emoji => emoji.replace(/\uFE0F/g, '') === '⭐';
+// what the quick row can draw: a plain emoji, or a custom one as <:name:eid> / c:eid. Anything else (an originChats server's own
+// <emoji:host/id>, which only that server's connection can turn into a picture) would show as text, so it never ranks
+const drawable = emoji => !/[<>]|:\/\//.test(emoji) || /^<a?:\w+:e[0-9a-f]{10}>$/.test(emoji);
+const counts = emoji => !isStar(emoji) && drawable(emoji);
 const key = account => `ember.reaction-usage.v1:${String(account || 'anonymous')}`;
 function entries(account) {
   try {
     const data = JSON.parse(localStorage.getItem(key(account)) || '[]');
-    return Array.isArray(data) ? data.filter(x => x && typeof x.emoji === 'string' && x.emoji.length <= 128 && !isStar(x.emoji) && Number.isSafeInteger(x.count) && x.count > 0 && Number.isFinite(x.last)).slice(0, 200) : [];
+    return Array.isArray(data) ? data.filter(x => x && typeof x.emoji === 'string' && x.emoji.length <= 128 && counts(x.emoji) && Number.isSafeInteger(x.count) && x.count > 0 && Number.isFinite(x.last)).slice(0, 200) : [];
   } catch { return []; }
 }
 const sort = list => list.sort((a, b) => b.count - a.count || b.last - a.last || a.emoji.localeCompare(b.emoji));
@@ -15,7 +19,7 @@ export function frequentReactions(account, limit = 6) {
   return [...new Set([...sort(entries(account)).map(x => x.emoji), ...DEFAULT_REACTIONS])].slice(0, limit);
 }
 export function recordReaction(account, emoji) {
-  if (typeof emoji !== 'string' || !emoji || emoji.length > 128 || isStar(emoji)) return;
+  if (typeof emoji !== 'string' || !emoji || emoji.length > 128 || !counts(emoji)) return;
   try {
     const list = entries(account), existing = list.find(x => x.emoji === emoji);
     if (existing) { existing.count = Math.min(existing.count + 1, 1000000000); existing.last = Date.now(); }
