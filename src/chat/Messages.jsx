@@ -7,7 +7,7 @@ import { canIn } from './channelPerms.js';
 import { apiFetch } from '../api.js';
 import { instOpt, isInst, instOf, NOOKARA } from './ids.js';
 import { isOc } from './instances.js';
-import { isLegacyMessage } from './tokens.js';
+import { isLegacyMessage, plainText } from './tokens.js';
 import { sigId } from './signing.js';
 import { VideoPlayer, AudioPlayer, VoicePlayer } from './MediaPlayer.jsx';
 import { VoiceBar } from './VoiceNote.jsx';
@@ -82,6 +82,7 @@ import { sendSticker } from './personal.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
+import { openQuoteMaker } from './QuoteMaker.jsx';
 import { useDmRequest, DmRequestBar, DmRequestNote } from './DmRequest.jsx';
 import { useGifVideo, rememberGifVideo, KLIPY_GIF } from './gifVideo.js';
 import { BUILTIN_ENTRIES, typingBuiltin } from './builtinCommands.js';
@@ -631,6 +632,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
           canDelete: caps.del, onDelete: () => remove({ shiftKey: false }),
           onReact: canReact ? () => openReactionPicker(reactId, reactionAnchor, instOpt(m.channel)) : null,
           onInfo: view.kind === 'channel' && canMod && !m.system ? () => messageInfo(m) : null, // staff only: who really sent it
+          onQuote: !hook && (m.body || m.attachments?.length) ? () => openQuoteMaker({ text: m.body ? plainText(m.body, view.sid ? instOf(view.sid) : undefined, view.sid) : '[Attachment]', name: shown || name, picture: author?.pfp || null }) : null,
           onSave: sref ? toggleSave : null, saved: !!savedIdOf(sref), onTranslate: m.body ? toggleTranslate : null, translated: !!tr,
         });
   };
@@ -1392,6 +1394,17 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     };
     MEDIA_PASTE_EVENTS.forEach(n => el.addEventListener(n, receive));
     return () => MEDIA_PASTE_EVENTS.forEach(n => el.removeEventListener(n, receive));
+  });
+  // "Make a quote" -> Add to message: the picture joins this composer's attachments (the first composer that can take it)
+  useEffect(() => {
+    const take = e => {
+      if (e.defaultPrevented || !ta.current?.isConnected) return;
+      if (locked || (view.kind === 'channel' && !canAttach) || view.username === 'System') return;
+      e.preventDefault();
+      addFiles(e.detail.files).then(() => ta.current?.focus());
+    };
+    addEventListener('vc-attach-files', take);
+    return () => removeEventListener('vc-attach-files', take);
   });
   // "Upload to my Nookara account": the file goes to Saved Media (your Nookara storage) AND is attached to this message, the same
   // attachment a Saved Media pick gives

@@ -47,6 +47,7 @@ import { EmojiInfoHost } from '../chat/EmojiInfo.jsx';
 import { StickerInfoHost } from '../chat/StickerInfo.jsx';
 import { ReactionPickerHost } from '../chat/Reactions.jsx';
 import { ReactionsViewHost } from '../chat/ReactionsView.jsx';
+import { QuoteMakerHost } from '../chat/QuoteMaker.jsx';
 import { UpdatePopup } from '../chat/UpdatePopup.jsx';
 import { MobileAppPromo } from '../chat/MobileAppPromo.jsx';
 import { AppDownload, AppDownloadTip } from '../chat/AppDownload.jsx';
@@ -804,6 +805,7 @@ function ChatPage() {
 
       <ReactionPickerHost />
       <ReactionsViewHost />
+      <QuoteMakerHost />
       <RpcWarning />
       <UpdatePopup />
       <MobileAppPromo />
