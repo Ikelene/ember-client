@@ -41,3 +41,11 @@ test('the accent colour: lively from the picture, Mahi pink for grey ones', () =
   const [r, g, b] = accentOf(new Uint8ClampedArray([20, 20, 200, 255, 90, 90, 90, 255]));
   assert.ok(b > 200 && r < 160 && g < 160);
 });
+
+test('code blocks wrap at spaces (and keep them), not in the middle of words', () => {
+  const measure = (t) => t.length * 10;
+  const { lines } = layout(blocks('```\nmake sure to grab it\n```'), 20, 100, measure);
+  const text = lines.map(l => l.pieces.map(p => p.text).join(''));
+  assert.ok(text.length > 1);
+  assert.deepEqual(text.join(' ').split(/\s+/), ['make', 'sure', 'to', 'grab', 'it']); // every word whole
+});

@@ -116,7 +116,7 @@ export function layout(bl, size, width, measure) {
     // words (code stays whole), with ' ' between them
     const groups = [];
     for (const [text, st] of b.runs) {
-      const toks = st.includes('code') || st.includes('mono') ? [text] : text.match(/\s+|\S+/g) || [];
+      const toks = st.includes('code') ? [text] : text.match(/\s+|\S+/g) || [];
       for (const tok of toks) groups.push(/^\s+$/.test(tok) && !st.includes('mono') ? { space: true, st } : piece(tok, st));
     }
     for (const g of groups) {
