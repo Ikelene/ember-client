@@ -197,15 +197,18 @@ function Saved({ onPick, onSendLink, add, uploading, clips }) {
   const isClip = useMemo(() => glintMediaMatcher(clips), [clips]); // Glint clip videos live in the same uploads: they show under Game Clips instead
   const items = useMemo(() => (all ? all.filter(m => m.kind !== 'video' || !isClip(m)) : all), [all, isClip]);
   const [filter, setFilter] = useState('all');
+  const [q, setQ] = useState('');
   const file = useRef(null);
   useEffect(() => { loadMedia(); }, []);
   async function remove(m) {
     if (m.upload && !(await ask({ title: 'Delete this file?', text: `${m.name} is deleted from your Nookara storage. Messages that already have it will show it as missing.`, confirm: 'Delete file', danger: true }))) return;
     try { await deleteMedia(m); } catch (e) { toast(errorText(e.message)); }
   }
-  const shown = (items || []).filter(m => filter === 'all' || m.kind === filter || (filter === 'image' && m.kind === 'gif'));
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); // every word has to match the file name (or a GIF's title)
+  const shown = (items || []).filter(m => (filter === 'all' || m.kind === filter || (filter === 'image' && m.kind === 'gif')) && (!words.length || words.every(w => `${m.name || ''} ${m.title || ''}`.toLowerCase().includes(w))));
   return (
     <>
+      <label className="vc-search vc-picker-search"><Search size={15} /><input autoFocus={false} placeholder="Search your saved media" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="vc-gif-back" title="Clear search" onClick={e => { e.preventDefault(); setQ(''); }}><X size={14} /></button>}</label>
       <div className="vc-picker-bar">
         {[['all', 'All'], ['image', 'Pictures + GIFs'], ['video', 'Videos'], ['audio', 'Audio']].map(([k, l]) => <button type="button" key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
         <span className="grow" />
@@ -214,7 +217,8 @@ function Saved({ onPick, onSendLink, add, uploading, clips }) {
       </div>
       <div className="vc-picker-scroll">
         {items === null && <div className="vc-loading"><i /><i /><i /></div>}
-        {items && !shown.length && <div className="vc-empty-note">Nothing here yet. Star a GIF, or save a picture, video or audio file - they're kept on your Nookara account.</div>}
+        {items && !shown.length && words.length > 0 && <div className="vc-empty-note">No saved media matches "{q.trim()}".</div>}
+        {items && !shown.length && !words.length && <div className="vc-empty-note">Nothing here yet. Star a GIF, or save a picture, video or audio file - they're kept on your Nookara account.</div>}
         <div className="vc-saved-grid">
           {shown.map((m, i) => (
             <div key={m.id} className={`vc-saved vl-rise k-${m.kind}`} style={{ '--i': Math.min(i, 12) }}>
