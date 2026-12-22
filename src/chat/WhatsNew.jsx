@@ -1,10 +1,12 @@
-// "What's new": the one popup for new Nookara + Ember features (it replaced the old one-off notices). Nookara keeps a
+// "What's new": a card above your status panel (bottom left) for new Nookara + Ember features. It stays until its X is
+// pressed; the expand button opens the same entries in a large window to read. It replaced the one popup for new Nookara + Ember features (it replaced the old one-off notices). Nookara keeps a
 // changelog of Markdown entries (changelog/*.md on the server, changelog.js); GET /account/whats-new gives every entry this
 // account hasn't seen yet, newest first, plus the evolving badges (account age, Pro time, Developer, credits) that went up a level
-// since it last looked. Closing it (POST /account/whats-new/seen) marks them seen for the account, so it's the same on
+// since it last looked. Its X (POST /account/whats-new/seen) marks them seen for the account, so it's the same on
 // every device, and someone who missed an update sees it next time they open Ember.
 import { useEffect, useMemo, useState } from 'react';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Sparkles, ArrowRight, Maximize2, X } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { renderBody } from './text.jsx';
 import { changelogBlocks } from './changelogBlocks.js';
@@ -40,6 +42,7 @@ const dateText = d => { const t = Date.parse(`${d}T12:00:00Z`); return Number.is
 
 export function WhatsNew() {
   const [data, setData] = useState(null);
+  const [big, setBig] = useState(false);
   useEffect(() => {
     let live = true;
     apiFetch('/account/whats-new')
@@ -47,31 +50,47 @@ export function WhatsNew() {
       .catch(() => {}); // offline / an older Nookara: asked again next time Ember opens
     return () => { live = false; };
   }, []);
-  useEffect(() => {
-    if (!data) return undefined;
-    const key = e => { if (e.key === 'Escape') close(); };
+  useEffect(() => { // (Escape closes the large window only: the card goes away with its X)
+    if (!big) return undefined;
+    const key = e => { if (e.key === 'Escape') setBig(false); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  });
+  }, [big]);
   if (!data) return null;
-  function close() {
+  function dismiss() {
     apiFetch('/account/whats-new/seen', { method: 'POST', body: JSON.stringify({ ids: data.entries.map(e => e.id) }) }).catch(() => {});
     setData(null);
   }
   const n = data.entries.length + data.evolutions.length;
-  return (
-    <div className="vc-modal-back" role="presentation">
-      <div className="vc-dialog vc-whatsnew" role="dialog" aria-modal="true" aria-labelledby="vc-wn-t">
-        <h3 id="vc-wn-t"><Sparkles size={19} /> What's new</h3>
-        {n > 1 && <p className="vc-dialog-sub">{n} updates since you last looked, newest first.</p>}
-        <div className="vc-wn-list">
-          {data.evolutions.map(ev => <Evolved key={`evo-${ev.slug}`} ev={ev} />)}
-          {data.entries.map(e => <Entry key={e.id} e={e} />)}
-        </div>
-        <div className="vc-dialog-btns">
-          <button type="button" className="btn btn-primary" autoFocus onClick={close}>Got it</button>
-        </div>
-      </div>
+  const list = (
+    <div className="vc-wn-list">
+      {data.evolutions.map(ev => <Evolved key={`evo-${ev.slug}`} ev={ev} />)}
+      {data.entries.map(e => <Entry key={e.id} e={e} />)}
     </div>
+  );
+  return (
+    <>
+      <aside className="vc-wn-card" aria-label="What's new">
+        <header className="vc-wn-bar">
+          <Sparkles size={15} /><b>What's new</b>{n > 1 && <small>{n}</small>}
+          <button type="button" onClick={() => setBig(true)} title="Open in a larger view" aria-label="Open in a larger view"><Maximize2 size={14} /></button>
+          <button type="button" onClick={dismiss} title="Close" aria-label="Close what's new"><X size={16} /></button>
+        </header>
+        {list}
+      </aside>
+      {big && createPortal(
+        <div className="vc-modal-back" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setBig(false); }}>
+          <div className="vc-dialog vc-whatsnew" role="dialog" aria-modal="true" aria-labelledby="vc-wn-t">
+            <h3 id="vc-wn-t"><Sparkles size={19} /> What's new</h3>
+            {n > 1 && <p className="vc-dialog-sub">{n} updates since you last looked, newest first.</p>}
+            {list}
+            <div className="vc-dialog-btns">
+              <button type="button" className="btn btn-primary" autoFocus onClick={() => setBig(false)}>Done</button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

@@ -711,6 +711,7 @@ function ChatPage() {
           <VoiceQuotaNote />
           <OutdatedNote />
         </div>
+        {signedIn && <WhatsNew />}
         {/* (under both the rail and the channel list, like Fluxer: .vc-left is a grid, chat.css) */}
         <UserPanel onSettings={() => setDialog({ kind: 'chat-settings' })} onEditProfile={() => setDialog({ kind: 'chat-settings', page: 'profile' })} />
       </div>
@@ -810,7 +811,6 @@ function ChatPage() {
       <UpdatePopup />
       <MobileAppPromo />
       <AppDownloadTip onOpen={() => setDialog({ kind: 'app-download' })} />
-      {signedIn && <WhatsNew />}
       <RockEgg enabled={!!settings.rock_easter_egg} />
       <PermissionPrompts />
       <DesktopTitle />

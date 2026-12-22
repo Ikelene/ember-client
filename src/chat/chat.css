@@ -2166,6 +2166,23 @@ a.vc-appdl-opt { text-decoration: none; }
 .vc-appdl-tip p { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
 .vc-appdl-tip .vc-dialog-btns { margin-top: 12px; }
 /* "What's new" (WhatsNew.jsx): the changelog entries + badges that evolved, newest first */
+/* the card: in the grid row above your status panel, sitting on its top edge over the rail and channel list */
+.vc-left > .vc-wn-card { grid-row: 1; grid-column: 1 / -1; align-self: end; z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: min(340px, calc(100% - 16px)); margin: 8px; contain: inline-size; background: var(--box); border: 1px solid var(--border-2); box-shadow: 0 14px 40px rgba(0, 0, 0, .55); color: var(--text); animation: vc-pop .32s cubic-bezier(.22, 1.25, .36, 1); }
+.vc-wn-bar { display: flex; align-items: center; gap: 7px; flex: none; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.vc-wn-bar > svg { flex: none; color: var(--accent); }
+.vc-wn-bar small { color: var(--muted); font-size: 12px; }
+.vc-wn-bar button { display: grid; place-items: center; width: 28px; height: 28px; flex: none; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.vc-wn-bar button:first-of-type { margin-left: auto; }
+.vc-wn-bar button:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.vc-wn-card .vc-wn-list { gap: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+.vc-wn-card .vc-wn-entry { padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--border); }
+.vc-wn-card .vc-wn-entry:last-child { border-bottom: 0; }
+.vc-wn-card .vc-wn-entry > header { flex-direction: column; gap: 1px; margin-bottom: 6px; }
+.vc-wn-card .vc-wn-entry > header b { font-size: 13.5px; }
+.vc-wn-card .vc-wn-md { font-size: 12.5px; overflow-wrap: anywhere; }
+.vc-wn-card .vc-wn-md ul { padding-left: 16px; }
+html.vc-rounded .vc-left > .vc-wn-card { border-radius: calc(10px * var(--rk, 1)); margin: 0 6px; overflow: hidden; }
+html.vc-light .vc-wn-bar button:hover, html.vc-light .vc-wn-card .vc-wn-entry > header b { color: var(--text); }
 .vc-whatsnew { width: min(560px, 100%); display: flex; flex-direction: column; }
 .vc-whatsnew h3 { display: flex; align-items: center; gap: 8px; }
 .vc-whatsnew h3 svg { flex: none; color: var(--accent); }
