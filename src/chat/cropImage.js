@@ -46,3 +46,24 @@ export async function cropToFile(file, box, maxW, maxH) {
     img.src = src;
   });
 }
+
+// the cropped picture as it will look once saved (a still frame for GIFs; the server keeps them animated)
+export function cropPreview(file, crop) {
+  return new Promise((resolve, reject) => {
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = crop || { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+        const k = Math.min(1, 1024 / Math.max(c.w, c.h));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(c.w * k)); cv.height = Math.max(1, Math.round(c.h * k));
+        cv.getContext('2d').drawImage(img, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(src);
+        cv.toBlob(b => (b ? resolve(URL.createObjectURL(b)) : reject(new Error('no_blob'))), 'image/png');
+      } catch (e) { URL.revokeObjectURL(src); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('bad_image')); };
+    img.src = src;
+  });
+}

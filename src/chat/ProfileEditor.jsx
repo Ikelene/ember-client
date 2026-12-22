@@ -13,7 +13,7 @@ import { NameStyleEditor, VideoBgEditor, VIDEO_ERRORS } from './NameStyleEditor.
 import { MyServerTag } from './ServerTag.jsx';
 import { applyAccentColor } from '../theme.js';
 import ImageCropper from '../components/ImageCropper.jsx';
-import { inMemory } from './cropImage.js';
+import { inMemory, cropPreview } from './cropImage.js';
 import { COUNTRIES, TIMEZONES } from '../profile-locales.js';
 import { useChat, useScopeStatus, loginAgain, ask, patchState, getState, remember, forgetProfile, fullHandle, nookaraDomain } from './store.js';
 import { HomeChip } from './homeLabels.jsx';
@@ -48,27 +48,6 @@ const DISPLAY_NAME_ERRORS = {
 const RENAME_ERRORS = { invalid_username: 'Usernames are 2-32 letters, numbers, _ - or .', username_taken: 'That username is taken - pick another.', same_username: 'That is already your username.', no_free_rename: 'Your free username change has expired.' };
 
 // onDirty(bool) lets the dialog ask before leaving with unsaved changes
-// the cropped picture as it will look once saved (a still frame for GIFs; the server keeps them animated)
-function cropPreview(file, crop) {
-  return new Promise((resolve, reject) => {
-    const src = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const c = crop || { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
-        const k = Math.min(1, 1024 / Math.max(c.w, c.h));
-        const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round(c.w * k)); cv.height = Math.max(1, Math.round(c.h * k));
-        cv.getContext('2d').drawImage(img, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(src);
-        cv.toBlob(b => (b ? resolve(URL.createObjectURL(b)) : reject(new Error('no_blob'))), 'image/png');
-      } catch (e) { URL.revokeObjectURL(src); reject(e); }
-    };
-    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('bad_image')); };
-    img.src = src;
-  });
-}
-
 // Settings > Profile: your global (Nookara) profile, or - picked in the dropdown - your profile on one Ember server (ServerProfileEditor)
 // (signed out of Nookara there is no global one: only the profiles of accounts on servers that have their own. `open`: the target to start on)
 export default function ProfileEditor({ onDirty, target: open }) {
