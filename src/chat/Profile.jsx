@@ -5,11 +5,11 @@ import { viaProxy } from './mediaProxy.js';
 // profile editor's preview) and the large profile it expands into.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2, Music, Tv, Trophy, Radio, MoreHorizontal, Pencil, CalendarDays, LogIn, ShieldCheck, Crown, UserMinus, Ban, Link as LinkIcon, Plus, Headphones, Lock } from 'lucide-react';
+import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2, Music, Tv, Trophy, Radio, MoreHorizontal, Pencil, CalendarDays, LogIn, ShieldCheck, Crown, UserMinus, Ban, Link as LinkIcon, Plus, Headphones, Lock, EyeOff } from 'lucide-react';
 import { apiFetch, getToken } from '../api.js';
 import { BotTag, AddBotButton, TrustedIn } from './Bots.jsx';
 import { sendMessage } from './store.js';
-import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, memberRef, faceOf, botPresenceOf, botCustomOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
+import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, toggleIgnore, memberRef, faceOf, botPresenceOf, botCustomOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
 import { isInst, NOOKARA } from './ids.js';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -311,6 +311,10 @@ export function HandleLine({ name, handle, pronouns, cls = 'vc-pronouns' }) {
   if (!at && !pronouns) return null;
   return <div className={`${cls} vc-handle-line`}>{at && <span className="vc-handle" title="Username"><Handle handle={handle} at /></span>}{pronouns && <span title="Pronouns">{pronouns}</span>}</div>;
 }
+import { useAlts, AltsStrip, AltsList } from './possibleAlts.jsx';
+
+let openOnTab = null; // the tab the large profile starts on (set by the small card's possible-alts row)
+
 export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose, cardRef: outerRef }) {
   const [p, extra, vname] = useProfile(username, who, sid);
   const plain = plainOn(who); // an instance's own account / bot: name, roles, joined - nothing from Nookara
@@ -325,6 +329,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
   const ref = useRef(null);
   const setRef = el => { ref.current = el; if (outerRef) outerRef.current = el; };
   useArcadeBoard(ref, plain ? null : vname, 'mini');
+  const alts = useAlts(plain ? null : vname);
   const isMe = who?.inst ? !!instMe && instMe === who?.id : me?.username === username;
   const nkFlag = useNookaraFlag(!plain && !isMe ? vname : null);
   const ownAccount = useChat(s => plain && isMe && !who?.bot && hasAccountProfile(s.instances?.find(i => i?.origin === who.inst))); // my account on a server with its own: its profile is edited there
@@ -407,6 +412,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           {(plain ? sub : !presence?.activities?.length && subShown) && <div className="vc-card-sub">{plain ? sub : subShown}</div>}{/* (an activity's card is right below: no "Listening to" line too) */}
         </div>
         {!isMe && <FlagNote flag={flagOf(p, member, who, nkFlag)} />}
+        {alts.length > 0 && onExpand && <AltsStrip alts={alts} onOpen={() => { openOnTab = 'alts'; onExpand(ref.current?.getBoundingClientRect()); }} />}
         {badges.length > 0 && (
           <section className="vc-pc-sec" data-vpb-protect="">
             <div className="vc-sec-t">Badges</div>
@@ -611,7 +617,9 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   const presence = useChat(s => s.presence[username]) || extra?.presence;
   const member = useChat(s => (sid ? s.members[sid]?.find(m => m.username === shown) : null));
   const instClients = useInstClients(who, sid);
-  const [tab, setTab] = useState('about');
+  const [tab, setTab] = useState(() => openOnTab || 'about');
+  useEffect(() => { openOnTab = null; }, []);
+  const alts = useAlts(plainOn(who) ? null : username);
   const [friend, setFriend] = useState(null);
   const [closing, setClosing] = useState(false);
   const card = useRef(null);
@@ -648,6 +656,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   const [removing, setRemoving] = useState(false);
   const blocks = useChat(s => s.blocks);
   const blocked = blocks ? blocks.some(b => b.username === username) : !!extra?.blocked_by_me;
+  const ignored = useChat(s => !!s.ignores?.some(i => i.username === username)) || !!p?.ignored_by_me;
   async function removeFriend() {
     if (!(await ask({ title: `Remove ${username} as a friend?`, text: "They won't be told. You can send them a friend request again later.", confirm: 'Remove friend', danger: true }))) return;
     setRemoving(true);
@@ -666,7 +675,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
   }
   const mutual = useMutualServers(extra, who, p?.id != null && !p.missing ? String(p.id) : '');
   const bigLook = !p?.private && !p?.plain ? p : null; // (name font / gradient / animation / video background: nameLook.jsx)
-  const tabs = [['about', 'About'], ['activity', `Activity${presence?.activities?.length ? ` (${presence.activities.length})` : ''}`], ['servers', `Mutual servers (${mutual.length})`]];
+  const tabs = [['about', 'About'], ['activity', `Activity${presence?.activities?.length ? ` (${presence.activities.length})` : ''}`], ['servers', `Mutual servers (${mutual.length})`], ...(alts.length ? [['alts', `Possible alts (${alts.length})`]] : [])];
 
   return createPortal(
     <div className={`vc-modal-back${closing ? ' out' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
@@ -687,6 +696,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
             {!isMe && friend === 'pending_incoming' && <a className="btn btn-surface" href={siteHref("/me#people")} target="_blank" rel="noopener noreferrer">Answer their request</a>}
             {!isMe && friend === 'friends' && <button type="button" className="btn btn-surface vc-friend-btn" onClick={removeFriend} disabled={removing} aria-label={`Remove ${username} as a friend`}><span className="is"><Check size={14} /> Friends</span><span className="rm"><UserMinus size={14} /> Remove friend</span></button>}
             {!isMe && !extra?.bot && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleBlock(username, blocked)}><Ban size={14} /> {blocked ? 'Unblock' : 'Block'}</button>}
+            {!isMe && !extra?.bot && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleIgnore(username, ignored)}><EyeOff size={14} /> {ignored ? 'Stop ignoring' : 'Ignore'}</button>}
             {isMe && <button type="button" className="btn btn-surface" onClick={() => { close(); openProfileEditor(); }}><Pencil size={15} /> Edit profile</button>}
             <a className="btn btn-surface" href={siteHref(`/u/${encodeURIComponent(username)}`)} target="_blank" rel="noopener"><ExternalLink size={15} /> Profile page</a>
           </div>
@@ -745,6 +755,7 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
                 ? presence.activities.map((a, i) => <ActivityCard key={`${a.name}${i}`} a={a} />)
                 : <div className="vc-empty-note">{status === 'offline' ? `${username} is offline.` : `${username} isn't doing anything right now.`}</div>)}
               {tab === 'activity' && p && !p.plain && !p.missing && <PlayedGames username={username} listening={!!presence?.activities?.some(a => a.type === 'listening')} />}
+              {tab === 'alts' && <AltsList alts={alts} />}
               {tab === 'servers' && (mutual.length
                 ? <div className="vc-mutual">{mutual.map(s => (
                     <button type="button" key={s.sid} className="vc-mutual-row" onClick={() => { close(); go({ kind: 'server', sid: s.sid }); }}>

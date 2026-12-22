@@ -1,5 +1,5 @@
 // The right-click menus' items (servers, channels, messages, people) and openMenu, which shows one; Menu.jsx draws them.
-import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, keepDmFiles, tempFilesOf, errorText, toggleBlock, notifyOf, setNotify } from './store.js';
+import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, keepDmFiles, tempFilesOf, errorText, toggleBlock, toggleIgnore, notifyOf, setNotify } from './store.js';
 import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuItems, modMenuItems } from './perms.js';
 import { HardDriveUpload, MessageSquareQuote, ChartBar, CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
@@ -260,6 +260,7 @@ export function userMenu(e, username, { onProfile, sid, extra = [] } = {}) {
     ...(sid && isInst(sid) && !isOc(sid) && !isMe && member ? flagMenuItems(memberWho(sid, member), member.display_name || username) : []),
     sid && isInst(sid) && !isOc(sid) && !isMe && member && !member.bot && { label: 'Report', icon: Flag, danger: true, onClick: () => reportTo(sid, { user_id: member.id }, `@${username}`, { target: member }) },
     !isMe && !local && username !== 'System' && { label: blocked ? 'Unblock' : 'Block', icon: Ban, danger: !blocked, onClick: () => toggleBlock(username, blocked) },
+    !isMe && !local && username !== 'System' && { label: st.ignores?.some(i => i.username === username) ? 'Stop ignoring' : 'Ignore', icon: EyeOff, onClick: () => toggleIgnore(username, !!st.ignores?.some(i => i.username === username)) },
     ...extra,
     'sep',
     { label: 'Copy account ID', icon: Code2, dev: true, disabled: !uid, hint: uid ? '' : 'Open their profile first', onClick: () => copy(uid, 'Account ID copied') },

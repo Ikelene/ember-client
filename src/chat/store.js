@@ -79,6 +79,7 @@ let state = {
   groups: [],              // group chats
   friends: [],
   friendsLoaded: false,     // /friends answered once (Home shows "No friends yet" only after)
+  ignores: null, // people I ignore (Nookara /account/ignores)
   blocks: null, // people I blocked ({username, ...}); null until loaded
   unread: {},              // key -> true
   modmail: { messages: [], unread: 0 }, // Nookara Moderator Chat (to me)
@@ -986,6 +987,7 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'friend_request': case 'friend_request_accepted': loadFriends(); loadHomeRequests(); break;
     case 'blocks_changed': loadBlocks(); break;
+    case 'ignores_changed': loadIgnores(); break;
     case 'chat_settings_changed': if (m.settings && typeof m.settings === 'object') set(s => ({ settings: { ...s.settings, ...m.settings } })); break; // (pinned DM categories from another device)
     case 'balance_changed': dispatchEvent(new CustomEvent('vc-balance', { detail: m })); break; // (your account card's credits row) // I blocked / unblocked someone (here or on another device)
     case 'notification_new': notificationNew(m); if (/request/.test(String(m.notification?.type || m.notification?.kind || ''))) loadHomeRequests(); break; // (a message request comes as a notification)
@@ -2755,6 +2757,23 @@ export async function loadFriends() {
   set({ friends: d.friends, friendsLoaded: true });
   watchPresence(d.friends.map(f => f.friend_username));
 }
+export async function loadIgnores() {
+  const d = await apiFetch('/account/ignores').catch(() => null);
+  if (d?.ignores) set({ ignores: d.ignores });
+}
+// Ignore: unlike a block the other person can't tell. Nookara leaves them out of what this account reads, so the app
+// starts over afterwards to drop what it already holds.
+export async function toggleIgnore(username, ignored) {
+  const ok = await ask(ignored
+    ? { title: `Stop ignoring ${username}?`, text: 'Their messages and profile come back. Ember will reload.', confirm: 'Stop ignoring' }
+    : { title: `Ignore ${username}?`, text: "They won't be told and can still message you. You won't see their messages or profile, and yours will look friends-only to them. Ember will reload.", confirm: 'Ignore' });
+  if (!ok) return false;
+  try {
+    await apiFetch(ignored ? `/account/ignores/${encodeURIComponent(username)}` : '/account/ignores', ignored ? { method: 'DELETE' } : { method: 'POST', body: JSON.stringify({ username }) });
+    location.reload();
+    return true;
+  } catch (e) { toast(e.data?.message || errorText(e.message)); return false; }
+}
 export async function loadBlocks() {
   const d = await apiFetch('/account/blocks').catch(() => null);
   if (d?.blocks) set({ blocks: d.blocks });
@@ -3366,7 +3385,7 @@ export function authLost() {
 }
 onAuthLost(authLost);
 // what the signed-in account holds (on start, and again when a lockout is lifted)
-function loadAccount() { loadServers(); loadDMs(); loadGroups(); loadFriends(); loadBlocks(); loadModmail(); loadMedia(); loadNotifCount(); loadHomeRequests(); if (state.nkHome) loadSocial(); else startNookaraSocial(); }
+function loadAccount() { loadServers(); loadDMs(); loadGroups(); loadFriends(); loadBlocks(); loadIgnores(); loadModmail(); loadMedia(); loadNotifCount(); loadHomeRequests(); if (state.nkHome) loadSocial(); else startNookaraSocial(); }
 
 // ── lockout: staff switched Ember and DMs off for the account (users.disabled_scopes), or Nookara's birthday gate did ──
 // (no birthday set yet, or under the minimum age for their region: the same bits, told apart by restriction_reason, so the

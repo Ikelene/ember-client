@@ -24,6 +24,7 @@ import ServerProfileEditor, { ProfileTargetPicker } from './ServerProfileEditor.
 import { useProfileTargets, askLeave } from './serverProfile.js';
 import { pictureAccept } from './accept.js';
 import AccountProfileEditor from './AccountProfileEditor.jsx';
+import FriendsProfileEditor from './FriendsProfileEditor.jsx';
 
 import { accountTarget } from './accountProfileCore.js';
 import EmojiPicker from './EmojiPicker.jsx';
@@ -78,7 +79,8 @@ export default function ProfileEditor({ onDirty, target: open }) {
   const dirtyRef = useRef(false);
   const track = (d, nudge) => { dirtyRef.current = !!d; onDirty?.(d, nudge); };
   const choose = async v => { if (v === target) return; if (dirtyRef.current && !(await askLeave())) return; dirtyRef.current = false; onDirty?.(false); setTarget(v); };
-  const cur = targets.find(t => t.sid === target) || (signedIn ? null : targets.find(t => t.sid === homeTarget) || targets[0]) || null; // (a server that went away: back to the global one)
+  const friends = target === 'friends' && signedIn;
+  const cur = friends ? { sid: 'friends' } : targets.find(t => t.sid === target) || (signedIn ? null : targets.find(t => t.sid === homeTarget) || targets[0]) || null; // (a server that went away: back to the global one)
   // where the account lives (Matrix-style: the homeserver is part of who you are)
   const rotur = useChat(s => isRotur(s.home?.account));
   const livesOn = useChat(s => (s.home ? (isRotur(s.home.account) ? ROTUR_DOMAIN : s.home.domain) : s.signedIn && s.me ? nookaraDomain() : ''));
@@ -88,13 +90,14 @@ export default function ProfileEditor({ onDirty, target: open }) {
   return (
     <>
       {lives && <p className="vc-hint bf-pe-home"><HomeChip domain={lives.domain} /> Your account lives on {lives.domain}. Everyone sees you as <Handle handle={lives.handle} />.</p>}
-      {targets.length > 0 && (
+      {(targets.length > 0 || signedIn) && (
         <div className="bf-pe-target">
           <span className="bf-pe-target-label">Profile type</span>
           <ProfileTargetPicker value={cur ? cur.sid : 'global'} targets={targets} onChange={choose} noGlobal={!signedIn} />
         </div>
       )}
-      {cur?.account ? <AccountProfileEditor key={cur.sid} origin={cur.account} onDirty={track} />
+      {friends ? <FriendsProfileEditor onDirty={track} />
+        : cur?.account ? <AccountProfileEditor key={cur.sid} origin={cur.account} onDirty={track} />
         : cur ? <ServerProfileEditor key={cur.sid} sid={cur.sid} onDirty={track} /> : <GlobalProfile onDirty={track} />}
 
     </>

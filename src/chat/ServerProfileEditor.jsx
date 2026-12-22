@@ -174,7 +174,7 @@ export function ProfileTargetPicker({ value, targets, onChange, noGlobal = false
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const box = useRef(null);
-  const items = [...(noGlobal ? [] : [{ sid: 'global', name: 'Global profile', hint: 'Your Nookara profile, everywhere' }]), ...targets.map(t => ({ ...t, hint: t.home ? 'Your profile, everywhere' : t.account ? 'Your account on this server' : 'Only on this server' }))];
+  const items = [...(noGlobal ? [] : [{ sid: 'global', name: 'Global profile', hint: 'Your Nookara profile, everywhere' }, { sid: 'friends', name: 'Friends-only profile', hint: 'Only your friends see it' }]), ...targets.map(t => ({ ...t, hint: t.home ? 'Your profile, everywhere' : t.account ? 'Your account on this server' : 'Only on this server' }))];
   const cur = items.find(i => i.sid === value) || items[0];
   useEffect(() => {
     if (!open) return undefined;
@@ -192,7 +192,7 @@ export function ProfileTargetPicker({ value, targets, onChange, noGlobal = false
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(0, h - 1)); }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(items[hi]); }
   };
-  const face = i => (i.sid === 'global'
+  const face = i => (i.sid === 'global' || i.sid === 'friends'
     ? <Avatar user={{ username: me?.username, pfp: me?.pfp }} size={24} />
     : <span className="vc-srv-ico bf-pt-ico"><ServerIcon src={i.icon} name={i.name} /></span>);
   return (
@@ -204,7 +204,7 @@ export function ProfileTargetPicker({ value, targets, onChange, noGlobal = false
         <div className="bf-pt-menu" role="listbox" aria-label="Which profile to edit">
           {items.map((i, n) => (
             <Fragment key={i.sid}>
-              {n === 1 && !noGlobal && <div className="bf-pt-sep">Profile on a server</div>}
+              {n === 2 && !noGlobal && <div className="bf-pt-sep">Profile on a server</div>}
               <button type="button" role="option" aria-selected={i.sid === cur.sid} className={`bf-pt-opt${i.sid === cur.sid ? ' on' : ''}${n === hi ? ' hi' : ''}`} onMouseEnter={() => setHi(n)} onClick={() => pick(i)}>
                 {face(i)}<span className="bf-pt-txt"><b>{i.name}</b><small>{i.hint}</small></span>{i.sid === cur.sid && <Check size={15} />}
               </button>
