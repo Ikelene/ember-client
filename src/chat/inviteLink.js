@@ -13,7 +13,7 @@ const HASH_INST = new RegExp(`^#/i/([^/]+)/invite/(${CODE})/?$`);
 const PATH_INV = new RegExp(`^/invite/(${CODE})/?$`);
 
 // -> { inst: origin | null (Nookara), code, sure } or null. sure = certainly an Ember invite (so its link can hide behind the card);
-// a plain https://host/invite/code only counts as sure on ikelene.net hosts (Ember instances).
+// a plain https://host/invite/code only counts as sure on nookara.cc hosts: other sites have /invite/ links too (chime.ikelene.net).
 export function inviteRef(href) {
   let u;
   try { u = new URL(href); } catch { return null; }
@@ -30,7 +30,7 @@ export function inviteRef(href) {
   }
   const m = PATH_INV.exec(u.pathname);
   if (!m || u.protocol !== 'https:') return null;
-  return { inst: u.origin, code: m[1], sure: /(^|\.)(ikelene\.net|nookara\.cc)$/i.test(u.hostname) };
+  return { inst: u.origin, code: m[1], sure: /(^|\.)nookara\.cc$/i.test(u.hostname) };
 }
 // links Ember has a card or player of its own for, also where the server makes the previews itself (originChats servers)
 export const hasOwnCard = u => !!(addressInviteRef(u) || inviteRef(u)?.sure || giftRef(u) || paymentRef(u) || glintRef(u) || driveRef(u) || forumRef(u) || siteRef(u)) || /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?|shorts\/|live\/)|youtu\.be\/)/i.test(u);
