@@ -2,8 +2,8 @@ import { siteHref } from './hosts.js';
 // Discord / Fluxer / Matrix: import a server into Ember (Create a server > Import; or, for a new instance, a Nookara import
 // bundle - a Matrix space comes over with the instance's own bot instead),
 // and the Bridge tab in Server settings (Nookara's bot for Nookara-hosted servers, the instance owner's own bot on an instance).
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, ExternalLink, RefreshCw, Link2, Unlink, Volume2, Hash, Lock, MessagesSquare, EyeOff, Smile, Shield, Image as ImageIcon, ArrowLeftRight, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, ExternalLink, RefreshCw, Link2, Unlink, Volume2, Hash, Lock, MessagesSquare, EyeOff, Smile, Shield, Image as ImageIcon, ArrowLeftRight, TriangleAlert, Copy } from 'lucide-react';
 import { apiFetch } from '../api.js';
 import { go, loadServers, refreshServer, toast, errorText, ask, useChat } from './store.js';
 import { Dialog, ServerCreationNotice } from './Dialogs.jsx';
@@ -64,6 +64,57 @@ function useLoad(url, deps, inst) {
     return () => { live = false; };
   }, [url, n, inst, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
   return [v, () => setN(x => x + 1)];
+}
+// The homeserver's bot is shared by all its servers, so someone who isn't one of its admins shows that the Discord / Fluxer
+// server is theirs first: a code posted there by someone with Manage Server, or Discord sign-in (PROTOCOL §16)
+function GuildClaim({ sid, plat, guild, onVerified, onBack }) {
+  const inst = instOpt(sid);
+  const url = `/chat/bridge/servers/${sid}/claim`;
+  const [c, setC] = useState(null);
+  const [err, setErr] = useState('');
+  const done = useRef(onVerified);
+  done.current = onVerified;
+  const make = () => { setC(null); setErr(''); apiFetch(url, { method: 'POST', body: JSON.stringify({ platform: plat.id, guild_id: guild.id }) }).then(setC, e => setErr(why(e, inst))); };
+  useEffect(make, [guild.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!c?.code) return undefined;
+    let live = true;
+    const t = setInterval(async () => {
+      const v = await apiFetch(`${url}?platform=${plat.id}&guild_id=${encodeURIComponent(guild.id)}`).catch(() => null);
+      if (!live || !v) return;
+      if (v.status === 'verified') { live = false; clearInterval(t); done.current(); }
+      else if (Date.now() > c.expires_at) { live = false; clearInterval(t); setErr('That code ran out. Get a new one.'); }
+    }, 4000);
+    return () => { live = false; clearInterval(t); };
+  }, [c]); // eslint-disable-line react-hooks/exhaustive-deps
+  const copy = () => navigator.clipboard?.writeText(c.command).then(() => toast('Copied.', true), () => toast("Couldn't copy that."));
+  const signIn = async () => {
+    const w = window.open('', '_blank'); // (opened by the click itself: browsers block a tab opened after a request)
+    try {
+      const r = await apiFetch(`/chat/bridge/oauth/discord/start?sid=${encodeURIComponent(bare(sid))}&guild_id=${encodeURIComponent(guild.id)}`, { inst });
+      if (!/^https:\/\//.test(r.url)) throw new Error('request_failed');
+      if (w) { w.opener = null; w.location = r.url; } else location.assign(r.url);
+    } catch (e) { w?.close(); toast(why(e, inst)); }
+  };
+  return (
+    <div className="vc-br-step">
+      <button type="button" className="vc-br-back" onClick={onBack}><ArrowLeft size={14} /> Back</button>
+      <div className="vc-br-note">
+        <b>Show that {guild.name} is yours</b>
+        <p>Send this in any channel there that the bot can read. You need Manage Server in {guild.name}. It works for 10 minutes.</p>
+        {!c && !err && <Loading />}
+        {err && <div className="vc-br-warn">{err}</div>}
+        {c && !err && <>
+          <div className="vc-game-cmd"><code>{c.command}</code><button type="button" className="btn btn-primary" onClick={copy}><Copy size={14} /> Copy</button></div>
+          <div className="vc-game-wait"><span className="vc-game-spin" aria-hidden="true" /> Waiting for it. This goes on by itself.</div>
+        </>}
+        <div className="vc-row">
+          <button type="button" className="btn btn-surface" onClick={make}><RefreshCw size={13} /> Get a new code</button>
+          {plat.oauth && <button type="button" className="btn btn-surface" onClick={signIn}><ExternalLink size={14} /> Sign in with {plat.name} instead</button>}
+        </div>
+      </div>
+    </div>
+  );
 }
 const Loading = () => <div className="vc-loading"><i /><i /><i /></div>;
 
@@ -260,9 +311,14 @@ export function BridgeSettings({ sid, gated, onPlan }) {
   const channels = useChat(s => s.detail[sid]?.channels);
   const instBridges = useChat(s => (inst ? s.instances?.find(i => i.origin === inst)?.features?.bridges : null));
   const [linking, setLinking] = useState(false);
+  const [claim, setClaim] = useState(null); // { plat, guild }: that server has to be shown to be theirs first
   const [busy, setBusy] = useState('');
   const text = useMemo(() => (channels || []).filter(c => (c.type || 'text') === 'text' || c.type === 'voice' || c.type === 'forum'), [channels]);
-  const call = async (key, fn) => { setBusy(key); try { await fn(); reload(); refreshServer(sid); return true; } catch (e) { if (!plan.catchPlan(e)) toast(why(e, inst)); return false; } finally { setBusy(''); } };
+  const call = async (key, fn) => { setBusy(key); try { if (await fn() === false) return false; reload(); refreshServer(sid); return true; } catch (e) { if (!plan.catchPlan(e)) toast(why(e, inst)); return false; } finally { setBusy(''); } };
+  const link = (plat, g) => call('link', async () => {
+    try { await apiFetch(`/chat/bridge/servers/${sid}`, { method: 'PUT', body: JSON.stringify({ platform: plat.id, guild_id: g.id, automap: false }) }); }
+    catch (e) { if (e.message !== 'guild_not_verified') throw e; setClaim({ plat, guild: g }); return false; }
+  });
   const block = plan.gate || (st.error && planOf(st.error) ? { ...planOf(st.error), what: 'bridges' } : null); // (the plan has no bridges)
   useEffect(() => { if (block && !gated) onPlan?.(block); }, [!!block, !!gated]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!block && !gated) {
@@ -313,11 +369,10 @@ export function BridgeSettings({ sid, gated, onPlan }) {
       ))}
       {matrix && !gated && !block && <MatrixBot sid={sid} inst={inst} onChange={reload} />}
       {inst && !gated && !block && <BotHint inst={inst} available={available.filter(p => p !== 'matrix')} />}
-      {linking ? <>
+      {linking && claim ? <GuildClaim key={claim.guild.id} sid={sid} plat={claim.plat} guild={claim.guild} onBack={() => setClaim(null)} onVerified={async () => { if (await link(claim.plat, claim.guild)) { setClaim(null); setLinking(false); } }} />
+      : linking ? <>
         <button type="button" className="vc-br-back" onClick={() => setLinking(false)}><ArrowLeft size={14} /> Back</button>
-        <GuildPicker pickLabel="Link" inst={inst} sid={sid} exclude={bridges.map(b => b.platform)} onPick={async (p, g) => {
-          if (await call('link', () => apiFetch(`/chat/bridge/servers/${sid}`, { method: 'PUT', body: JSON.stringify({ platform: p, guild_id: g.id, automap: false }) }))) setLinking(false);
-        }} />
+        <GuildPicker pickLabel="Link" inst={inst} sid={sid} exclude={bridges.map(b => b.platform)} onPick={async (p, g, plat) => { if (await link(plat, g)) setLinking(false); }} />
       </> : available.length > 0 && <div className="vc-br-empty">
         <ArrowLeftRight size={28} />
         <b>{bridges.length ? 'Link another server' : `Bridge this server with Discord${matrix ? ', Fluxer or Matrix' : ' or Fluxer'}`}</b>
