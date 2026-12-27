@@ -1,6 +1,6 @@
 // Server tags, the parts with no React (ServerTag.jsx uses them; test/server-tag.test.js tests them)
 import { NOOKARA } from './ids.js';
-import { isNookara, nookaraId } from '../compat.js';
+import { faceId } from '../compat.js';
 
 export const TAG_RE = /^[A-Z0-9]{1,6}$/;
 // what a typed tag becomes: capitals, no spaces. -> { tag, ok }
@@ -16,8 +16,7 @@ export function tagSource(user, s) {
   if (!user || user.webhook || user.bridge || user.bot) return null;
   if (user.server_tag !== undefined) return okTag(user.server_tag) ? user.server_tag : null;
   if (user.inst && user.inst !== NOOKARA) {
-    if (!isNookara(user.kind)) return null;
-    const f = s.nookaraFaces?.[String(nookaraId(user))];
+    const f = s.nookaraFaces?.[faceId(user)];
     return okTag(f?.server_tag) ? f.server_tag : null;
   }
   const p = user.username ? s.people?.[user.username] : null;

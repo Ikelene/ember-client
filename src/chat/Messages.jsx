@@ -112,7 +112,7 @@ import { MentionPicker } from './Mentions.jsx';
 import { suggestQuery, useSuggestItems, encodeRoleMentions } from './mentions.js';
 import { serialize, fill, caretToEnd, caretText, replaceBeforeCaret, insertAt, resolveWord, markdownShortcut, styleMarkdown } from './richInput.js';
 import { pictureAccept } from './accept.js';
-import { CLIPBOARD_PATH, isNookara, nookaraId, mobileBridge, MEDIA_PASTE_EVENTS } from '../compat.js';
+import { CLIPBOARD_PATH, isNookara, nookaraId, mobileBridge, MEDIA_PASTE_EVENTS, faceId } from '../compat.js';
 import { KLIPY_PAGE, GIFBOX_PAGE, gifPage, ocGif } from './linkPatterns.js';
 import { useTempTick, useTempFile } from './tempFile.js';
 import { hoverSubs, hovId, setHovered } from './hovered.js';
@@ -534,8 +534,8 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   const reply = m.reply || (m.inst && m.reply_to != null && String(m.reply_to) !== '0' ? { id: String(m.reply_to), deleted: true } : null);
   const replyAlias = replyAliasOf(m.reply);
   const replyAuthor = useFace(useMemo(() => (reply?.author && m.inst ? { ...reply.author, inst: m.inst } : reply?.author), [reply?.author, m.inst]));
-  useEffect(() => { if (m.inst && isNookara(m.author?.kind)) wantNookaraFaces([m.author]); }, [m.inst, nookaraId(m.author)]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const a = aliasMemberOf(alias); if (m.inst && isNookara(a?.kind)) wantNookaraFaces([a]); }, [m.inst, nookaraId(alias?.member)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (m.inst && faceId(m.author)) wantNookaraFaces([m.author]); }, [m.inst, faceId(m.author)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const a = aliasMemberOf(alias); if (m.inst && faceId(a)) wantNookaraFaces([a]); }, [m.inst, faceId(alias?.member)]); // eslint-disable-line react-hooks/exhaustive-deps
   // somebody I blocked, in a server: "Blocked User" with the default picture, and the whole message under a cover until clicked
   // (only for me; everyone else sees them as usual). The real name stays behind the clicks, so their menu can still unblock.
   const blockedAuthor = useBlocked(view.kind === 'channel' && !hook && !m.system ? m.author : null, m.inst);

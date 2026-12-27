@@ -27,6 +27,13 @@ export const accountsMode = v => (v == null || isNookara(v) ? NOOKARA_WIRE : v);
 // the key Ember uses for Nookara's own servers in ids ('velora' | 'origin|id'), stored ids and hash routes: it stays 'velora'
 export const NOOKARA_INST = 'velora';
 export const nookaraId = o => o?.nookara_id ?? o?.velora_id; // a person's Nookara account id
+// whose live Nookara face (colour, name look, server tag, picture) a person on an Ember server wears: a Nookara account there, or
+// one from nookara.cc signed in from its own homeserver (kind 'remote', id v:<n>@nookara.cc - the server checked nookara.cc's
+// signature). Only for looks: a remote account is still remote everywhere else (DMs, signing, menus). '' = none
+export const faceId = o => {
+  if (isNookara(o?.kind)) return String(nookaraId(o) || '');
+  return (o?.kind === 'remote' && /^v:([1-9]\d{0,19})@nookara\.cc$/.exec(o.id)?.[1]) || '';
+};
 export const nookaraInfo = o => o?.nookara ?? o?.velora; // the discovery / settings block about Nookara
 export const nookaraUrl = o => o?.nookara_url ?? o?.velora_url;
 export const nookaraRegistration = o => o?.nookara_registration ?? o?.velora_registration; // 'auto' | 'on' | 'off'

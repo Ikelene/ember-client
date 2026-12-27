@@ -47,7 +47,7 @@ import { SAVEABLE } from './uploadLinks.js';
 import { setupSigning, signMessage, canSign, watchSignature, normBody, refreshSigningKey } from './signing.js';
 import { SHORT } from '../version.js';
 import { scrollToMessage } from './scrollAnchor.js';
-import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED } from '../compat.js';
+import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED, faceId } from '../compat.js';
 
 let state = {
   me: null,                // { username, pfp, color, rank } - null while signed out of Nookara (web Ember works without it)
@@ -302,9 +302,9 @@ const faceAsked = new Map(); // id -> when
 let faceQueue = new Map(), faceTimer = null;
 export function wantNookaraFaces(people) {
   for (const u of people || []) {
-    const id = String(nookaraId(u) || '');
-    if (!isNookara(u?.kind) || !/^[1-9]\d{0,19}$/.test(id) || Date.now() - (faceAsked.get(id) || 0) < 300000) continue;
-    faceAsked.set(id, Date.now()); faceQueue.set(id, u.username);
+    const id = faceId(u);
+    if (!/^[1-9]\d{0,19}$/.test(id) || Date.now() - (faceAsked.get(id) || 0) < 300000) continue;
+    faceAsked.set(id, Date.now()); faceQueue.set(id, String(u.username || '').replace(/@nookara\.cc$/, '')); // (signed out they're looked up by name)
   }
   if (faceQueue.size && !faceTimer) faceTimer = setTimeout(flushFaces, 60);
 }
@@ -352,7 +352,7 @@ export function faceOf(u, s = state) {
   let out;
   if (u.kind === 'local') out = { ...u, pfp: httpUrl(u.pfp), color: null }; // (its picture is the one it set on that server: account profiles)
   else {
-    const f = isNookara(u.kind) ? s.nookaraFaces[String(nookaraId(u))] : null;
+    const f = s.nookaraFaces[faceId(u)];
     out = f && !f.miss ? { ...u, pfp: f.pfp || u.pfp || null, color: f.color || null, rank: f.rank } : u;
   }
   return sp ? { ...out, pfp: sp.pfp || out.pfp, color: sp.color || out.color } : out;
@@ -372,7 +372,7 @@ export function pfpIn(sid, cid, username, s = state) {
   return s.people?.[username]?.pfp || null;
 }
 export const useFace = u => {
-  const f = useChat(s => (u?.inst && isNookara(u.kind) ? s.nookaraFaces[String(nookaraId(u))] : null));
+  const f = useChat(s => (u?.inst ? s.nookaraFaces[faceId(u)] : null));
   const ml = useChat(s => (u?.inst && u.inst !== NOOKARA ? instMembers(u.inst, s) : null)); // (their server profile can change)
   return useMemo(() => faceOf(u), [u, f, ml]); // eslint-disable-line react-hooks/exhaustive-deps
 };
