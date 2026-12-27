@@ -2590,6 +2590,7 @@ html.bf-mobile #bf-sheet-scrim { display: none !important; }
 .vc-blocked-quote { font-style: italic; }
 .vc-blocked-cover { display: block; width: fit-content; max-width: 100%; margin: 2px 0; padding: 6px 12px; background: #2c2c33; border: 0; color: var(--dim); font: inherit; font-size: 13px; cursor: pointer; }
 .vc-blocked-cover:hover { background: #34343c; color: var(--text); }
+.vc-blocked-run { margin-left: 62px; }
 .vc-mention.blocked { background: rgba(255, 255, 255, .07); color: var(--dim); font-style: italic; }
 
 /* Glint clip cards (LinkEmbeds.jsx GlintEmbed) */

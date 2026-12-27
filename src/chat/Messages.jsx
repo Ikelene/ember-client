@@ -102,7 +102,7 @@ import { hasOwnCard } from './inviteLink.js';
 import { fmtSize, KIND_OF } from './fileKinds.js';
 import { Avatar, BlockedMark } from './Profile.jsx';
 import { messageMenu, userMenu, openMenu } from './menus.js';
-import { useScope, mentionsMe as isMention, useFace, wantNookaraFaces, useBlocked, blockedFace, isBlockedName, pfpIn, BLOCKED_NAME, bridgedTyper } from './store.js';
+import { useScope, mentionsMe as isMention, useFace, wantNookaraFaces, useBlocked, blockedFace, hiddenMode, isBlockedName, pfpIn, BLOCKED_NAME, bridgedTyper } from './store.js';
 import { NameDecor } from './roles.jsx';
 import { useNameStyle, colorFrom, P, has } from './perms.js';
 import { LookName } from './nameLook.jsx';
@@ -510,7 +510,7 @@ function useSwipeReply(rootRef, onReply, enabled) {
   };
 }
 
-function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, setEditing, view, fresh }) {
+function Message({ m, head, revealed, ctx, canMod, onReply, onUser: openUser, editing, setEditing, view, fresh }) {
   const toolsEl = useContext(ToolsHost);
   const hovered = useHovered(String(m.id));
   const shift = useShift() && hovered;
@@ -542,7 +542,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
   const replyBlocked = useBlocked(view.kind === 'channel' ? reply?.author : null, m.inst);
   const [unmasked, setUnmasked] = useState(false);
   const blockMode = useSyncExternalStore(subscribeLook, () => getLook().blocked); // Settings > Blocking: hide / button / show
-  const masked = blockedAuthor && !unmasked && blockMode !== 'show';
+  const masked = blockedAuthor && !unmasked && !revealed && blockMode !== 'show';
   const mine = !hook && isMineMsg(m);
   // what this message can do here (menu + hover toolbar): msg-actions.js
   const caps = messageCaps(view, m, { mine, canMod, canPost: ctx.canPost, canPin: ctx.canPin ?? canMod, canReact: ctx.canReact });
@@ -637,7 +637,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
         });
   };
   const swipe = useSwipeReply(rootRef, () => onReply(m), canReplyHere && !editing && !m.pending && !m.failed && !m.system);
-  if (blockedAuthor && blockMode === 'hide') return null;
+  if (blockedAuthor && blockMode === 'hide' && !revealed) return null;
   const name = m.author?.username || 'Unknown';
   return (
     <div className={`vc-msg${head ? ' head' : ''}${m.pending ? ' pending' : ''}${m.failed ? ' failed' : ''}${mentionsMe ? ' mention' : ''}${editing ? ' editing' : ''}${mine ? ' mine' : ''} ${hovered ? ' hov' : ''} ${fresh === 'live' ? (isMineMsg(m) ? 'vc-in-mine' : 'vc-in-live') : fresh === 'done' ? '' : 'vl-in'}`} data-id={m.id}
@@ -685,7 +685,7 @@ function Message({ m, head, ctx, canMod, onReply, onUser: openUser, editing, set
             {m.pinned && <span className="vc-pinned-mark" title="Pinned"><Pin size={12} /></span>}
           </div>
         )}
-        {masked ? <button type="button" className="vc-blocked-cover" onClick={() => setUnmasked(true)}>Message from someone you blocked - click to show</button> : <>
+        {masked ? <button type="button" className="vc-blocked-cover" onClick={() => setUnmasked(true)}>1 blocked message - click to show</button> : <>
         {m.interaction?.thinking ? <Thinking m={m} /> : editing ? <EditMessageInput m={m} view={view} onSave={saveEdit} onCancel={() => setEditing(null)} /> : (
           (nodes.length > 0) && <div className={`vc-text${m.poll ? ' vc-poll-q' : jumbo ? ' jumbo' : ''}`}>{nodes}{!head && <SigBadge m={m} inStack />}{m.edited_at && <span className="vc-edited" title={stampOf(m.edited_at)}>(edited)</span>}</div>
         )}
@@ -784,6 +784,9 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   const live = useChat(s => s.msgs[key]);
   const box = frozen ? { list: frozen, loaded: true, hasMore: true } : live;
   const me = useChat(s => (view.sid && isInst(view.sid) ? s.instances.find(i => i.origin === instOf(view.sid))?.user?.username : s.me?.username)); // who I am in this conversation (an instance has its own account for me)
+  const hiding = useChat(s => `${s.blocks?.length || 0}.${s.ignores?.length || 0}.${s.hidden.map(e => e.key + e.mode).join()}`); // (redraw when the lists change)
+  const blockMode = useSyncExternalStore(subscribeLook, () => getLook().blocked);
+  const [revealed, setRevealed] = useState(() => new Set()); // blocked messages opened with a click
   const scroller = useRef(null);
   const anchor = useRef(null); // keeps the view still while things load (scrollAnchor.js)
   const [editing, setEditing] = useState(null);
@@ -815,6 +818,7 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
   const linkImages = useChat(s => s.settings.link_images);
   const roles = useChat(s => (view.sid ? s.detail[view.sid]?.roles : null));
   const blocks = useChat(s => s.blocks);
+  const hiddenList = useChat(s => s.hidden);
   const membersSig = useChat(s => (view.sid ? memberSig(s.members[view.sid]) : ''));
   // the parent hands new callbacks on each of its renders: rows get stable ones that call the latest
   const latest = useRef({});
@@ -826,11 +830,11 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     onUser: (u, el) => latest.current.onUser?.(u, el),
     onChannel: c => go({ kind: 'channel', sid: view.sid, cid: c.cid }),
     onLink: openLink,
-    isBlocked: view.kind === 'channel' && blocks?.length ? n => isBlockedName(view.sid, n) : null, // @mentions of somebody I blocked
+    isBlocked: view.kind === 'channel' && (blocks?.length || hiddenList.length) ? n => isBlockedName(view.sid, n) : null, // @mentions of somebody I blocked
     // @mentions show the display name: the server's member (an Ember server's own name wins there), else Nookara's (displayNames.js)
     handleOf: view.kind === 'dm' || view.kind === 'group' || view.dm ? n => fullHandle(n, view.sid ? instOf(view.sid) : NOOKARA) : null, // in DMs: username@domain
     personOf: n => (view.sid ? getState().members[view.sid] : null)?.find(x => x.username.toLowerCase() === String(n).toLowerCase()) || (view.sid && isInst(view.sid) ? { username: n, kind: 'local', inst: true } : { username: n }),
-  }), [me, canPost, canPin, canReact, channels, view.sid, view.kind, view.dm, linkImages, roles, blocks, membersSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [me, canPost, canPin, canReact, channels, view.sid, view.kind, view.dm, linkImages, roles, blocks, membersSig, hiddenList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // opening a conversation always starts at the bottom; unread messages get a "New" line and a banner at the top
   // to jump up to them (it goes away by itself after 5 s if you leave it)
@@ -962,16 +966,33 @@ export function MessageList({ view, onUser, onReply, canPost, canMod, canPin, ca
     if (!e) { if (!firstPass && (m.created_at || 0) >= newest - 5000) liveNew.current = true; e = { live: !firstPass && (m.created_at || 0) >= newest - 5000, born: nowMs, t: m.created_at || 0 }; seen.set(id, e); }
     return !e.live ? 'init' : nowMs - e.born < 700 ? 'live' : 'done';
   };
+  // blocked and ignored people in a server: ignored messages aren't there at all, blocked ones follow Settings > Blocking
+  // ("button": one "N blocked messages" line for each run of them, opened with a click)
   const rows = [];
-  let prev = null;
+  let prev = null, run = null, broke = false;
+  const endRun = () => {
+    if (!run) return;
+    const ids = run.ids;
+    rows.push(<button type="button" className="vc-blocked-cover vc-blocked-run" key={`b${ids[0]}`} onClick={() => setRevealed(r => new Set([...r, ...ids]))}>{ids.length} blocked message{ids.length === 1 ? '' : 's'} - click to show</button>);
+    run = null; broke = true; // (what follows starts with its own name and picture)
+  };
   for (const m of list) {
+    const id = String(m.nonce || m.id);
+    const mode = view.kind === 'channel' && !m.system && hiding ? hiddenMode(m.author, m.inst) : null;
+    if (mode === 'ignore' && !revealed.has(id)) continue;
+    if (mode === 'block' && !revealed.has(id) && blockMode !== 'show') {
+      if (blockMode !== 'hide') (run ||= { ids: [] }).ids.push(id);
+      continue;
+    }
+    endRun();
     const day = new Date(m.created_at).toDateString();
     if (!prev || new Date(prev.created_at).toDateString() !== day) rows.push(<div className="vc-day" key={`d${day}`}><span>{dayOf(m.created_at)}</span></div>);
-    const head = !prev || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || (m.inst && m.reply_to) || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
+    const head = !prev || broke || m.system || prev.system || /^mc_/.test(prev.sys_kind || '') || prev.app?.style === 'event' || m.reply || (m.inst && m.reply_to) || m.interaction || m.statusReply || authorKey(prev.author) !== authorKey(m.author) || aliasKey(prev) !== aliasKey(m) || isUnsigned(prev) !== isUnsigned(m) || m.created_at - prev.created_at > GROUP_MS || new Date(prev.created_at).toDateString() !== day;
     if (newFrom && m.id === newFrom) rows.push(<div className="vc-new-line" key="new-line"><span>New</span></div>);
-    rows.push(<MessageRow key={m.nonce || m.id} fresh={isFresh(m)} m={m} head={head} ctx={ctx} canMod={canMod} onReply={rowOnReply} onUser={rowOnUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
-    prev = m;
+    rows.push(<MessageRow key={m.nonce || m.id} fresh={isFresh(m)} m={m} revealed={revealed.has(id)} head={head} ctx={ctx} canMod={canMod} onReply={rowOnReply} onUser={rowOnUser} editing={editing === m.id} setEditing={setEditing} view={view} />);
+    prev = m; broke = false;
   }
+  endRun();
   return (
     <div className="vc-scroll" ref={scroller} onScroll={onScroll} onLoadCapture={() => anchor.current?.hold()}>
       {unreadBar && (

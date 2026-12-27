@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { packTheme, encodeTheme, themeLink, colorsFromPixels, wallOk, CSS_MAX } from '../themeShare.js';
 import { ThemePreview } from '../ThemeShare.jsx';
 import { uploadMedia, errorText } from '../store.js';
-import { useChat, setNotify, notifyOf, toggleBlock, toast, ask, saveSettings } from '../store.js';
+import { useChat, setNotify, notifyOf, toggleBlock, removeHidden, toast, ask, saveSettings } from '../store.js';
 import { ServerIcon } from '../ServerIcon.jsx';
 import { Avatar } from '../Profile.jsx';
 import './look-pages.css';
@@ -335,6 +335,7 @@ function BlockArt({ mode }) {
 export function BlockingPage() {
   const L = useLook();
   const blocks = useChat(s => s.blocks);
+  const hidden = useChat(s => s.hidden);
   const people = useChat(s => s.people);
   async function unblock(u) {
     if (!(await ask({ title: `Unblock ${u}?`, text: 'They can message you and see you again, as before.', confirm: 'Unblock' }))) return;
@@ -349,6 +350,16 @@ export function BlockingPage() {
             <Avatar user={{ username: b.username, pfp: b.pfp_url || people[b.username]?.pfp }} size={34} />
             <div className="sx-row-txt"><b>{b.username}</b>{b.blocked_at && <span>Blocked {new Date(b.blocked_at).toLocaleDateString()}</span>}</div>
             <button type="button" className="btn btn-surface btn-sm" onClick={() => unblock(b.username)}>Unblock</button>
+          </div>
+        ))}
+      </SCard>
+      <SCard title="Blocked or ignored on this device">
+        {!hidden.length && <div className="sx-empty"><UserX size={26} /><b>Nobody here</b><span>Accounts from other servers, Rotur, originChats and server accounts that you block or ignore.</span></div>}
+        {hidden.map(e => (
+          <div key={e.key} className="sx-list-row">
+            <Avatar user={{ username: e.name, pfp: e.pfp }} size={34} />
+            <div className="sx-row-txt"><b>{e.name}</b><span>{e.mode === 'ignore' ? 'Ignored' : 'Blocked'} {new Date(e.at).toLocaleDateString()}</span></div>
+            <button type="button" className="btn btn-surface btn-sm" onClick={() => removeHidden(e.key)}>{e.mode === 'ignore' ? 'Stop ignoring' : 'Unblock'}</button>
           </div>
         ))}
       </SCard>

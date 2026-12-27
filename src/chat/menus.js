@@ -1,5 +1,7 @@
 // The right-click menus' items (servers, channels, messages, people) and openMenu, which shows one; Menu.jsx draws them.
-import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, keepDmFiles, tempFilesOf, errorText, toggleBlock, toggleIgnore, notifyOf, setNotify } from './store.js';
+import { getState, setMenu, toast, markServerRead, markChannelRead, linkFor, inviteLinkFor, saveToMedia, canCopy, sdmReportRoute, go, keepDmFiles, tempFilesOf, errorText, toggleBlock, toggleIgnore, toggleHidden, notifyOf, setNotify } from './store.js';
+import { faceId } from '../compat.js';
+import { hiddenEntry, hiddenKeys, nookaraName } from './hidden.js';
 import { has, P, canNick, changeNick, nickMenuItems, profileMenuItems, roleMenuItems, modMenuItems } from './perms.js';
 import { HardDriveUpload, MessageSquareQuote, ChartBar, CheckCheck, UserPlus, Settings, LogOut, Code2, LogIn, RefreshCw, Pencil, Trash2, BellRing, Link2, Plug, Unplug, ShieldCheck, Copy, Image as ImageIcon, Pin, ExternalLink, BookmarkPlus, Info, Flag, Download, Reply, Forward, SmilePlus, Users, BookmarkCheck, Bookmark, Languages, Ellipsis, User, MessageCircle, Ban, Bell, BellOff, EyeOff } from 'lucide-react';
 import { bare, instOf, isInst } from './ids.js';
@@ -247,6 +249,15 @@ export function userMenu(e, username, { onProfile, sid, extra = [] } = {}) {
   const uid = member?.id || st.people[username]?.id;
   const blocked = !!st.blocks?.some(b => b.username === username);
   const local = !!member?.kind && !isNookara(member.kind); // an account that only exists on a self-hosted instance (a person or a bot): no Nookara profile, DM or friend request
+  // block / ignore for people who only exist on a server (hidden.js), and Nookara's own for a nookara.cc account from its homeserver
+  const inst = sid && isInst(sid) ? instOf(sid) : null;
+  const domain = st.instances?.find(i => i.origin === inst)?.homeserver?.domain;
+  const meThere = inst ? st.instances?.find(i => i.origin === inst)?.user?.id === member?.id : isMe;
+  const canHide = !!inst && !meThere && hiddenKeys(member, inst, domain).length > 0;
+  const hid = canHide ? hiddenEntry(st.hidden, member, inst, domain)?.mode : null;
+  const nk = !meThere && member?.kind === 'remote' && faceId(member) ? nookaraName(member) : null;
+  const nkBlocked = !!nk && !!st.blocks?.some(b => String(b.username).toLowerCase() === nk.toLowerCase());
+  const nkIgnored = !!nk && !!st.ignores?.some(i => String(i.username).toLowerCase() === nk.toLowerCase());
   openMenu(e, [
     onProfile && { label: 'Profile', icon: User, onClick: onProfile },
     !isMe && !local && { label: 'Message', icon: MessageCircle, onClick: () => go({ kind: 'dm', username }) },
@@ -261,6 +272,10 @@ export function userMenu(e, username, { onProfile, sid, extra = [] } = {}) {
     sid && isInst(sid) && !isOc(sid) && !isMe && member && !member.bot && { label: 'Report', icon: Flag, danger: true, onClick: () => reportTo(sid, { user_id: member.id }, `@${username}`, { target: member }) },
     !isMe && !local && username !== 'System' && { label: blocked ? 'Unblock' : 'Block', icon: Ban, danger: !blocked, onClick: () => toggleBlock(username, blocked) },
     !isMe && !local && username !== 'System' && { label: st.ignores?.some(i => i.username === username) ? 'Stop ignoring' : 'Ignore', icon: EyeOff, onClick: () => toggleIgnore(username, !!st.ignores?.some(i => i.username === username)) },
+    canHide && { label: hid === 'block' ? 'Unblock' : 'Block', icon: Ban, danger: hid !== 'block', onClick: () => toggleHidden(member, inst, hid === 'block' ? null : 'block') },
+    canHide && { label: hid === 'ignore' ? 'Stop ignoring' : 'Ignore', icon: EyeOff, onClick: () => toggleHidden(member, inst, hid === 'ignore' ? null : 'ignore') },
+    !!nk && !!st.blocks && { label: nkBlocked ? 'Unblock' : 'Block', icon: Ban, danger: !nkBlocked, onClick: () => toggleBlock(nk, nkBlocked) },
+    !!nk && !!st.blocks && { label: nkIgnored ? 'Stop ignoring' : 'Ignore', icon: EyeOff, onClick: () => toggleIgnore(nk, nkIgnored) },
     ...extra,
     'sep',
     { label: 'Copy account ID', icon: Code2, dev: true, disabled: !uid, hint: uid ? '' : 'Open their profile first', onClick: () => copy(uid, 'Account ID copied') },

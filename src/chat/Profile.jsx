@@ -9,7 +9,8 @@ import { MessageCircle, X, UserPlus, Check, Clock, ExternalLink, Globe, Gamepad2
 import { apiFetch, getToken } from '../api.js';
 import { BotTag, AddBotButton, TrustedIn } from './Bots.jsx';
 import { sendMessage } from './store.js';
-import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, toggleIgnore, memberRef, faceOf, botPresenceOf, botCustomOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
+import { hiddenEntry, hiddenKeys, nookaraName } from './hidden.js';
+import { useChat, lookup, go, wantPresence, toast, errorText, setCustom, ask, loadFriends, toggleBlock, toggleIgnore, toggleHidden, memberRef, faceOf, botPresenceOf, botCustomOf, loadMembers, onUserUpdate, markBotPeer, cleanServerProfile, socialProfileOf, fullHandle } from './store.js';
 import { isInst, NOOKARA } from './ids.js';
 import { hasAccountProfile, accountTarget } from './accountProfileCore.js';
 import { ServerIcon } from './ServerIcon.jsx';
@@ -24,7 +25,7 @@ import StatusReply from './StatusReply.jsx';
 import { ManageFacts } from './ClientVia.jsx';
 import { useInstClients } from './clientVia.js';
 import { MaskIcon } from './Alias.jsx';
-import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges } from '../compat.js';
+import { EMBER_API, isNookara, nookaraId, nookaraProfileBadges, faceId } from '../compat.js';
 import { playhead, viaApp } from './activityUi.js';
 import { STATUS_LABEL, onPlatform, VERB, plainOn, subtitle, openProfileEditor, listenArtist } from './profiles.jsx';
 import { FlagTag, FlagNote } from './FlagBadge.jsx';
@@ -108,6 +109,22 @@ export function Avatar({ user, size = 32, status, className = '', ghost: ghostPr
       {status && <i className={`vc-st ${status === 'invisible' ? 'offline' : status}${consoleOn ? ' console' : mobile ? ' mobile' : ''}${ghost ? ' ghost' : ''}`} title={ghost ? 'Invisible (really online)' : STATUS_LABEL[status] + (consoleOn ? ' (console)' : mobile ? ' (mobile)' : '')}>{consoleOn ? <ConsoleMark /> : mobile && <PhoneMark />}</i>}
     </span>
   );
+}
+// Block / Ignore on the profile of somebody who only exists on a server: this device's list (hidden.js), or Nookara's own
+// for a nookara.cc account signed in from its homeserver
+function HideButtons({ person, inst, wrap, className }) {
+  const domain = useChat(s => s.instances?.find(i => i.origin === inst)?.homeserver?.domain);
+  const hid = useChat(s => hiddenEntry(s.hidden, person, inst, domain)?.mode);
+  const nk = person?.kind === 'remote' && faceId(person) ? nookaraName(person) : null;
+  const nkBlocked = useChat(s => !!nk && !!s.blocks?.some(b => String(b.username).toLowerCase() === nk.toLowerCase()));
+  const nkIgnored = useChat(s => !!nk && !!s.ignores?.some(i => String(i.username).toLowerCase() === nk.toLowerCase()));
+  if (!inst || (!nk && !hiddenKeys(person, inst, domain).length) || (nk && !getToken())) return null;
+  const blocked = nk ? nkBlocked : hid === 'block', ignored = nk ? nkIgnored : hid === 'ignore';
+  const buttons = <>
+    <button type="button" className={className} onClick={() => (nk ? toggleBlock(nk, blocked) : toggleHidden(person, inst, blocked ? null : 'block'))}><Ban size={14} /> {blocked ? 'Unblock' : 'Block'}</button>
+    <button type="button" className={className} onClick={() => (nk ? toggleIgnore(nk, ignored) : toggleHidden(person, inst, ignored ? null : 'ignore'))}><EyeOff size={14} /> {ignored ? 'Stop ignoring' : 'Ignore'}</button>
+  </>;
+  return wrap ? <div className={wrap}>{buttons}</div> : buttons;
 }
 // next to "Blocked User" in a server: you blocked this person (only you see it)
 export function BlockedMark({ size = 13 }) {
@@ -463,6 +480,7 @@ export function ProfileCard({ username, sid, who, dm = false, onExpand, onClose,
           </div>
         )}
         {!p && <div className="vc-skel" />}
+        {!isMe && plain && <HideButtons person={member || who} inst={who.inst} wrap="vc-card-btns" className="vc-pc-btn" />}
         {ownAccount && (
           <div className="vc-card-btns">
             <button type="button" className="vc-pc-btn primary" onClick={() => { onClose?.(); openProfileEditor(accountTarget(who.inst)); }}><Pencil size={14} /> Edit profile</button>
@@ -695,8 +713,9 @@ export function ProfileModal({ username: shown, from, sid, who, dm = false, onCl
             {!isMe && friend === 'pending_outgoing' && <span className="vc-chip">Request sent</span>}
             {!isMe && friend === 'pending_incoming' && <a className="btn btn-surface" href={siteHref("/me#people")} target="_blank" rel="noopener noreferrer">Answer their request</a>}
             {!isMe && friend === 'friends' && <button type="button" className="btn btn-surface vc-friend-btn" onClick={removeFriend} disabled={removing} aria-label={`Remove ${username} as a friend`}><span className="is"><Check size={14} /> Friends</span><span className="rm"><UserMinus size={14} /> Remove friend</span></button>}
-            {!isMe && !extra?.bot && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleBlock(username, blocked)}><Ban size={14} /> {blocked ? 'Unblock' : 'Block'}</button>}
-            {!isMe && !extra?.bot && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleIgnore(username, ignored)}><EyeOff size={14} /> {ignored ? 'Stop ignoring' : 'Ignore'}</button>}
+            {!isMe && !extra?.bot && !plainOn(who) && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleBlock(username, blocked)}><Ban size={14} /> {blocked ? 'Unblock' : 'Block'}</button>}
+            {!isMe && !extra?.bot && !plainOn(who) && getToken() && <button type="button" className="btn btn-surface" onClick={() => toggleIgnore(username, ignored)}><EyeOff size={14} /> {ignored ? 'Stop ignoring' : 'Ignore'}</button>}
+            {!isMe && plainOn(who) && <HideButtons person={member || who} inst={who.inst} className="btn btn-surface" />}
             {isMe && <button type="button" className="btn btn-surface" onClick={() => { close(); openProfileEditor(); }}><Pencil size={15} /> Edit profile</button>}
             <a className="btn btn-surface" href={siteHref(`/u/${encodeURIComponent(username)}`)} target="_blank" rel="noopener"><ExternalLink size={15} /> Profile page</a>
           </div>
