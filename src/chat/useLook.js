@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { useChat } from './store.js';
 import { NOOKARA } from './ids.js';
-import { isNookara, nookaraId } from '../compat.js';
+import { faceId } from '../compat.js';
 
 export const LOOK_KEYS = ['name_font', 'name_effect', 'color_gradient'];
 const has = x => !!x && LOOK_KEYS.some(k => x[k]);
@@ -12,8 +12,7 @@ export function lookSource(user, s) {
   if (!user || user.webhook || user.bridge) return null;
   if (has(user)) return user;
   if (user.inst && user.inst !== NOOKARA) {
-    if (!isNookara(user.kind)) return null;
-    const f = s.nookaraFaces?.[String(nookaraId(user))];
+    const f = s.nookaraFaces?.[faceId(user)];
     return has(f) ? f : null;
   }
   const p = user.username ? s.people?.[user.username] : null;

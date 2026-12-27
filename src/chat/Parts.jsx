@@ -852,6 +852,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
   const [shown, setShown] = useState(60);
   const roles = useChat(s => s.detail[sid]?.roles);
   const blocks = useChat(s => s.blocks); // people I blocked: masked below
+  useChat(s => s.hidden); useChat(s => s.ignores);
   const [shut, setShut] = useState(() => new Set()); // collapsed groups (by title)
   const flip = k => setShut(x => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const groups = useMemo(() => {
@@ -894,7 +895,7 @@ export function MemberList({ sid, cid, onUser, embedded = false }) {
             n++;
             if (title === 'Offline' && n > shown) return null;
             const p = presenceFor(sid, m);
-            const blocked = !!blocks?.length && isBlockedPerson(m, isInst(sid) ? instOf(sid) : NOOKARA); // somebody I blocked: no name, picture or status line
+            const blocked = isBlockedPerson(m, isInst(sid) ? instOf(sid) : NOOKARA); // somebody I blocked: no name, picture or status line
             const sub = blocked ? null : subtitle(p);
             return (
               <button type="button" key={m.username} className={`vc-member vl-rise${p?.status === 'offline' ? ' off' : ''}`} onClick={e => onUser(m.username, e.currentTarget, 'left', isInst(sid) ? m : undefined)}

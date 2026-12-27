@@ -1,7 +1,7 @@
 // permissions, role colors and the moderation / nickname / role menu items (roles.jsx draws the role parts)
 import { getState, useChat, ask, memberRef, toast, errorText, loadMembers, untilText } from './store.js';
 import { Hash, Megaphone, Lock, MessageCircle, Gamepad2, Music, Image, Code, Bug, Lightbulb, HelpCircle, Star, Heart, BookOpen, Coffee, Sparkles, Trophy, Video, Palette, Terminal, Globe, Bell, Shield, Rocket, ScrollText, Smile, Flame, Zap, Gift, Pin, DoorOpen, Clock, UserMinus, Ban, PenLine, RotateCcw } from 'lucide-react';
-import { isNookara, nookaraId } from '../compat.js';
+import { isNookara, nookaraId, faceId } from '../compat.js';
 import { isInst, instOf } from './ids.js';
 import { apiFetch } from '../api.js';
 
@@ -89,7 +89,7 @@ export function nameColor(sid, user, st = getState()) {
   const allow = sid ? st.detail[sid]?.server.allow_accent !== false : true;
   // a Nookara person on an instance: their accent comes from their live Nookara profile, which may not have loaded yet - hold the
   // name neutral until it has (rather than showing the role colour first and flipping to the accent)
-  if (allow && user.inst && isNookara(user.kind) && nookaraId(user) && !st.nookaraFaces[String(nookaraId(user))]) return null;
+  if (allow && user.inst && faceId(user) && !st.nookaraFaces[faceId(user)]) return null;
   if (allow && user.color && !/^#?(fff|ffffff)$/i.test(user.color)) return user.color;
   if (!sid) return null;
   return rolesOf(sid, user.username, st).find(r => r.color)?.color || null;

@@ -127,7 +127,7 @@ function HoverStream({ room, u, sid }) {
   );
 }
 export function VoiceHoverCard({ c, sid, rect }) {
-  useChat(s => s.blocks);
+  useChat(s => s.blocks); useChat(s => s.hidden);
   const users = useChat(s => s.voiceStates[c.cid]);
   const presence = useChat(s => s.presence);
   if (!users?.length || !rect) return null;
@@ -163,7 +163,7 @@ export function VoiceHoverCard({ c, sid, rect }) {
 // under a voice channel in the list: the people in it (speaking ring = how loud they are, while you're in a call)
 export function VoiceChannelUsers({ cid, sid, onUser }) {
   useVoiceFaces(sid);
-  useChat(s => s.blocks);
+  useChat(s => s.blocks); useChat(s => s.hidden);
   const all = useChat(s => s.voiceStates[cid]);
   const stage = useChat(s => !!s.voiceStages?.[cid]) || (all || []).some(u => 'speaker' in u);
   if (!all?.length) return null;
@@ -354,7 +354,7 @@ function StreamCard({ e, sid, room, compact, onWatch }) {
 // just another small tile (apart from the person sharing it) until you click it; right-click it to stop watching.
 function CallStage({ v, tiles, compact, sid, room }) {
   useVoiceFaces(sid);
-  useChat(s => s.blocks);
+  useChat(s => s.blocks); useChat(s => s.hidden);
   const flash = useChat(s => s.boardFlash);
   const p = useChat(s => s.voicePrefs);
   const [spot, setSpot] = useState(null); // null | 's:<userId>' | 'u:<lowercase name>'
@@ -623,7 +623,7 @@ const lightBg = c => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >
 export function StageView({ channel, sid }) {
   const room = roomOf(channel.cid);
   useVoiceFaces(sid);
-  useChat(s => s.blocks);
+  useChat(s => s.blocks); useChat(s => s.hidden);
   useChat(s => s.voicePrefs);
   const v = useChat(s => (s.voice?.room === room ? s.voice : null));
   const list = useChat(s => s.voiceStates[channel.cid]) || [];

@@ -20,6 +20,7 @@ import { applyIdentity, applyNick } from './identity.js';
 import { applyUserUpdate, instancesWithAccount } from './userUpdate.js';
 import { findPending, dropSettled, wireText, settle } from './pending.js';
 import { mergePoll } from './pollsCore.js';
+import { hiddenEntry, setHiddenIn, readHidden, writeHidden, nookaraName } from './hidden.js';
 import { NOOKARA, K, parseK, instOf, bare, isInst, normOrigin, acctKey, nsChannel } from './ids.js';
 import { cleanBridges, applyFrame } from './bridgedMembers.js';
 import { botCustomOf, withBotNotice } from './botStatus.js';
@@ -47,7 +48,7 @@ import { SAVEABLE } from './uploadLinks.js';
 import { setupSigning, signMessage, canSign, watchSignature, normBody, refreshSigningKey } from './signing.js';
 import { SHORT } from '../version.js';
 import { scrollToMessage } from './scrollAnchor.js';
-import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED } from '../compat.js';
+import { EMBER_API, NOOKARA_WIRE, isNookara, nookaraId, NOOKARA_ID_FIELD, OLD_EMBER_UPDATE, legacyToNew, desktopBridge, NOTIFICATION_ACTION_EVENT, SITE_SAVED, faceId } from '../compat.js';
 
 let state = {
   me: null,                // { username, pfp, color, rank } - null while signed out of Nookara (web Ember works without it)
@@ -79,6 +80,8 @@ let state = {
   groups: [],              // group chats
   friends: [],
   friendsLoaded: false,     // /friends answered once (Home shows "No friends yet" only after)
+  ignores: null, // people I ignore (Nookara /account/ignores)
+  hidden: readHidden(acctKey('ember_hidden_people')), // blocked / ignored on this device (hidden.js)
   blocks: null, // people I blocked ({username, ...}); null until loaded
   unread: {},              // key -> true
   modmail: { messages: [], unread: 0 }, // Nookara Moderator Chat (to me)
@@ -301,9 +304,9 @@ const faceAsked = new Map(); // id -> when
 let faceQueue = new Map(), faceTimer = null;
 export function wantNookaraFaces(people) {
   for (const u of people || []) {
-    const id = String(nookaraId(u) || '');
-    if (!isNookara(u?.kind) || !/^[1-9]\d{0,19}$/.test(id) || Date.now() - (faceAsked.get(id) || 0) < 300000) continue;
-    faceAsked.set(id, Date.now()); faceQueue.set(id, u.username);
+    const id = faceId(u);
+    if (!/^[1-9]\d{0,19}$/.test(id) || Date.now() - (faceAsked.get(id) || 0) < 300000) continue;
+    faceAsked.set(id, Date.now()); faceQueue.set(id, String(u.username || '').replace(/@nookara\.cc$/, '')); // (signed out they're looked up by name)
   }
   if (faceQueue.size && !faceTimer) faceTimer = setTimeout(flushFaces, 60);
 }
@@ -351,7 +354,7 @@ export function faceOf(u, s = state) {
   let out;
   if (u.kind === 'local') out = { ...u, pfp: httpUrl(u.pfp), color: null }; // (its picture is the one it set on that server: account profiles)
   else {
-    const f = isNookara(u.kind) ? s.nookaraFaces[String(nookaraId(u))] : null;
+    const f = s.nookaraFaces[faceId(u)];
     out = f && !f.miss ? { ...u, pfp: f.pfp || u.pfp || null, color: f.color || null, rank: f.rank } : u;
   }
   return sp ? { ...out, pfp: sp.pfp || out.pfp, color: sp.color || out.color } : out;
@@ -371,7 +374,7 @@ export function pfpIn(sid, cid, username, s = state) {
   return s.people?.[username]?.pfp || null;
 }
 export const useFace = u => {
-  const f = useChat(s => (u?.inst && isNookara(u.kind) ? s.nookaraFaces[String(nookaraId(u))] : null));
+  const f = useChat(s => (u?.inst ? s.nookaraFaces[faceId(u)] : null));
   const ml = useChat(s => (u?.inst && u.inst !== NOOKARA ? instMembers(u.inst, s) : null)); // (their server profile can change)
   return useMemo(() => faceOf(u), [u, f, ml]); // eslint-disable-line react-hooks/exhaustive-deps
 };
@@ -986,6 +989,7 @@ function onEvent(m, inst = NOOKARA) {
       break;
     case 'friend_request': case 'friend_request_accepted': loadFriends(); loadHomeRequests(); break;
     case 'blocks_changed': loadBlocks(); break;
+    case 'ignores_changed': loadIgnores(); break;
     case 'chat_settings_changed': if (m.settings && typeof m.settings === 'object') set(s => ({ settings: { ...s.settings, ...m.settings } })); break; // (pinned DM categories from another device)
     case 'balance_changed': dispatchEvent(new CustomEvent('vc-balance', { detail: m })); break; // (your account card's credits row) // I blocked / unblocked someone (here or on another device)
     case 'notification_new': notificationNew(m); if (/request/.test(String(m.notification?.type || m.notification?.kind || ''))) loadHomeRequests(); break; // (a message request comes as a notification)
@@ -1036,7 +1040,8 @@ function addMessage(key, msg, lastRead = null) {
   const counted = lastRead != null, seen = counted && !newerThan(msg.id, lastRead);
   // I wrote there on another device, so I've read it
   if (mine && !open && !counted && key.startsWith('c:') && msg.id && (state.unread[key] || state.unreadN[msg.channel])) { clearMentions(msg.server, [msg.channel]); channelSeen(msg.server, msg.channel, msg.id); }
-  if (!mine && !open && !n?.muted && !seen) {
+  const hush = !mine && key.startsWith('c:') && isBlockedPerson(msg.author, instOf(msg.channel)); // (blocked / ignored: no unread, ping or sound)
+  if (!mine && !open && !n?.muted && !seen && !hush) {
     set(s => ({ unread: { ...s.unread, [key]: true } }));
     if (key.startsWith('c:')) {
       const sid = msg.server;
@@ -1050,7 +1055,7 @@ function addMessage(key, msg, lastRead = null) {
     }
   }
   // message sounds (a pack replaces the normal notification sound): the conversation I'm looking at, or whatever would have pinged me
-  if (hasMessageSound(msg.author?.bot ? 'bot' : 'receive') && !mine && !seen && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
+  if (hasMessageSound(msg.author?.bot ? 'bot' : 'receive') && !mine && !seen && !hush && state.settings.sounds && !msg.system && !msg.ephemeral && !n?.muted && n?.level !== 'none' && state.presence[state.me?.username]?.status !== 'dnd') {
     const direct = !msg.channel || n?.level === 'all';
     // (the conversation I'm looking at counts even when the window is in the background)
     if (keyOf(state.view) === key || direct || mentionsMe(msg)) playPackSound(msg.author?.bot ? 'bot' : 'receive');
@@ -2755,6 +2760,23 @@ export async function loadFriends() {
   set({ friends: d.friends, friendsLoaded: true });
   watchPresence(d.friends.map(f => f.friend_username));
 }
+export async function loadIgnores() {
+  const d = await apiFetch('/account/ignores').catch(() => null);
+  if (d?.ignores) set({ ignores: d.ignores });
+}
+// Ignore: unlike a block the other person can't tell. Nookara leaves them out of what this account reads, so the app
+// starts over afterwards to drop what it already holds.
+export async function toggleIgnore(username, ignored) {
+  const ok = await ask(ignored
+    ? { title: `Stop ignoring ${username}?`, text: 'Their messages and profile come back. Ember will reload.', confirm: 'Stop ignoring' }
+    : { title: `Ignore ${username}?`, text: "They won't be told and can still message you. You won't see their messages or profile, and yours will look friends-only to them. Ember will reload.", confirm: 'Ignore' });
+  if (!ok) return false;
+  try {
+    await apiFetch(ignored ? `/account/ignores/${encodeURIComponent(username)}` : '/account/ignores', ignored ? { method: 'DELETE' } : { method: 'POST', body: JSON.stringify({ username }) });
+    location.reload();
+    return true;
+  } catch (e) { toast(e.data?.message || errorText(e.message)); return false; }
+}
 export async function loadBlocks() {
   const d = await apiFetch('/account/blocks').catch(() => null);
   if (d?.blocks) set({ blocks: d.blocks });
@@ -2769,27 +2791,59 @@ function blockSets(list) {
   }
   return b;
 }
-// Is this person (a message / reply author, a member) somebody I blocked? Only for people I blocked, never the other way round.
-// inst: the instance the person is shown on (falsy / NOOKARA = Nookara's own servers). On an instance only its Nookara people count,
-// by their Nookara id (a local account or bot there with the same name is somebody else). Webhooks / bridged names never count.
-export function isBlockedPerson(u, inst, s = state) {
-  if (!u || !s.blocks?.length || u.webhook || u.bridge) return false;
-  const b = blockSets(s.blocks);
+// How is this person (a message / reply author, a member) hidden from me? 'block' | 'ignore' | null. Only for people I
+// blocked or ignored, never the other way round. inst: the server they're shown on (falsy / NOOKARA = Nookara's own). On a
+// server, Nookara people count by their Nookara id (my Nookara blocks and ignores: the homeserver sends their messages
+// regardless, so both are applied here); everyone else by this device's list (hidden.js). Webhooks / bridged names never.
+const domainOfInst = (inst, s) => s.instances?.find(i => i.origin === inst)?.homeserver?.domain || null;
+const anyHidden = s => !!(s.blocks?.length || s.ignores?.length || s.hidden?.length);
+export function hiddenMode(u, inst, s = state) {
+  if (!u || u.webhook || u.bridge || !anyHidden(s)) return null;
+  const on = list => {
+    if (!list?.length) return false;
+    const b = blockSets(list);
+    if (inst && inst !== NOOKARA) {
+      const vid = faceId(u);
+      return !!vid && (b.ids.has(vid) || b.names.has(String(s.nookaraNames[vid] || (u.kind === 'remote' ? nookaraName(u) : '')).toLowerCase()));
+    }
+    if (u.id != null && b.ids.size) return b.ids.has(String(u.id));
+    return b.names.has(String(u.username || '').toLowerCase());
+  };
   if (inst && inst !== NOOKARA) {
-    if (!isNookara(u.kind) || !nookaraId(u)) return false;
-    const vid = String(nookaraId(u));
-    return b.ids.has(vid) || b.names.has(String(s.nookaraNames[vid] || '').toLowerCase());
+    const e = hiddenEntry(s.hidden, u, inst, domainOfInst(inst, s));
+    if (e) return e.mode;
   }
-  if (u.id != null && b.ids.size) return b.ids.has(String(u.id));
-  return b.names.has(String(u.username || '').toLowerCase());
+  return on(s.blocks) ? 'block' : on(s.ignores) ? 'ignore' : null;
 }
+export const isBlockedPerson = (u, inst, s = state) => !!hiddenMode(u, inst, s);
 // the same for a bare name in a server (typing, @mentions): looked up among that server's members, so an instance's names work
 export function isBlockedName(sid, username, s = state) {
-  if (!username || !s.blocks?.length) return false;
+  if (!username || !anyHidden(s)) return false;
   const inst = sid && isInst(sid) ? instOf(sid) : NOOKARA;
   const m = sid ? s.members[sid]?.find(x => x.username === username) : null;
   if (m) return isBlockedPerson(m, inst, s);
-  return inst === NOOKARA && blockSets(s.blocks).names.has(String(username).toLowerCase());
+  return inst === NOOKARA && !!s.blocks?.length && blockSets(s.blocks).names.has(String(username).toLowerCase());
+}
+// Block / ignore somebody Nookara can't (hidden.js): mode 'block' | 'ignore' | null (take them off). -> true when done
+export async function toggleHidden(u, inst, mode) {
+  const name = u.username || u.name || 'them';
+  const was = hiddenEntry(state.hidden, u, inst, domainOfInst(inst, state))?.mode;
+  const ok = await ask(mode === 'block'
+    ? { title: `Block ${name}?`, text: "Their messages show as blocked messages and their name and picture are hidden. It only applies on this device: they aren't told and can still see what you post.", confirm: 'Block', danger: true }
+    : mode === 'ignore'
+      ? { title: `Ignore ${name}?`, text: "You won't see their messages. It only applies on this device: they aren't told and can still see what you post.", confirm: 'Ignore' }
+      : { title: `${was === 'ignore' ? 'Stop ignoring' : 'Unblock'} ${name}?`, text: 'Their messages and profile come back.', confirm: was === 'ignore' ? 'Stop ignoring' : 'Unblock' });
+  if (!ok) return false;
+  const hidden = setHiddenIn(state.hidden, u, inst, domainOfInst(inst, state), mode);
+  writeHidden(acctKey('ember_hidden_people'), hidden);
+  set({ hidden });
+  return true;
+}
+// take an entry off from Settings > Blocking, where only the entry is at hand
+export function removeHidden(key) {
+  const hidden = state.hidden.filter(e => e.key !== key);
+  writeHidden(acctKey('ember_hidden_people'), hidden);
+  set({ hidden });
 }
 export const useBlocked = (u, inst) => useChat(s => isBlockedPerson(u, inst, s));
 // how somebody I blocked is shown in a server: no name, no picture (the default letter one), no colour
@@ -3366,7 +3420,7 @@ export function authLost() {
 }
 onAuthLost(authLost);
 // what the signed-in account holds (on start, and again when a lockout is lifted)
-function loadAccount() { loadServers(); loadDMs(); loadGroups(); loadFriends(); loadBlocks(); loadModmail(); loadMedia(); loadNotifCount(); loadHomeRequests(); if (state.nkHome) loadSocial(); else startNookaraSocial(); }
+function loadAccount() { loadServers(); loadDMs(); loadGroups(); loadFriends(); loadBlocks(); loadIgnores(); loadModmail(); loadMedia(); loadNotifCount(); loadHomeRequests(); if (state.nkHome) loadSocial(); else startNookaraSocial(); }
 
 // ── lockout: staff switched Ember and DMs off for the account (users.disabled_scopes), or Nookara's birthday gate did ──
 // (no birthday set yet, or under the minimum age for their region: the same bits, told apart by restriction_reason, so the
