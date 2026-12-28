@@ -192,7 +192,7 @@ export const unsealJson = async (wrap, encPriv, kid) => JSON.parse(td.decode(awa
 const enc = s => encodeURIComponent(s).replace(/[!'()*.]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 export const fileLink = (url, { key, iv, name, mime }) => `${url.split('#')[0]}#nke=${key}.${iv}.${enc(name || 'file')}.${enc(mime || 'application/octet-stream')}`;
 export function parseFileLink(link) {
-  const m = /^(https?:\/\/[^\s#]+)#nke=([\w-]+)\.([\w-]+)\.([^.\s]*)\.([^.\s]*)$/.exec(String(link || ''));
+  const m = /^(https?:\/\/[^\s#]+)#nke=([\w-]+)\.([\w-]+)\.([^\s#]*)\.([^.\s]*)$/.exec(String(link || ''));
   if (!m) return null;
   try { return { url: m[1], key: m[2], iv: m[3], name: decodeURIComponent(m[4]), mime: decodeURIComponent(m[5]) }; } catch { return null; }
 }

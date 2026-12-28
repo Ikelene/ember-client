@@ -12,7 +12,9 @@ export const voiceSeconds = n => { const m = NAME.exec(clean(n)); return m?.[1] 
 export function isVoiceLink(u) {
   const [path, frag] = String(u || '').split('#');
   let name = path.split('?')[0].split('/').pop();
-  try { name = decodeURIComponent(/^n=(.+)$/.exec(frag || '')?.[1] || name); } catch { /* as it is */ }
+  // an encrypted file (DMs) keeps its name in #nke=<key>.<iv>.<name>.<mime>: the path only says file.bin
+  const sealed = /^nke=[\w-]+\.[\w-]+\.([^\s#]*)\.[^.\s]*$/.exec(frag || '')?.[1];
+  try { name = decodeURIComponent(sealed || /^n=(.+)$/.exec(frag || '')?.[1] || name); } catch { /* as it is */ }
   return isVoiceName(name);
 }
 // what previews and notifications say instead of the link
