@@ -1,6 +1,7 @@
 // Channel settings: the same dialog as Server settings (SettingsShell) for editing a channel - Overview (name, topic, category,
 // icon, type, who can post, the type's own settings), Permissions, Bridge and Delete. Changes are saved from the "unsaved changes"
 // bar. Making a new channel stays the small ChannelEditor dialog (Dialogs.jsx).
+import { SLOWMODE_CHOICES, slowLabel } from './slowmode.js';
 import { useMemo, useState } from 'react';
 import { Hash, Upload, Trash2, Shield, ArrowLeftRight, LayoutGrid, Settings, Image as ImageIcon, MessageSquare, TriangleAlert } from 'lucide-react';
 import { apiFetch, uploadFetch } from '../api.js';
@@ -22,8 +23,8 @@ import { pictureAccept } from './accept.js';
 const POSTING = ['text', 'forum']; // types with their own "who writes here"
 const LINK_OK = /^https?:\/\/\S+\.\S+/;
 // the PATCH body for a channel (the config shaped per type), also used to tell whether anything changed
-const bodyOf = ({ name, topic, category, locked, icon, type, config }) => JSON.stringify({ name, topic, category, locked: POSTING.includes(type) ? locked : false, icon: icon || null, type, config: configFor(type, config) });
-const startOf = (channel, cats) => ({ name: channel.name || '', topic: channel.topic || '', category: channel.category || cats?.[0] || 'Text channels', locked: !!channel.locked, icon: channel.icon || '', type: channel.type || 'text', config: { ...(channel.config || {}) } });
+const bodyOf = ({ name, topic, category, locked, icon, type, config, slowmode }) => JSON.stringify({ name, topic, category, locked: POSTING.includes(type) ? locked : false, slowmode: POSTING.includes(type) ? slowmode : 0, icon: icon || null, type, config: configFor(type, config) });
+const startOf = (channel, cats) => ({ name: channel.name || '', topic: channel.topic || '', category: channel.category || cats?.[0] || 'Text channels', locked: !!channel.locked, slowmode: channel.slowmode || 0, icon: channel.icon || '', type: channel.type || 'text', config: { ...(channel.config || {}) } });
 
 export function ChannelSettings({ sid, channel: opened, onClose, tab }) {
   const d = useChat(s => s.detail[sid]);
@@ -58,7 +59,7 @@ function Overview({ sid, channel, onDirty }) {
   const [f, setF] = useState(() => startOf(channel, cats0));
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
-  const { name, topic, category, locked, icon, type, config } = f;
+  const { name, topic, category, locked, icon, type, config, slowmode } = f;
   const changed = bodyOf(f) !== bodyOf(startOf(channel, cats0));
   const [bar, flashSaved] = useUnsaved(changed, onDirty);
   const bad = !name.trim() || !category.trim() || (type === 'link' && !LINK_OK.test(config.url || ''));
@@ -107,6 +108,14 @@ function Overview({ sid, channel, onDirty }) {
       {POSTING.includes(type) && (
         <Card title="Posting" icon={MessageSquare}>
           <Toggle label={type === 'forum' ? 'Let everyone make posts?' : 'Let everyone send messages here?'} hint={type === 'forum' ? (locked ? "Off: only the server's admins make posts, everyone can answer." : 'On: every member can make posts.') : locked ? "Off: everyone can read, but only the server's admins can post." : 'On: every member can post.'} on={!locked} onChange={on => set('locked', !on)} />
+          {isInst(sid) && (
+            <label className="vc-field"><span>Slowmode</span>
+              <select className="form-input" value={slowmode} onChange={e => set('slowmode', Number(e.target.value))}>
+                {[...new Set([...SLOWMODE_CHOICES, slowmode])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n ? slowLabel(n) : 'Off'}</option>)}
+              </select>
+              <small className="vc-hint">How long people wait between messages here. Anyone who can manage the channel or its messages isn't slowed.</small>
+            </label>
+          )}
         </Card>
       )}
       <Card title={type === 'text' ? 'Webhooks and links' : `${typeName} settings`} icon={Settings}>

@@ -79,6 +79,7 @@ import { hasMessageSound } from './messageSounds.js';
 import JumpDown from './JumpDown.jsx';
 import { playSound, loadEmojis, loadMembers, loadCommands, clearStatusReply, useTimedOut, untilText, dismissEphemeral, useBotPeer, plainDmsOk, plainChoiceOk, dmHostOfDm } from './store.js';
 import { sendSticker } from './personal.js';
+import { countdown, slowLabel, subscribeSlowmode, waitLeft } from './slowmode.js';
 import { openStickerInfo, stickerMenuItems } from './stickerInfo.js';
 import { stickerOfBody } from './stickerLink.js';
 import { isMobileDevice, fullHandle } from './store.js';
@@ -1122,9 +1123,20 @@ function StickerView({ s, sid }) {
 }
 
 // sendOff: the server is still connecting (its kept channel list is showing): the box is there but can't be typed in or sent yet
+// this channel's slowmode (seconds), whether it skips me, and what's left of my wait (ms, ticking)
+function useSlowmode(view) {
+  const c = useChat(s => (view.kind === 'channel' ? s.detail[view.sid]?.channels?.find(x => x.cid === view.cid) : null));
+  const slow = c?.slowmode || 0, exempt = !!c?.slowmode_exempt;
+  const [, tick] = useState(0);
+  const wait = slow && !exempt ? waitLeft(view.cid) : 0;
+  useEffect(() => subscribeSlowmode(() => tick(n => n + 1)), []);
+  useEffect(() => { if (!wait) return undefined; const t = setTimeout(() => tick(n => n + 1), wait % 1000 || 1000); return () => clearTimeout(t); });
+  return { slow, exempt, wait };
+}
 function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo, setReplyTo, sendOff = false }) {
   const timedOut = useTimedOut(view.kind === 'channel' ? view.sid : null); // (on an instance: a timeout hides the box until it ends)
   const locked = lockedBy || !!timedOut;
+  const { slow, exempt, wait } = useSlowmode(view);
   const [text, setText] = useState('');
   const [atts, setAtts] = useState([]);
   const [busy, setBusy] = useState(0);
@@ -1328,6 +1340,9 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     if (sendOff) return;
     let t = (ta.current ? serialize(ta.current) : text).trim();
     if ((!t && !atts.length) || busy) return;
+    // slowmode: what I typed stays in the box until the wait is over
+    const held = slow && !exempt ? waitLeft(view.cid) : 0;
+    if (held) { toast(`Slowmode is on - you can send again in ${countdown(held)}.`); return; }
     // a DM with a flagged account (PROTOCOL §4c.8): the first message asks "are you sure?"
     if (!flagOk && needsFlagConfirm(view)) { confirmFlaggedSend(view).then(ok => ok && submit(askedAlready, true)); return; }
     // tracking junk in a link: ask once (first time), then clean silently when the setting is on
@@ -1505,7 +1520,7 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
   }
   // Voice messages. An empty box turns the send button into the record button. The input decides how it works, not the screen size:
   // a finger holds (let go sends, slide left deletes), a mouse or keyboard clicks once to start and again to send.
-  const canVoice = !sendOff && !cmd && !text.trim() && !atts.length && !busy && !locked && view.kind !== 'modmail' && view.username !== 'System' && (view.kind !== 'channel' || canAttach) && (!onNookara || canUploadMedia);
+  const canVoice = !sendOff && !wait && !cmd && !text.trim() && !atts.length && !busy && !locked && view.kind !== 'modmail' && view.username !== 'System' && (view.kind !== 'channel' || canAttach) && (!onNookara || canUploadMedia);
   async function sendVoice() {
     const v = view, reply = replyTo, recorded = await voice.finish();
     if (!recorded) return;
@@ -1566,6 +1581,12 @@ function ComposerBox({ view, placeholder, locked: lockedBy, lockedText, replyTo,
     onSendLink={url => { setPicker(false); sendMessage(view, url, { replyTo }); setReplyTo?.(null); }} /> : null;
   return (
     <div className="vc-composer-wrap">
+      {slow > 0 && (
+        <div className={`vc-slow${wait ? ' waiting' : ''}`} role="status" aria-live="off" title={exempt ? "You can manage this channel or its messages, so slowmode doesn't slow you down." : `One message every ${slowLabel(slow)}.`}>
+          <Clock size={12} aria-hidden="true" />
+          <span>{wait ? `Slowmode: wait ${countdown(wait)}` : `Slowmode: ${slowLabel(slow)}${exempt ? " (doesn't apply to you)" : ''}`}</span>
+        </div>
+      )}
       {dropping && createPortal(
         <div className="vc-dropzone" aria-hidden="true">
           <div className="vc-dropzone-card">

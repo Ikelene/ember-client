@@ -1,5 +1,6 @@
 // Ember's state + its connection (one Nookara socket when signed in with Nookara, the /chat, /im and /groups APIs, and one socket per server instance).
 // Components read it with useChat(selector) and change it through the actions below.
+import { holdFor, release } from './slowmode.js';
 import { shareLink, clientUrl, notifLinkUrl, EMBER_ORIGIN, NOOKARA_ORIGIN, routeHash, setChannelNamer } from './hosts.js';
 import { channelFromRoute, channelNameFor, isChannelId } from './routePaths.js';
 import { serverUnreadCount } from './unread.js';
@@ -778,10 +779,11 @@ function onEvent(m, inst = NOOKARA) {
       }
 
       const key = pendingAcks.get(m.nonce);
+      if (key?.startsWith('c:')) { if (m.error === 'slowmode') holdFor(key.slice(2), (m.retry_after || 1) * 1000); else release(key.slice(2)); }
       if (key) {
         pendingAcks.delete(m.nonce);
         set(s => ({ msgs: upd(s.msgs, key, b => b && { ...b, list: b.list.map(x => (x.nonce === m.nonce ? { ...x, failed: m.error } : x)) }) }));
-        if (['automod_blocked', 'timed_out', 'slow_down', 'message_too_long'].includes(m.error)) toast(errorText(m.error)); // (the server's rules: say why)
+        if (['automod_blocked', 'timed_out', 'slow_down', 'slowmode', 'message_too_long'].includes(m.error)) toast(errorText(m.error)); // (the server's rules: say why)
       } else if (!['chat_typing', 'chat_presence', 'chat_read'].includes(m.request)) toast(inst !== NOOKARA && m.error === 'insufficient_scope' ? errorText('inst_scope') : errorText(m.error));
       break;
     }
@@ -1578,7 +1580,15 @@ const isNetworkError = e => !e?.status && (e instanceof TypeError || ['offline',
 
 // -> the pending copy's nonce (a forward watches it for the server's refusal). noStatusReply: a forward isn't the status reply being drafted
 // retry (outbox only): { tries, at } of a queued message going again
+// slowmode: my wait in that channel starts when I send (given back if the server turns the message down for another reason)
+function slowStart(cid) {
+  for (const d of Object.values(state.detail)) {
+    const c = d?.channels?.find(x => x.cid === cid);
+    if (c) { if (c.slowmode && !c.slowmode_exempt) holdFor(cid, c.slowmode * 1000); return; }
+  }
+}
 export function sendMessage(v, text, { replyTo, attachments, uploads, noStatusReply, retry } = {}) {
+  if (v.kind === 'channel') slowStart(v.cid);
   if (!retry) text = applyBuiltins(text); // Ember's own slash commands: /shrug (builtinCommands.js)
   text = portableText(v, text);
   if (uploads?.length) { sendAfterUpload(v, text, { replyTo, attachments, uploads }); return undefined; }
@@ -2163,6 +2173,7 @@ export function setPoll(m, poll) {
 }
 // a poll in a server: the question is the message (signed like one). It shows up when the server has it
 export async function sendPoll(v, question, poll, replyTo) {
+  slowStart(v.cid);
   const inst = instOf(v.cid), info = signingInfo(v.sid);
   let signature;
   if (info.can) {
@@ -3221,7 +3232,7 @@ export function errorText(code) {
     plan_feature: "Not included in this server's plan.", plan_limit: "This server's plan limit is reached.", member_cap_reached: "This server is full for its plan.", read_only: 'This server is read-only right now.',
     password_required: 'This server needs a password to join.', captcha_required: 'Prove you’re human first.', captcha_failed: 'The captcha check didn’t pass. Try again.', captcha_unavailable: 'The captcha service isn’t answering right now. Try again in a bit.', captcha_cancelled: 'You need to do the captcha to join this server.', captcha_closed: 'This captcha is closed.', captcha_not_for_you: 'This captcha is for someone else.', not_a_captcha: 'That message has no captcha.', wrong_password: "That password isn't right.", invite_only: 'This server only lets people in with an invite link.', not_on_allowlist: "You're not on this server's list of people who can join.", server_full: 'This server is full.',
     bot_offline: "That bot isn't online right now.", bot_timeout: "The bot didn't answer in time.", poll_closed: 'That poll is over.', poll_has_votes: "People already voted, so the question can't change.", poll_anonymous: 'That poll is anonymous.', invalid_poll: "That poll doesn't work: it needs a question and 2 to 10 different answers.", unknown_command: "That command isn't available here (any more).", unknown_component: "That button doesn't work any more.", unknown_interaction: 'That form expired - run the command again.',
-    timed_out: "You're timed out here for now - try again later.", automod_blocked: "AutoMod blocked that message: it has a word this server doesn't allow.", slow_down: "You're sending messages too fast - wait a moment.",
+    timed_out: "You're timed out here for now - try again later.", automod_blocked: "AutoMod blocked that message: it has a word this server doesn't allow.", slow_down: "You're sending messages too fast - wait a moment.", slowmode: 'Slowmode is on here - wait a bit before sending again.', invalid_slowmode: 'Slowmode can be anything up to 6 hours.',
     upload_rate_limited: "You're uploading too fast - wait a minute.", upload_quota: "You've stored as many files as this server lets each member keep. Delete some first.", file_type_not_allowed: "This server doesn't take that kind of file.", storage_full: "This server's storage is full.", image_too_large: 'That picture is too big to process.',
     instance_admin_only: 'Only the homeserver admins can change that setting.', join_password_required: 'Set a password first.', invalid_join_password: 'Passwords are 4-200 characters.', cannot_report_yourself: "You can't report yourself.", nothing_to_report: 'Pick a message or a member to report.', report_not_found: "That report doesn't exist any more.",
     invalid_allowlist: 'Allowlist names are up to 64 letters, numbers, _ . : or -.', invalid_remote_accounts: "The list of homeservers has something that isn't a domain. Use example.org, or *.example.org for every name under it.", invalid_remote_min_age_days: 'New homeservers can be made to wait 0 to 365 days.', invalid_remote_invite_bypass: "The server didn't understand the invite setting.", invalid_max_members: 'Pick a member limit from 1 up.', invalid_roles: "One of those roles doesn't exist any more.", invalid_max_length: 'Pick a message length from 1 to 4000.', invalid_search_results: 'Pick 1 to 100 search results.', invalid_max_reactions: 'Pick 1 to 50 reactions.',
