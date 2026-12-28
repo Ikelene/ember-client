@@ -26,6 +26,7 @@ import { postMenu } from './oc/OcForum.jsx';
 import { useServerHome } from './serverHome.js';
 import { deviceAccounts, switchToAccount } from './accountSwitch.js';
 import { nookaraDmRows, tilde } from './social.js';
+import { serverVoiceUsers } from './voiceRail.js';
 import { SocialDmRow } from './SocialHome.jsx';
 import { useName, NameText, personName, displayNameOf, useDisplayNamesVersion, wantDisplayNames, serverOwnName } from './displayNames.js';
 import { useChat, retryNow, go, keyOf, setStatus, setCustom, isMuted, effectiveNotify, ask, refreshServer, toast, errorText, setDetailLayout, patchState, saveSettings, saveRailOrder, getState, statusOf, presenceFor, useFace, isBlockedPerson, isBlockedName, blockedFace, BLOCKED_NAME, loadMoreMembers, lastHomeView, bridgedTyper, pfpIn } from './store.js';
@@ -366,11 +367,13 @@ function RailHome({ domain, icon, oc }) {
 }
 function RailItem({ active, unread, title, onClick, children, style, badge, onContextMenu, server, dnd, status, sleep, hs }) {
   const { cls = '', ...drag } = dnd || {};
+  const inVoice = useChat(s => !status && serverVoiceUsers(s.voiceStates, s.voiceSrv, server).length > 0);
   return (
     <div className={`vc-rail-item${active ? ' active' : ''}${unread ? ' unread' : ''}${status ? (status === 'connecting' ? ' inst-connecting' : ' inst-off') : ''}${cls}`} style={style} onContextMenu={onContextMenu} {...drag}>
       <i className="vc-pill" />
       <button type="button" onClick={onClick} data-tip={server ? undefined : title} data-tip-server={server} data-tip-side="right" aria-label={title}>{children}</button>
       {hs && <RailHome {...hs} />}
+      {inVoice && <i className={`vc-rail-vc${badge > 0 ? ' up' : ''}`} aria-hidden="true"><Volume2 size={11} /></i>}
       {badge > 0 && <span className="vc-rail-badge" key={badge}>{badge > 99 ? '99+' : badge}</span>}
       {status === 'connecting' && <i className="vc-ring vc-rail-ring" aria-hidden="true" />}
       {status === 'asleep' && <i className="vc-rail-sleep" aria-hidden="true">{sleep === 'manual' ? <Unplug size={18} /> : <Moon size={18} />}</i>}

@@ -3046,6 +3046,18 @@ html.vc-light .vc-ch-tabs button.on { color: var(--text, #111); }
 .vc-side-tname .vc-hs-chip { padding: 0; background: none; font-size: 11px; font-weight: 500; opacity: .85; }
 .vc-rail-hs { position: absolute; right: 8px; bottom: -3px; z-index: 2; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font-size: 8.5px; font-weight: 800; letter-spacing: -.02em; color: #fff; background: var(--hs-color, #555); box-shadow: 0 0 0 2.5px var(--rail-bg, #0e0e12); pointer-events: none; text-transform: uppercase; }
 .vc-rail-hs img { width: 100%; height: 100%; object-fit: cover; }
+/* the homeserver mark zooms in on hover and on the open server; the voice mark has its spot the rest of the time */
+.vc-rail-hs, .vc-rail-vc { transition: transform .18s cubic-bezier(.2, .8, .2, 1), opacity .14s; }
+.vc-rail-hs { transform: scale(0); opacity: 0; }
+.vc-rail-item:is(:hover, .active, :focus-within) .vc-rail-hs { transform: none; opacity: 1; }
+.vc-rail-vc { position: absolute; right: 8px; bottom: -3px; z-index: 2; width: 18px; height: 18px; display: grid; place-items: center; background: var(--st-online, #5bb37a); color: #08120b; box-shadow: 0 0 0 2.5px var(--rail-bg, #0e0e12); pointer-events: none; }
+html.vc-rounded .vc-rail-vc { border-radius: 50%; }
+.vc-rail-vc.up { bottom: auto; top: -3px; } /* (a mention count has the bottom corner) */
+.vc-rail-item:is(:hover, .active, :focus-within) .vc-rail-hs + .vc-rail-vc:not(.up) { transform: scale(0); opacity: 0; }
+.vc-tip-voice { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+.vc-tip-voice-n { display: flex; align-items: center; gap: 5px; color: var(--st-online, #5bb37a); }
+.vc-tip-voice-faces { display: flex; align-items: center; gap: 3px; }
+.vc-tip-voice-faces > i { font-style: normal; font-size: 11px; color: var(--muted); margin-left: 2px; }
 .bf-ss-home { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .bf-ss-home .vc-hs-chip { font-size: 12.5px; padding: 4px 9px; }
 .vc-disc-card .vc-hs-chip.on-banner { position: absolute; top: 8px; right: 8px; z-index: 1; background: rgba(0, 0, 0, .5); color: #fff; backdrop-filter: blur(4px); }

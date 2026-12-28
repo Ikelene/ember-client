@@ -1,5 +1,6 @@
 // Ember's state + its connection (one Nookara socket when signed in with Nookara, the /chat, /im and /groups APIs, and one socket per server instance).
 // Components read it with useChat(selector) and change it through the actions below.
+import { voiceFromList, voiceOwners } from './voiceRail.js';
 import { holdFor, release } from './slowmode.js';
 import { shareLink, clientUrl, notifLinkUrl, EMBER_ORIGIN, NOOKARA_ORIGIN, routeHash, setChannelNamer } from './hosts.js';
 import { channelFromRoute, channelNameFor, isChannelId } from './routePaths.js';
@@ -105,6 +106,7 @@ let state = {
   voice: null,             // the voice channel / call I'm in: { room, info, status, users, muted, deafened, speaking, ringing }
   voiceStages: {},         // cid -> { topic, started, speakers, hands } for stage channels (ember-server §6.12)
   voiceStates: {},         // cid -> [{ username, muted, deafened }] - who's in each voice channel
+  voiceSrv: {},            // cid -> sid of the server that voice channel is on (voiceRail.js)
   dmCalls: {},             // username (lower) -> { room, users, with } - calls going on with people
   dmCallWith: {},          // call room -> the other person
   incoming: [],            // calls ringing me: [{ callId, from, room }]
@@ -2462,7 +2464,7 @@ export async function deleteMedia(m) {
 export async function loadServers() {
   const d = await apiFetch('/chat/servers').catch(() => null);
   // a fresh count for a server whose channels aren't loaded already has what came in live
-  if (d) set(s => ({ servers: [...d.servers.map(x => ({ ...x, inst: NOOKARA })), ...s.servers.filter(x => x.inst && x.inst !== NOOKARA)], ...dropLive(s, new Set(d.servers.map(x => x.sid).filter(sid => !s.detail[sid]))) }));
+  if (d) set(s => ({ servers: [...d.servers.map(x => ({ ...x, inst: NOOKARA })), ...s.servers.filter(x => x.inst && x.inst !== NOOKARA)], ...dropLive(s, new Set(d.servers.map(x => x.sid).filter(sid => !s.detail[sid]))), ...voiceFromList(s, d.servers) }));
   return d?.servers || [];
 }
 // my communities on one instance (or everywhere): after joining / creating one
@@ -2574,7 +2576,7 @@ async function wakeServer(sid, tries = 0) {
 export async function refreshServer(sid) {
   if (state.detail[sid]?.server?.dm) return state.detail[sid]; // a DM: what the DM list says is all there is (seedDm)
   const d = await apiFetch(`/chat/servers/${sid}`).catch(e => { refreshFail.set(sid, e?.status || 0); return null; });
-  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, voiceStages: { ...s.voiceStages, ...(d.stages || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
+  if (d) set(s => ({ detail: { ...s.detail, [sid]: d }, voiceStates: { ...s.voiceStates, ...(d.voice || {}) }, voiceSrv: voiceOwners(s.voiceSrv, sid, Object.keys(d.voice || {})), voiceStages: { ...s.voiceStages, ...(d.stages || {}) }, unreadN: Object.fromEntries(Object.entries(s.unreadN).filter(([, u]) => u.sid !== sid)), ...freshMentions(s, sid, d) }));
   if (d && state.view.kind === 'channel' && state.view.sid === sid) await wantPost(sid, state.view.cid);
   return d;
 }

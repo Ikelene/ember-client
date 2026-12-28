@@ -12,6 +12,7 @@ import { joinVoice, leaveVoice, setMute, setDeafen, answer, callDm, callInto, ca
 import './Stage.css';
 import { levelKey } from './levels.js';
 import { voiceSince, fmtVoiceTime, voiceLimit } from './voiceRow.js';
+import { serverVoiceUsers } from './voiceRail.js';
 import { serverNow } from './server-clock.js';
 import { subtitle } from './profiles.jsx';
 import { Dialog } from './Dialogs.jsx';
@@ -157,6 +158,25 @@ export function VoiceHoverCard({ c, sid, rect }) {
       </div>
     </div>,
     document.body,
+  );
+}
+
+// on a server's rail hover card: how many are in voice there, and their faces
+export function ServerTipVoice({ sid }) {
+  useVoiceFaces(sid);
+  useChat(s => s.blocks); useChat(s => s.hidden);
+  const voiceStates = useChat(s => s.voiceStates);
+  const voiceSrv = useChat(s => s.voiceSrv);
+  const users = serverVoiceUsers(voiceStates, voiceSrv, sid);
+  if (!users.length) return null;
+  return (
+    <div className="vc-tip-voice">
+      <span className="vc-tip-voice-n"><Volume2 size={12} />{users.length} in voice</span>
+      <span className="vc-tip-voice-faces">
+        {users.slice(0, 7).map(u => { const ext = extOf(u); return <Avatar key={u.id || u.username} user={ext ? extFace(ext) : faceIn(sid, u.username)} size={22} />; })}
+        {users.length > 7 && <i>+{users.length - 7}</i>}
+      </span>
+    </div>
   );
 }
 

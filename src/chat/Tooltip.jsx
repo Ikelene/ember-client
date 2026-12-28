@@ -13,6 +13,7 @@ import { OcIcon } from './oc/OcMark.jsx';
 import { AliasTip } from './Alias.jsx';
 import { ViaTip } from './ClientVia.jsx';
 import { badgeNextText } from './badgeTip.js';
+import { ServerTipVoice } from './VoiceParts.jsx';
 
 // where the mouse last was, so a tip whose element got re-rendered can find the new one under the pointer
 const mouse = { x: -1, y: -1 };
@@ -155,6 +156,7 @@ function ServerTip({ sid }) {
         {online != null && <><i className="dot on" />{online} online</>}
         <i className="dot" />{s.member_count} member{s.member_count === 1 ? '' : 's'}
       </span>
+      <ServerTipVoice sid={sid} />
       {isMuted(sid) ? <small className="muted"><BellOff size={11} /> Muted</small>
         : pings > 0 && <small><AtSign size={11} /> {pings} mention{pings === 1 ? '' : 's'} waiting</small>}
     </div>
