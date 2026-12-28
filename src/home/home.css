@@ -169,12 +169,14 @@ p { margin: 0; }
 @media (max-width: 980px) { .eh-hero { justify-items: center; text-align: center; } .eh-hero h1 { max-width: 15ch; margin: 0 auto; } .eh-lede { margin: 22px auto 0; } .eh-hero .eh-cta { justify-content: center; } }
 .eh-shot { width: 100%; margin: 0; padding: 0; }
 .eh-shot img { display: block; width: 100%; height: auto; }
-/* the app, full screen under the words: it fades out into the page, over a red glow that fades with it */
-.eh-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 56px; }
+/* the app fills the top of the page behind the words and buttons, and fades out into it */
+.eh-hero { isolation: isolate; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; text-align: center; min-height: min(calc(100vh - 66px), 900px); }
 .eh-hero h1 { max-width: 18ch; margin: 0 auto; } .eh-lede { margin: 22px auto 0; max-width: 640px; } .eh-hero .eh-cta { justify-content: center; }
-.eh-shot { --w: min(100vw, 1855px); position: relative; justify-self: start; width: var(--w); margin-left: calc(50% - var(--w) / 2); }
-.eh-shot::before { content: ''; position: absolute; inset: -12% 0; z-index: -1; pointer-events: none; background: radial-gradient(50% 50% at 50% 50%, rgba(224, 38, 60, .22), transparent 72%); }
-.eh-shot img { -webkit-mask-image: linear-gradient(180deg, #000 82%, rgba(0, 0, 0, .15)), linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 82%, rgba(0, 0, 0, .15)), linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask-composite: intersect; }
+.eh-hero-text { text-shadow: 0 2px 18px rgba(0, 0, 0, .9); } .eh-hero .eh-btn { text-shadow: none; } .eh-hero .eh-btn-ghost { background: rgba(12, 12, 14, .75); } .eh-hero .eh-small { color: #b4b3bb; }
+.eh-shot { position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; }
+.eh-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; opacity: .5; -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent); }
+/* darker behind the words so they stay easy to read */
+.eh-shot::after { content: ''; position: absolute; inset: 0; background: radial-gradient(46% 55% at 50% 48%, rgba(12, 12, 14, .88), rgba(12, 12, 14, .55) 55%, transparent 100%); }
 
 /* ── Discovery, live: the network of homeservers, then the servers on them ── */
 .eh-net { display: grid; gap: 28px; }
