@@ -1,38 +1,5 @@
 import './home.css';
 
-// ── the screenshot: a card that leans toward the mouse, softly (eased every frame, back to flat when the mouse leaves) ──
-const shot = document.getElementById('shot');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !matchMedia('(hover: hover) and (pointer: fine)').matches;
-if (shot && !calm) {
-  const MAX_X = 7, MAX_Y = 9; // degrees
-  let want = { x: 0, y: 0, gx: 50, gy: 30, glow: 0 }, now = { ...want }, raf = 0;
-  const step = () => {
-    let moving = false;
-    for (const k of Object.keys(now)) {
-      const d = want[k] - now[k];
-      now[k] += d * 0.09;
-      if (Math.abs(d) > 0.01) moving = true;
-    }
-    shot.style.setProperty('--rx', `${now.x.toFixed(3)}deg`);
-    shot.style.setProperty('--ry', `${now.y.toFixed(3)}deg`);
-    shot.style.setProperty('--gx', `${now.gx.toFixed(2)}%`);
-    shot.style.setProperty('--gy', `${now.gy.toFixed(2)}%`);
-    shot.style.setProperty('--glow', now.glow.toFixed(3));
-    raf = moving ? requestAnimationFrame(step) : 0;
-  };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-  // the whole hero leads it (not just the picture), so it moves as soon as the mouse is near
-  const area = shot.closest('.eh-hero') || shot;
-  area.addEventListener('pointermove', e => {
-    const r = shot.getBoundingClientRect();
-    const px = Math.min(1, Math.max(-1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
-    const py = Math.min(1, Math.max(-1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
-    want = { x: -py * MAX_X, y: px * MAX_Y, gx: 50 + px * 40, gy: 50 + py * 40, glow: 1 };
-    kick();
-  });
-  area.addEventListener('pointerleave', () => { want = { x: 0, y: 0, gx: 50, gy: 30, glow: 0 }; kick(); });
-}
-
 // ── Discovery, live: the homeservers as one network, and the servers on them ──
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const https = v => (/^https:\/\//i.test(String(v || '')) ? String(v) : '');
